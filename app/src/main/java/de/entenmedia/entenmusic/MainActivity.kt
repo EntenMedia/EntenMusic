@@ -153,6 +153,8 @@ class MainActivity : ComponentActivity() {
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
                 onRemoveTrackFromPlaylist = ::removeTrackFromPlaylist,
                 onChoosePlaylistCover = ::choosePlaylistCover,
+                onRenamePlaylist = ::renamePlaylist,
+                onDeletePlaylist = ::deletePlaylist,
                 profiles = profiles,
                 activeProfileId = activeProfileId,
                 profileName = profileName,
@@ -223,6 +225,24 @@ class MainActivity : ComponentActivity() {
         val database = trackDatabase
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { database.removeTrackFromPlaylist(playlistId, trackId) }
+            if (database === trackDatabase) refreshPlaylists()
+        }
+    }
+
+    private fun renamePlaylist(playlistId: Long, name: String) {
+        val cleanName = name.trim().take(60)
+        if (cleanName.isEmpty()) return
+        val database = trackDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.renamePlaylist(playlistId, cleanName) }
+            if (database === trackDatabase) refreshPlaylists()
+        }
+    }
+
+    private fun deletePlaylist(playlistId: Long) {
+        val database = trackDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.deletePlaylist(playlistId) }
             if (database === trackDatabase) refreshPlaylists()
         }
     }
@@ -397,6 +417,8 @@ private fun EntenMusicApp(
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
     onRemoveTrackFromPlaylist: (Long, Long) -> Unit,
     onChoosePlaylistCover: (Long) -> Unit,
+    onRenamePlaylist: (Long, String) -> Unit,
+    onDeletePlaylist: (Long) -> Unit,
     profiles: List<LocalProfile>,
     activeProfileId: String,
     profileName: String,
@@ -460,7 +482,9 @@ private fun EntenMusicApp(
                             onCreatePlaylist = onCreatePlaylist,
                             onAddTrack = onAddTrackToPlaylist,
                             onRemoveTrack = onRemoveTrackFromPlaylist,
-                            onChooseCover = onChoosePlaylistCover
+                            onChooseCover = onChoosePlaylistCover,
+                            onRenamePlaylist = onRenamePlaylist,
+                            onDeletePlaylist = onDeletePlaylist
                         )
                         AppTab.PROFILE -> ProfileContent(
                             profiles = profiles,
@@ -708,9 +732,14 @@ private fun PlaylistsContent(
     onCreatePlaylist: (String) -> Unit,
     onAddTrack: (Long, LibraryTrack) -> Unit,
     onRemoveTrack: (Long, Long) -> Unit,
-    onChooseCover: (Long) -> Unit
+    onChooseCover: (Long) -> Unit,
+    onRenamePlaylist: (Long, String) -> Unit,
+    onDeletePlaylist: (Long) -> Unit
 ) {
     var playlistName by remember { mutableStateOf("") }
+    var editingPlaylist by remember { mutableStateOf<PlaylistSummary?>(null) }
+    var editedPlaylistName by remember { mutableStateOf("") }
+    var deletingPlaylist by remember { mutableStateOf<PlaylistSummary?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Deine Playlists", style = MaterialTheme.typography.headlineMedium)
         Text(
@@ -741,6 +770,13 @@ private fun PlaylistsContent(
                     ) {
                         PlaylistCover(coverUri = playlist.coverUri, playlistName = playlist.name)
                         Text(playlist.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                editingPlaylist = playlist
+                                editedPlaylistName = playlist.name
+                            }) { Text("Umbenennen") }
+                            TextButton(onClick = { deletingPlaylist = playlist }) { Text("Löschen") }
+                        }
                         Button(onClick = { onChooseCover(playlist.id) }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (playlist.coverUri == null) "Eigenes Cover auswählen" else "Cover ändern")
                         }
@@ -780,6 +816,48 @@ private fun PlaylistsContent(
                 }
             }
         }
+    }
+    editingPlaylist?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { editingPlaylist = null },
+            title = { Text("Playlist umbenennen") },
+            text = {
+                OutlinedTextField(
+                    value = editedPlaylistName,
+                    onValueChange = { editedPlaylistName = it.take(60) },
+                    label = { Text("Neuer Name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRenamePlaylist(playlist.id, editedPlaylistName)
+                        editingPlaylist = null
+                    },
+                    enabled = editedPlaylistName.trim().isNotEmpty()
+                ) { Text("Speichern") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPlaylist = null }) { Text("Abbrechen") }
+            }
+        )
+    }
+    deletingPlaylist?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { deletingPlaylist = null },
+            title = { Text("Playlist löschen?") },
+            text = { Text("„${playlist.name}“ und ihre Zuordnungen werden gelöscht. Die Audiodateien in deiner Bibliothek bleiben erhalten.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeletePlaylist(playlist.id)
+                    deletingPlaylist = null
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingPlaylist = null }) { Text("Abbrechen") }
+            }
+        )
     }
 }
 
