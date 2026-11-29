@@ -8,7 +8,8 @@ import java.util.UUID
 data class LocalProfile(
     val id: String,
     val name: String,
-    val maxAgeRating: Int
+    val maxAgeRating: Int,
+    val recordListeningHistory: Boolean = true
 )
 
 /**
@@ -35,7 +36,8 @@ class LocalProfileStore(context: Context) {
                         LocalProfile(
                             id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
                             name = item.optString("name").ifBlank { "Profil " + (index + 1) }.take(40),
-                            maxAgeRating = rating.takeIf { it in VALID_RATINGS } ?: 18
+                            maxAgeRating = rating.takeIf { it in VALID_RATINGS } ?: 18,
+                            recordListeningHistory = item.optBoolean("recordListeningHistory", true)
                         )
                     )
                 }
@@ -75,11 +77,12 @@ class LocalProfileStore(context: Context) {
     }
 
     @Synchronized
-    fun updateActiveProfile(name: String? = null, maxAgeRating: Int? = null) {
+    fun updateActiveProfile(name: String? = null, maxAgeRating: Int? = null, recordListeningHistory: Boolean? = null) {
         val active = getActiveProfile()
         val updated = active.copy(
             name = name?.trim()?.take(40)?.takeIf { it.isNotEmpty() } ?: active.name,
-            maxAgeRating = maxAgeRating?.takeIf { it in VALID_RATINGS } ?: active.maxAgeRating
+            maxAgeRating = maxAgeRating?.takeIf { it in VALID_RATINGS } ?: active.maxAgeRating,
+            recordListeningHistory = recordListeningHistory ?: active.recordListeningHistory
         )
         persistProfiles(getProfiles().map { if (it.id == active.id) updated else it })
     }
@@ -104,6 +107,7 @@ class LocalProfileStore(context: Context) {
                     .put("id", profile.id)
                     .put("name", profile.name)
                     .put("maxAgeRating", profile.maxAgeRating)
+                    .put("recordListeningHistory", profile.recordListeningHistory)
             )
         }
         preferences.edit().putString(KEY_PROFILES, json.toString()).apply()

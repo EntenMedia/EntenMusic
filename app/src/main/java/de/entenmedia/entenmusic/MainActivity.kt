@@ -30,6 +30,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private var activeProfileId by mutableStateOf("")
     private var profileName by mutableStateOf("Mein Profil")
     private var maxAgeRating by mutableStateOf(18)
+    private var recordListeningHistory by mutableStateOf(true)
     private var pendingCoverPlaylistId: Long? = null
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var playlists by mutableStateOf<List<PlaylistSummary>>(emptyList())
@@ -152,6 +154,8 @@ class MainActivity : ComponentActivity() {
                 activeProfileId = activeProfileId,
                 profileName = profileName,
                 maxAgeRating = maxAgeRating,
+                recordListeningHistory = recordListeningHistory,
+                onListeningHistoryChanged = ::saveListeningHistory,
                 onSelectProfile = ::selectProfile,
                 onCreateProfile = ::createProfile,
                 onSaveProfileName = ::saveProfileName,
@@ -240,6 +244,7 @@ class MainActivity : ComponentActivity() {
         activeProfileId = active.id
         profileName = active.name
         maxAgeRating = active.maxAgeRating
+        recordListeningHistory = active.recordListeningHistory
         if (!::trackDatabase.isInitialized || activeProfileId != databaseProfileId) {
             databaseProfileId = active.id
             trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
@@ -268,6 +273,11 @@ class MainActivity : ComponentActivity() {
     private fun saveAgeRating(rating: Int) {
         if (rating !in listOf(0, 6, 12, 16, 18)) return
         profileStore.updateActiveProfile(maxAgeRating = rating)
+        refreshActiveProfile()
+    }
+
+    private fun saveListeningHistory(enabled: Boolean) {
+        profileStore.updateActiveProfile(recordListeningHistory = enabled)
         refreshActiveProfile()
     }
 
@@ -319,13 +329,15 @@ class MainActivity : ComponentActivity() {
         controller.prepare()
         controller.play()
 
-        val database = trackDatabase
-        lifecycleScope.launch {
-            val tracks = withContext(Dispatchers.IO) {
-                database.markPlayed(uri.toString())
-                database.getTracks()
+        if (recordListeningHistory) {
+            val database = trackDatabase
+            lifecycleScope.launch {
+                val tracks = withContext(Dispatchers.IO) {
+                    database.markPlayed(uri.toString())
+                    database.getTracks()
+                }
+                if (database === trackDatabase) libraryTracks = tracks
             }
-            if (database === trackDatabase) libraryTracks = tracks
         }
     }
 
@@ -365,6 +377,8 @@ private fun EntenMusicApp(
     activeProfileId: String,
     profileName: String,
     maxAgeRating: Int,
+    recordListeningHistory: Boolean,
+    onListeningHistoryChanged: (Boolean) -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
@@ -427,6 +441,8 @@ private fun EntenMusicApp(
                             activeProfileId = activeProfileId,
                             profileName = profileName,
                             maxAgeRating = maxAgeRating,
+                            recordListeningHistory = recordListeningHistory,
+                            onListeningHistoryChanged = onListeningHistoryChanged,
                             onSelectProfile = onSelectProfile,
                             onCreateProfile = onCreateProfile,
                             onSaveProfileName = onSaveProfileName,
@@ -445,6 +461,8 @@ private fun ProfileContent(
     activeProfileId: String,
     profileName: String,
     maxAgeRating: Int,
+    recordListeningHistory: Boolean,
+    onListeningHistoryChanged: (Boolean) -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
@@ -508,6 +526,14 @@ private fun ProfileContent(
                 )
                 Text("FSK $rating", style = MaterialTheme.typography.bodyLarge)
             }
+        }
+        Text("Persönliche Daten", style = MaterialTheme.typography.titleMedium)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Hörverlauf speichern", style = MaterialTheme.typography.bodyLarge)
+                Text("Speichert Wiedergabezeitpunkt und Abspielzähler nur in diesem Profil.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = recordListeningHistory, onCheckedChange = onListeningHistoryChanged)
         }
         Text(
             "Die Auswahl wird lokal auf diesem Gerät gespeichert. Eine kontenübergreifende Anmeldung und Synchronisierung wird separat ergänzt.",
