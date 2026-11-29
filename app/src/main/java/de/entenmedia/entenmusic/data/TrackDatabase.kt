@@ -101,6 +101,10 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return findTrackId(uri)
     }
 
+    fun deleteTrack(trackId: Long) {
+        writableDatabase.delete(TABLE_TRACKS, "$COLUMN_ID = ?", arrayOf(trackId.toString()))
+    }
+
     fun clearListeningHistory() {
         writableDatabase.beginTransaction()
         try {
