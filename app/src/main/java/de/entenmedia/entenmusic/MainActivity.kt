@@ -58,7 +58,6 @@ import de.entenmedia.entenmusic.data.TrackDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withContext
 
 private enum class AppTab(val label: String) {
     HOME("Start"),
@@ -476,8 +475,18 @@ private fun PlaylistCover(coverUri: String?, playlistName: String) {
         } else {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(Uri.parse(coverUri))?.use { stream ->
-                        BitmapFactory.decodeStream(stream)
+                    val uri = Uri.parse(coverUri)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, bounds)
+                    }
+                    var sampleSize = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 512) {
+                        sampleSize *= 2
+                    }
+                    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, options)
                     }
                 }.getOrNull()
             }
