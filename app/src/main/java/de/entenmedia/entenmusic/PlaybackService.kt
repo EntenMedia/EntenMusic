@@ -72,7 +72,11 @@ class PlaybackService : MediaLibraryService() {
                     )
                     LIBRARY_ID -> database.getTracks().map(::trackItem)
                     PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
-                        folderItem(playlistId(playlist.id), playlist.name)
+                        folderItem(
+                            playlistId(playlist.id),
+                            playlist.name,
+                            playlist.coverUri?.let(Uri::parse)
+                        )
                     }
                     else -> parentId.removePrefix(PLAYLIST_PREFIX).toLongOrNull()
                         ?.let { id -> database.getTracksForPlaylist(id).map(::trackItem) }
@@ -103,12 +107,13 @@ class PlaybackService : MediaLibraryService() {
         requireNotNull(cachedDatabase)
     }
 
-    private fun folderItem(id: String, title: String): MediaItem =
+    private fun folderItem(id: String, title: String, artworkUri: Uri? = null): MediaItem =
         MediaItem.Builder()
             .setMediaId(id)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
+                    .setArtworkUri(artworkUri)
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
                     .build()
