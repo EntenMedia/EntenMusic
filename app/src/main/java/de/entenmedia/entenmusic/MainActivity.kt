@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -592,14 +595,16 @@ private fun LibraryContent(
         Text("Noch keine Titel hinzugefügt.", style = MaterialTheme.typography.bodyMedium)
     } else {
         Text("${tracks.size} gespeicherte Titel", style = MaterialTheme.typography.titleMedium)
-        tracks.forEach { track ->
-            Card(onClick = { onPlayTrack(track) }) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Abgespielt: ${track.playCount} Mal",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(items = tracks, key = { it.id }) { track ->
+                Card(onClick = { onPlayTrack(track) }) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Abgespielt: ${track.playCount} Mal", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -702,18 +707,27 @@ private fun PlaylistsContent(
                         if (tracks.isEmpty()) {
                             Text("Füge zuerst Titel zu deiner Bibliothek hinzu.")
                         } else {
-                            tracks.forEach { track ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(track.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    if (track.id in playlist.trackIds) {
-                                        Text("Hinzugefügt", style = MaterialTheme.typography.labelSmall)
-                                    } else {
-                                        Button(onClick = { onAddTrack(playlist.id, track) }) {
-                                            Text("Hinzufügen")
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(items = tracks, key = { it.id }) { track ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            track.title,
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        if (track.id in playlist.trackIds) {
+                                            Text("Hinzugefügt", style = MaterialTheme.typography.labelSmall)
+                                        } else {
+                                            Button(onClick = { onAddTrack(playlist.id, track) }) {
+                                                Text("Hinzufügen")
+                                            }
                                         }
                                     }
                                 }
