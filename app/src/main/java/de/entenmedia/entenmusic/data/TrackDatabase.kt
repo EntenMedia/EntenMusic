@@ -246,39 +246,44 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     fun getPlaylists(): List<PlaylistSummary> {
         val result = linkedMapOf<Long, MutablePlaylist>()
         val db = readableDatabase
-
-        // Load playlist metadata separately so joining tracks and rejected suggestions
-        // cannot multiply rows when a playlist contains many of both.
-        db.rawQuery(
-            "SELECT $COLUMN_ID, $COLUMN_PLAYLIST_NAME, $COLUMN_COVER_URI " +
-                "FROM $TABLE_PLAYLISTS ORDER BY $COLUMN_PLAYLIST_CREATED_AT DESC, $COLUMN_ID DESC",
-            null
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(0)
-                result[id] = MutablePlaylist(
-                    id, cursor.getString(1), cursor.getString(2), linkedSetOf(), linkedSetOf()
-                )
+        db.beginTransactionNonExclusive()
+        try {
+            // Load playlist metadata separately so joining tracks and rejected suggestions
+            // cannot multiply rows when a playlist contains many of both.
+            db.rawQuery(
+                "SELECT $COLUMN_ID, $COLUMN_PLAYLIST_NAME, $COLUMN_COVER_URI " +
+                    "FROM $TABLE_PLAYLISTS ORDER BY $COLUMN_PLAYLIST_CREATED_AT DESC, $COLUMN_ID DESC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(0)
+                    result[id] = MutablePlaylist(
+                        id, cursor.getString(1), cursor.getString(2), linkedSetOf(), linkedSetOf()
+                    )
+                }
             }
-        }
 
-        db.rawQuery(
-            "SELECT $COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID FROM $TABLE_PLAYLIST_TRACKS " +
-                "ORDER BY $COLUMN_PLAYLIST_ID, $COLUMN_POSITION ASC",
-            null
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                result[cursor.getLong(0)]?.trackIds?.add(cursor.getLong(1))
+            db.rawQuery(
+                "SELECT $COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID FROM $TABLE_PLAYLIST_TRACKS " +
+                    "ORDER BY $COLUMN_PLAYLIST_ID, $COLUMN_POSITION ASC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result[cursor.getLong(0)]?.trackIds?.add(cursor.getLong(1))
+                }
             }
-        }
 
-        db.rawQuery(
-            "SELECT $COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID FROM $TABLE_REJECTED_SUGGESTIONS",
-            null
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                result[cursor.getLong(0)]?.rejectedSuggestionIds?.add(cursor.getLong(1))
+            db.rawQuery(
+                "SELECT $COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID FROM $TABLE_REJECTED_SUGGESTIONS",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    result[cursor.getLong(0)]?.rejectedSuggestionIds?.add(cursor.getLong(1))
+                }
             }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
 
         return result.values.map {
