@@ -43,6 +43,13 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         if (oldVersion == 2) db.execSQL("ALTER TABLE $TABLE_PLAYLISTS ADD COLUMN $COLUMN_COVER_URI TEXT")
         if (oldVersion < 4) createListeningHistoryTable(db)
         if (oldVersion < 5) createRejectedSuggestionTable(db)
+        if (oldVersion < 6) {
+            db.execSQL("DROP INDEX IF EXISTS index_listening_history_played_at")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_listening_history_played_track " +
+                    "ON $TABLE_LISTENING_HISTORY($COLUMN_PLAYED_AT, $COLUMN_HISTORY_TRACK_ID)"
+            )
+        }
     }
 
     private fun createTrackTable(db: SQLiteDatabase) {
@@ -69,7 +76,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                 FOREIGN KEY ($COLUMN_HISTORY_TRACK_ID) REFERENCES $TABLE_TRACKS($COLUMN_ID) ON DELETE CASCADE
             )
         """.trimIndent())
-        db.execSQL("CREATE INDEX IF NOT EXISTS index_listening_history_played_at ON $TABLE_LISTENING_HISTORY($COLUMN_PLAYED_AT)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_listening_history_played_track ON $TABLE_LISTENING_HISTORY($COLUMN_PLAYED_AT, $COLUMN_HISTORY_TRACK_ID)")
     }
 
     private fun createPlaylistTables(db: SQLiteDatabase) {
@@ -340,7 +347,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
