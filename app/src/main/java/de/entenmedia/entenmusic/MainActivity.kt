@@ -67,6 +67,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private enum class RepeatSelection(val label: String) {
+    PLAYLIST_ONCE("Playlist einmal"),
+    PLAYLIST_LOOP("Playlist endlos"),
+    TRACK_ONCE("Titel einmal"),
+    TRACK_LOOP("Titel endlos")
+}
+
 private enum class AppTab(val label: String) {
     HOME("Start"),
     LIBRARY("Bibliothek"),
@@ -97,7 +104,8 @@ class MainActivity : ComponentActivity() {
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var shuffleEnabled by mutableStateOf(false)
-    private var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF)
+    private var repeatSelection by mutableStateOf(RepeatSelection.PLAYLIST_ONCE)
+    private var oneTimeRepeatPending = false
     private var selectedTab by mutableStateOf(AppTab.HOME)
 
     private val playerListener = object : Player.Listener {
@@ -109,13 +117,17 @@ class MainActivity : ComponentActivity() {
             shuffleEnabled = shuffleModeEnabled
         }
 
-        override fun onRepeatModeChanged(repeatMode: Int) {
-            this@MainActivity.repeatMode = repeatMode
-        }
-
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
                 ?: "Unbekannter Titel"
+            if (
+                repeatSelection == RepeatSelection.TRACK_ONCE &&
+                oneTimeRepeatPending &&
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            ) {
+                oneTimeRepeatPending = false
+                mediaController?.repeatMode = Player.REPEAT_MODE_OFF
+            }
             val uri = mediaItem?.localConfiguration?.uri ?: return
             recordTrackPlayback(uri.toString())
         }
@@ -148,7 +160,9 @@ class MainActivity : ComponentActivity() {
                 }
                 isPlaying = controller.isPlaying
                 shuffleEnabled = controller.shuffleModeEnabled
-                repeatMode = controller.repeatMode
+                repeatSelection = RepeatSelection.PLAYLIST_ONCE
+                oneTimeRepeatPending = false
+                controller.repeatMode = Player.REPEAT_MODE_OFF
                 val pendingUri = pendingAudioUri
                 val pendingTitle = pendingAudioTitle
                 if (pendingUri != null && pendingTitle != null) {
@@ -166,19 +180,25 @@ class MainActivity : ComponentActivity() {
                 selectedTitle = selectedTitle,
                 isPlaying = isPlaying,
                 shuffleEnabled = shuffleEnabled,
-                repeatMode = repeatMode,
+                repeatSelection = repeatSelection,
                 onPrevious = { mediaController?.seekToPreviousMediaItem() },
                 onNext = { mediaController?.seekToNextMediaItem() },
                 onToggleShuffle = {
                     mediaController?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
                 },
                 onCycleRepeat = {
-                    mediaController?.let { controller ->
-                        controller.repeatMode = when (controller.repeatMode) {
-                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                            else -> Player.REPEAT_MODE_OFF
-                        }
+                    val nextSelection = when (repeatSelection) {
+                        RepeatSelection.PLAYLIST_ONCE -> RepeatSelection.PLAYLIST_LOOP
+                        RepeatSelection.PLAYLIST_LOOP -> RepeatSelection.TRACK_ONCE
+                        RepeatSelection.TRACK_ONCE -> RepeatSelection.TRACK_LOOP
+                        RepeatSelection.TRACK_LOOP -> RepeatSelection.PLAYLIST_ONCE
+                    }
+                    repeatSelection = nextSelection
+                    oneTimeRepeatPending = nextSelection == RepeatSelection.TRACK_ONCE
+                    mediaController?.repeatMode = when (nextSelection) {
+                        RepeatSelection.PLAYLIST_ONCE -> Player.REPEAT_MODE_OFF
+                        RepeatSelection.PLAYLIST_LOOP -> Player.REPEAT_MODE_ALL
+                        RepeatSelection.TRACK_ONCE, RepeatSelection.TRACK_LOOP -> Player.REPEAT_MODE_ONE
                     }
                 },
                 libraryTracks = libraryTracks,
@@ -498,7 +518,7 @@ private fun EntenMusicApp(
     selectedTitle: String,
     isPlaying: Boolean,
     shuffleEnabled: Boolean,
-    repeatMode: Int,
+    repeatSelection: RepeatSelection,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
@@ -979,7 +999,7 @@ private fun HomeContent(
     selectedTitle: String,
     isPlaying: Boolean,
     shuffleEnabled: Boolean,
-    repeatMode: Int,
+    repeatSelection: RepeatSelection,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToggleShuffle: () -> Unit,
@@ -1011,11 +1031,7 @@ private fun HomeContent(
                     Text(if (shuffleEnabled) "Zufall: Ein" else "Zufall: Aus")
                 }
                 TextButton(onClick = onCycleRepeat) {
-                    Text("Wiederholen: " + when (repeatMode) {
-                        Player.REPEAT_MODE_ALL -> "Alles"
-                        Player.REPEAT_MODE_ONE -> "Titel"
-                        else -> "Aus"
-                    })
+                    Text("Wiederholung: ${repeatSelection.label}")
                 }
             }
             Text(
