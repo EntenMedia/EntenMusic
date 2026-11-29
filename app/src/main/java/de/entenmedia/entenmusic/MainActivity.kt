@@ -84,8 +84,7 @@ private enum class AppTab(val label: String) {
 class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
-    private var pendingAudioUri: Uri? = null
-    private var pendingAudioTitle: String? = null
+    private var pendingAudioItems: List<Pair<Uri, String>> = emptyList()
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
     private var databaseProfileId: String? = null
@@ -133,8 +132,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let(::playSelectedAudio)
+    private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) playSelectedAudios(uris)
     }
 
     private val openPlaylistCoverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -163,12 +162,10 @@ class MainActivity : ComponentActivity() {
                 repeatSelection = RepeatSelection.PLAYLIST_ONCE
                 oneTimeRepeatPending = false
                 controller.repeatMode = Player.REPEAT_MODE_OFF
-                val pendingUri = pendingAudioUri
-                val pendingTitle = pendingAudioTitle
-                if (pendingUri != null && pendingTitle != null) {
-                    pendingAudioUri = null
-                    pendingAudioTitle = null
-                    startPlayback(pendingUri, pendingTitle, controller)
+                val queuedItems = pendingAudioItems
+                if (queuedItems.isNotEmpty()) {
+                    pendingAudioItems = emptyList()
+                    startPlaybackQueue(queuedItems, controller)
                 }
             }
         }, ContextCompat.getMainExecutor(this))
@@ -225,7 +222,7 @@ class MainActivity : ComponentActivity() {
                 onSaveProfileName = ::saveProfileName,
                 onAgeRatingSelected = ::saveAgeRating,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
-                onPlayTrack = { track -> playSelectedAudio(Uri.parse(track.uri)) },
+                onPlayTrack = { track -> playSelectedAudios(listOf(Uri.parse(track.uri))) },
                 onPlayPause = {
                     val controller = mediaController
                     if (controller == null) {
@@ -408,51 +405,51 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun playSelectedAudio(uri: Uri) {
-        try {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: SecurityException) {
-            // Some document providers grant a temporary URI permission only.
-        }
-
-        if (mediaController == null) {
-            pendingAudioUri = uri
-            pendingAudioTitle = null
+    private fun playSelectedAudios(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        uris.forEach { uri ->
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some document providers grant temporary access only.
+            }
         }
 
         val database = trackDatabase
         lifecycleScope.launch {
-            val (title, tracks) = withContext(Dispatchers.IO) {
-                val displayName = queryDisplayName(uri)
-                database.addTrack(uri.toString(), displayName, contentResolver.getType(uri))
-                displayName to database.getTracks()
+            val (queuedItems, tracks) = withContext(Dispatchers.IO) {
+                val items = uris.map { uri ->
+                    val title = queryDisplayName(uri)
+                    database.addTrack(uri.toString(), title, contentResolver.getType(uri))
+                    uri to title
+                }
+                items to database.getTracks()
             }
             if (database !== trackDatabase) return@launch
             libraryTracks = tracks
-            selectedTitle = title
+            selectedTitle = queuedItems.firstOrNull()?.second ?: selectedTitle
 
             val controller = mediaController
             if (controller == null) {
-                pendingAudioUri = uri
-                pendingAudioTitle = title
+                pendingAudioItems = queuedItems
             } else {
-                if (pendingAudioUri == uri) {
-                    pendingAudioUri = null
-                    pendingAudioTitle = null
-                }
-                startPlayback(uri, title, controller)
+                startPlaybackQueue(queuedItems, controller)
             }
         }
     }
 
-    private fun startPlayback(uri: Uri, title: String, controller: MediaController) {
-        val metadata = MediaMetadata.Builder().setTitle(title).build()
-        controller.setMediaItem(
-            MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build()
-        )
+    private fun startPlaybackQueue(items: List<Pair<Uri, String>>, controller: MediaController) {
+        if (items.isEmpty()) return
+        val mediaItems = items.map { (uri, title) ->
+            MediaItem.Builder()
+                .setUri(uri)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+                .build()
+        }
+        controller.setMediaItems(mediaItems, 0, 0L)
         controller.prepare()
         controller.play()
     }
