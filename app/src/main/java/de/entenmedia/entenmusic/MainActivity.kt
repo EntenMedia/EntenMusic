@@ -42,6 +42,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import de.entenmedia.entenmusic.data.LibraryTrack
+import de.entenmedia.entenmusic.data.TrackDatabase
 
 private enum class AppTab(val label: String) {
     HOME("Start"),
@@ -54,6 +56,8 @@ class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var pendingAudioUri: Uri? = null
+    private lateinit var trackDatabase: TrackDatabase
+    private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var selectedTab by mutableStateOf(AppTab.HOME)
@@ -75,6 +79,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        trackDatabase = TrackDatabase(this)
+        refreshLibrary()
 
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
@@ -98,7 +104,9 @@ class MainActivity : ComponentActivity() {
                 onTabSelected = { selectedTab = it },
                 selectedTitle = selectedTitle,
                 isPlaying = isPlaying,
+                libraryTracks = libraryTracks,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
+                onPlayTrack = { track -> playSelectedAudio(Uri.parse(track.uri)) },
                 onPlayPause = {
                     val controller = mediaController
                     if (controller == null) {
@@ -115,6 +123,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshLibrary() {
+        if (::trackDatabase.isInitialized) libraryTracks = trackDatabase.getTracks()
+    }
+
     private fun playSelectedAudio(uri: Uri) {
         try {
             contentResolver.takePersistableUriPermission(
@@ -125,17 +137,15 @@ class MainActivity : ComponentActivity() {
             // Some document providers grant a temporary URI permission only.
         }
 
+        val title = queryDisplayName(uri)
+        trackDatabase.addTrack(uri.toString(), title, contentResolver.getType(uri))
+        refreshLibrary()
+
         val controller = mediaController
         if (controller == null) {
             pendingAudioUri = uri
             return
         }
-
-        val title = uri.lastPathSegment
-            ?.substringAfterLast('/')
-            ?.substringAfterLast(':')
-            ?.takeIf { it.isNotBlank() }
-            ?: "Ausgewählte Audiodatei"
 
         selectedTitle = title
         val metadata = MediaMetadata.Builder().setTitle(title).build()
@@ -144,6 +154,20 @@ class MainActivity : ComponentActivity() {
         )
         controller.prepare()
         controller.play()
+        trackDatabase.markPlayed(uri.toString())
+        refreshLibrary()
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        val projection = arrayOf(android.provider.OpenableColumns.DISPLAY_NAME)
+        contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+            ?.takeIf { it.isNotBlank() } ?: "Ausgewählte Audiodatei"
     }
 
     override fun onDestroy() {
@@ -151,6 +175,7 @@ class MainActivity : ComponentActivity() {
         controllerFuture?.let(MediaController::releaseFuture)
         mediaController = null
         controllerFuture = null
+        if (::trackDatabase.isInitialized) trackDatabase.close()
         super.onDestroy()
     }
 }
@@ -161,7 +186,9 @@ private fun EntenMusicApp(
     onTabSelected: (AppTab) -> Unit,
     selectedTitle: String,
     isPlaying: Boolean,
+    libraryTracks: List<LibraryTrack>,
     onChooseAudio: () -> Unit,
+    onPlayTrack: (LibraryTrack) -> Unit,
     onPlayPause: () -> Unit
 ) {
     MaterialTheme(colorScheme = darkColorScheme()) {
@@ -201,15 +228,14 @@ private fun EntenMusicApp(
                             onChooseAudio = onChooseAudio,
                             onPlayPause = onPlayPause
                         )
-                        AppTab.LIBRARY -> InfoContent(
-                            title = "Deine Bibliothek",
-                            description = "Hier wächst deine persönliche Musiksammlung. Du kannst bereits jetzt Audiodateien vom Gerät auswählen und abspielen.",
-                            actionLabel = "Audiodatei auswählen",
-                            onAction = onChooseAudio
+                        AppTab.LIBRARY -> LibraryContent(
+                            tracks = libraryTracks,
+                            onChooseAudio = onChooseAudio,
+                            onPlayTrack = onPlayTrack
                         )
                         AppTab.PLAYLISTS -> InfoContent(
                             title = "Deine Playlists",
-                            description = "Die Playlist-Verwaltung wird als nächster Baustein ergänzt. Wiedergabe und Medienmodell sind vorbereitet.",
+                            description = "Die Playlist-Verwaltung wird als nächster Baustein ergänzt.",
                             actionLabel = null,
                             onAction = null
                         )
@@ -220,6 +246,36 @@ private fun EntenMusicApp(
                             onAction = null
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryContent(
+    tracks: List<LibraryTrack>,
+    onChooseAudio: () -> Unit,
+    onPlayTrack: (LibraryTrack) -> Unit
+) {
+    Text("Deine Bibliothek", style = MaterialTheme.typography.headlineMedium)
+    Text(
+        "Ausgewählte Audiodateien werden lokal als Medieninformationen gespeichert. Die Audiodateien bleiben an ihrem ursprünglichen Speicherort.",
+        style = MaterialTheme.typography.bodyMedium
+    )
+    Button(onClick = onChooseAudio) { Text("Audiodatei hinzufügen") }
+    if (tracks.isEmpty()) {
+        Text("Noch keine Titel hinzugefügt.", style = MaterialTheme.typography.bodyMedium)
+    } else {
+        Text("${tracks.size} gespeicherte Titel", style = MaterialTheme.typography.titleMedium)
+        tracks.forEach { track ->
+            Card(onClick = { onPlayTrack(track) }) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Abgespielt: ${track.playCount} Mal",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }
@@ -255,7 +311,7 @@ private fun HomeContent(
     }
 
     Text("Dein Musikbereich", style = MaterialTheme.typography.titleLarge)
-    FeatureCard("Musikbibliothek", "Lokale Audiodateien auswählen und wiedergeben.")
+    FeatureCard("Musikbibliothek", "Deine gespeicherten Titel an einem Ort.")
     FeatureCard("Playlists", "Eigene Sammlungen und intelligente Mixe.")
     FeatureCard("Musik entdecken", "Künstler, Stimmungen und neue Musik an einem Ort.")
 }
