@@ -946,6 +946,13 @@ private fun PlaylistsContent(
             Text("Du hast noch keine Playlists erstellt.")
         } else {
             playlists.forEach { playlist ->
+                var trackSearchQuery by remember(playlist.id) { mutableStateOf("") }
+                val filteredPlaylistTracks = remember(tracks, trackSearchQuery) {
+                    val query = trackSearchQuery.trim()
+                    if (query.isEmpty()) tracks else tracks.filter {
+                        it.title.contains(query, ignoreCase = true)
+                    }
+                }
                 Card {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -972,11 +979,21 @@ private fun PlaylistsContent(
                         if (tracks.isEmpty()) {
                             Text("Füge zuerst Titel zu deiner Bibliothek hinzu.")
                         } else {
+                            OutlinedTextField(
+                                value = trackSearchQuery,
+                                onValueChange = { trackSearchQuery = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Titel in dieser Playlist-Verwaltung suchen") },
+                                singleLine = true
+                            )
+                            if (filteredPlaylistTracks.isEmpty()) {
+                                Text("Keine passenden Titel gefunden.")
+                            }
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                items(items = tracks, key = { it.id }) { track ->
+                                items(items = filteredPlaylistTracks, key = { it.id }) { track ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
