@@ -10,7 +10,10 @@ data class LibraryTrack(
     val addedAt: Long, val lastPlayedAt: Long?, val playCount: Int
 )
 
-data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Long>, val coverUri: String?) {
+data class PlaylistSummary(
+    val id: Long, val name: String, val trackIds: Set<Long>, val coverUri: String?,
+    val rejectedSuggestionIds: Set<Long> = emptySet()
+) {
     val trackCount: Int get() = trackIds.size
 }
 
@@ -32,12 +35,14 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         createTrackTable(db)
         createPlaylistTables(db)
         createListeningHistoryTable(db)
+        createRejectedSuggestionTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createPlaylistTables(db)
         if (oldVersion == 2) db.execSQL("ALTER TABLE $TABLE_PLAYLISTS ADD COLUMN $COLUMN_COVER_URI TEXT")
         if (oldVersion < 4) createListeningHistoryTable(db)
+        if (oldVersion < 5) createRejectedSuggestionTable(db)
     }
 
     private fun createTrackTable(db: SQLiteDatabase) {
@@ -87,6 +92,18 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_tracks_order ON $TABLE_PLAYLIST_TRACKS($COLUMN_PLAYLIST_ID, $COLUMN_POSITION)")
+    }
+
+    private fun createRejectedSuggestionTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_REJECTED_SUGGESTIONS (
+                $COLUMN_PLAYLIST_ID INTEGER NOT NULL,
+                $COLUMN_TRACK_ID INTEGER NOT NULL,
+                PRIMARY KEY ($COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID),
+                FOREIGN KEY ($COLUMN_PLAYLIST_ID) REFERENCES $TABLE_PLAYLISTS($COLUMN_ID) ON DELETE CASCADE,
+                FOREIGN KEY ($COLUMN_TRACK_ID) REFERENCES $TABLE_TRACKS($COLUMN_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
     }
 
     fun addTrack(uri: String, title: String, mimeType: String?): Long {
@@ -196,11 +213,26 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             val inserted = db.insertWithOnConflict(
                 TABLE_PLAYLIST_TRACKS, null, values, SQLiteDatabase.CONFLICT_IGNORE
             )
+            db.delete(
+                TABLE_REJECTED_SUGGESTIONS,
+                "$COLUMN_PLAYLIST_ID = ? AND $COLUMN_TRACK_ID = ?",
+                arrayOf(playlistId.toString(), trackId.toString())
+            )
             db.setTransactionSuccessful()
             return inserted != -1L
         } finally {
             db.endTransaction()
         }
+    }
+
+    fun rejectPlaylistSuggestion(playlistId: Long, trackId: Long) {
+        val values = ContentValues().apply {
+            put(COLUMN_PLAYLIST_ID, playlistId)
+            put(COLUMN_TRACK_ID, trackId)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_REJECTED_SUGGESTIONS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
     }
 
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
@@ -214,20 +246,22 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     fun getPlaylists(): List<PlaylistSummary> {
         val result = linkedMapOf<Long, MutablePlaylist>()
         readableDatabase.rawQuery("""
-            SELECT p.$COLUMN_ID, p.$COLUMN_PLAYLIST_NAME, pt.$COLUMN_TRACK_ID, p.$COLUMN_COVER_URI
+            SELECT p.$COLUMN_ID, p.$COLUMN_PLAYLIST_NAME, pt.$COLUMN_TRACK_ID, p.$COLUMN_COVER_URI, rs.$COLUMN_TRACK_ID
             FROM $TABLE_PLAYLISTS p
             LEFT JOIN $TABLE_PLAYLIST_TRACKS pt ON pt.$COLUMN_PLAYLIST_ID = p.$COLUMN_ID
+            LEFT JOIN $TABLE_REJECTED_SUGGESTIONS rs ON rs.$COLUMN_PLAYLIST_ID = p.$COLUMN_ID
             ORDER BY p.$COLUMN_PLAYLIST_CREATED_AT DESC, p.$COLUMN_ID DESC
         """.trimIndent(), null).use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 val playlist = result.getOrPut(id) {
-                    MutablePlaylist(id, cursor.getString(1), cursor.getString(3), linkedSetOf())
+                    MutablePlaylist(id, cursor.getString(1), cursor.getString(3), linkedSetOf(), linkedSetOf())
                 }
                 if (!cursor.isNull(2)) playlist.trackIds.add(cursor.getLong(2))
+                if (!cursor.isNull(4)) playlist.rejectedSuggestionIds.add(cursor.getLong(4))
             }
         }
-        return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet(), it.coverUri) }
+        return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet(), it.coverUri, it.rejectedSuggestionIds.toSet()) }
     }
 
     fun getTracksForPlaylist(playlistId: Long): List<LibraryTrack> {
@@ -272,15 +306,19 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         }
     }
 
-    private data class MutablePlaylist(val id: Long, val name: String, val coverUri: String?, val trackIds: MutableSet<Long>)
+    private data class MutablePlaylist(
+        val id: Long, val name: String, val coverUri: String?,
+        val trackIds: MutableSet<Long>, val rejectedSuggestionIds: MutableSet<Long>
+    )
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
         private const val TABLE_LISTENING_HISTORY = "listening_history"
+        private const val TABLE_REJECTED_SUGGESTIONS = "playlist_rejected_suggestions"
         private const val COLUMN_HISTORY_ID = "history_id"
         private const val COLUMN_HISTORY_TRACK_ID = "track_id"
         private const val COLUMN_PLAYED_AT = "played_at"
