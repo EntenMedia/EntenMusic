@@ -210,6 +210,27 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet(), it.coverUri) }
     }
 
+    fun getTracksForPlaylist(playlistId: Long): List<LibraryTrack> {
+        val tracks = mutableListOf<LibraryTrack>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE, t.$COLUMN_MIME,
+                       t.$COLUMN_ADDED_AT, t.$COLUMN_LAST_PLAYED_AT, t.$COLUMN_PLAY_COUNT
+                FROM $TABLE_TRACKS t
+                INNER JOIN $TABLE_PLAYLIST_TRACKS pt ON pt.$COLUMN_TRACK_ID = t.$COLUMN_ID
+                WHERE pt.$COLUMN_PLAYLIST_ID = ?
+                ORDER BY pt.$COLUMN_POSITION ASC, t.$COLUMN_TITLE COLLATE NOCASE ASC
+            """.trimIndent(),
+            arrayOf(playlistId.toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) tracks += LibraryTrack(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getLong(4), if (cursor.isNull(5)) null else cursor.getLong(5), cursor.getInt(6)
+            )
+        }
+        return tracks
+    }
+
     fun getTracks(): List<LibraryTrack> {
         val tracks = mutableListOf<LibraryTrack>()
         readableDatabase.query(
