@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var pendingAudioTitle: String? = null
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
+    private var databaseProfileId: String? = null
     private lateinit var profileStore: LocalProfileStore
     private var profiles by mutableStateOf<List<LocalProfile>>(emptyList())
     private var activeProfileId by mutableStateOf("")
@@ -110,7 +111,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        trackDatabase = TrackDatabase(this)
         profileStore = LocalProfileStore(this)
         refreshActiveProfile()
         refreshLibrary()
@@ -177,31 +177,37 @@ class MainActivity : ComponentActivity() {
     private fun refreshLibrary() {
         if (!::trackDatabase.isInitialized) return
         val generation = ++libraryLoadGeneration
+        val database = trackDatabase
         lifecycleScope.launch {
-            val tracks = withContext(Dispatchers.IO) { trackDatabase.getTracks() }
+            val tracks = withContext(Dispatchers.IO) { database.getTracks() }
             if (generation == libraryLoadGeneration) libraryTracks = tracks
         }
     }
 
     private fun refreshPlaylists() {
+        if (!::trackDatabase.isInitialized) return
+        val database = trackDatabase
         lifecycleScope.launch {
-            playlists = withContext(Dispatchers.IO) { trackDatabase.getPlaylists() }
+            val result = withContext(Dispatchers.IO) { database.getPlaylists() }
+            if (database === trackDatabase) playlists = result
         }
     }
 
     private fun createPlaylist(name: String) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return
+        val database = trackDatabase
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) { trackDatabase.createPlaylist(cleanName) }
-            refreshPlaylists()
+            withContext(Dispatchers.IO) { database.createPlaylist(cleanName) }
+            if (database === trackDatabase) refreshPlaylists()
         }
     }
 
     private fun addTrackToPlaylist(playlistId: Long, track: LibraryTrack) {
+        val database = trackDatabase
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) { trackDatabase.addTrackToPlaylist(playlistId, track.id) }
-            refreshPlaylists()
+            withContext(Dispatchers.IO) { database.addTrackToPlaylist(playlistId, track.id) }
+            if (database === trackDatabase) refreshPlaylists()
         }
     }
 
@@ -219,11 +225,12 @@ class MainActivity : ComponentActivity() {
         } catch (_: SecurityException) {
             // Some document providers only grant temporary access.
         }
+        val database = trackDatabase
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                trackDatabase.updatePlaylistCover(playlistId, uri.toString())
+                database.updatePlaylistCover(playlistId, uri.toString())
             }
-            refreshPlaylists()
+            if (database === trackDatabase) refreshPlaylists()
         }
     }
 
@@ -233,6 +240,12 @@ class MainActivity : ComponentActivity() {
         activeProfileId = active.id
         profileName = active.name
         maxAgeRating = active.maxAgeRating
+        if (!::trackDatabase.isInitialized || activeProfileId != databaseProfileId) {
+            databaseProfileId = active.id
+            trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
+            refreshLibrary()
+            refreshPlaylists()
+        }
     }
 
     private fun selectProfile(profileId: String) {
@@ -273,12 +286,14 @@ class MainActivity : ComponentActivity() {
             pendingAudioTitle = null
         }
 
+        val database = trackDatabase
         lifecycleScope.launch {
             val (title, tracks) = withContext(Dispatchers.IO) {
                 val displayName = queryDisplayName(uri)
-                trackDatabase.addTrack(uri.toString(), displayName, contentResolver.getType(uri))
-                displayName to trackDatabase.getTracks()
+                database.addTrack(uri.toString(), displayName, contentResolver.getType(uri))
+                displayName to database.getTracks()
             }
+            if (database !== trackDatabase) return@launch
             libraryTracks = tracks
             selectedTitle = title
 
@@ -304,12 +319,13 @@ class MainActivity : ComponentActivity() {
         controller.prepare()
         controller.play()
 
+        val database = trackDatabase
         lifecycleScope.launch {
             val tracks = withContext(Dispatchers.IO) {
-                trackDatabase.markPlayed(uri.toString())
-                trackDatabase.getTracks()
+                database.markPlayed(uri.toString())
+                database.getTracks()
             }
-            libraryTracks = tracks
+            if (database === trackDatabase) libraryTracks = tracks
         }
     }
 

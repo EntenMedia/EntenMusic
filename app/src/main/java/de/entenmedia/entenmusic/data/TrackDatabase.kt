@@ -15,8 +15,11 @@ data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Lon
 }
 
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
-class TrackDatabase(context: Context) : SQLiteOpenHelper(
-    context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION
+class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Boolean) : SQLiteOpenHelper(
+    context.applicationContext,
+    if (useLegacyDatabase) DATABASE_NAME else DATABASE_NAME.removeSuffix(".db") + "-" + profileId + ".db",
+    null,
+    DATABASE_VERSION
 ) {
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
