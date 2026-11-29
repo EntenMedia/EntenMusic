@@ -163,8 +163,36 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     }
 
     fun getTopTracksSince(since: Long, limit: Int = 5): List<ListeningSummary> {
+        return queryTopTracksSince(readableDatabase, since, limit)
+    }
+
+    fun getListeningSummaries(
+        weekSince: Long,
+        monthSince: Long,
+        yearSince: Long
+    ): Triple<List<ListeningSummary>, List<ListeningSummary>, List<ListeningSummary>> {
+        val db = readableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            val result = Triple(
+                queryTopTracksSince(db, weekSince, 50),
+                queryTopTracksSince(db, monthSince, 100),
+                queryTopTracksSince(db, yearSince, 150)
+            )
+            db.setTransactionSuccessful()
+            return result
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun queryTopTracksSince(
+        db: SQLiteDatabase,
+        since: Long,
+        limit: Int
+    ): List<ListeningSummary> {
         val result = mutableListOf<ListeningSummary>()
-        readableDatabase.rawQuery(
+        db.rawQuery(
             """
                 SELECT t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
                 FROM $TABLE_LISTENING_HISTORY h
@@ -182,7 +210,6 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         }
         return result
     }
-
     fun createPlaylist(name: String): Long {
         val values = ContentValues().apply {
             put(COLUMN_PLAYLIST_NAME, name.trim())
