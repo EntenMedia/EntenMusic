@@ -29,8 +29,19 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build debug APK
-        run: gradle :app:assembleDebug
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: EntenMusic-build-log
+          path: build.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v7
         with:
           name: EntenMusic-debug-apk
