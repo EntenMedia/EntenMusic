@@ -7,6 +7,10 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -32,6 +36,19 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log
+      - name: Build signed release APK when signing secrets are configured
+        env:
+          ENTENMUSIC_KEYSTORE_BASE64: ${{ secrets.ENTENMUSIC_KEYSTORE_BASE64 }}
+          ENTENMUSIC_KEYSTORE_PASSWORD: ${{ secrets.ENTENMUSIC_KEYSTORE_PASSWORD }}
+          ENTENMUSIC_KEY_ALIAS: ${{ secrets.ENTENMUSIC_KEY_ALIAS }}
+          ENTENMUSIC_KEY_PASSWORD: ${{ secrets.ENTENMUSIC_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ENTENMUSIC_KEYSTORE_BASE64" ] || [ -z "$ENTENMUSIC_KEYSTORE_PASSWORD" ] || [ -z "$ENTENMUSIC_KEY_ALIAS" ] || [ -z "$ENTENMUSIC_KEY_PASSWORD" ]; then
+            echo "Release signing is not configured; skipping signed release build."
+            exit 0
+          fi
+          set -o pipefail
+          gradle :app:assembleRelease --stacktrace 2>&1 | tee -a build.log
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v7
@@ -47,3 +64,11 @@ jobs:
           name: EntenMusic-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Upload signed release APK
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: EntenMusic-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
+          retention-days: 30
