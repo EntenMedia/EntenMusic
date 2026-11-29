@@ -777,6 +777,10 @@ private fun LibraryContent(
                         compareByDescending<LibraryTrack> { it.playCount }
                             .thenBy { it.title.lowercase() }
                     )
+                    3 -> filtered.sortedWith(
+                        compareByDescending<LibraryTrack> { it.lastPlayedAt ?: Long.MIN_VALUE }
+                            .thenBy { it.title.lowercase() }
+                    )
                     else -> filtered.sortedBy { it.title.lowercase() }
                 }
             }
@@ -801,6 +805,14 @@ private fun LibraryContent(
         }
         TextButton(onClick = { sortMode = 2 }) {
             Text(if (sortMode == 2) "✓ Meistgespielt" else "Meistgespielt")
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        TextButton(onClick = { sortMode = 3 }) {
+            Text(if (sortMode == 3) "✓ Zuletzt gespielt" else "Zuletzt gespielt")
         }
     }
     Text(
