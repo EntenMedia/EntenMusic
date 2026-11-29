@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseKeystoreBase64 = System.getenv("ENTENMUSIC_KEYSTORE_BASE64")
+val releaseSigningConfigured = !releaseKeystoreBase64.isNullOrBlank()
+val releaseKeystoreFile = if (releaseSigningConfigured) {
+    layout.buildDirectory.file("signing/entenmusic-release.jks").get().asFile.apply {
+        parentFile.mkdirs()
+        writeBytes(java.util.Base64.getDecoder().decode(releaseKeystoreBase64))
+    }
+} else {
+    null
+}
+
 android {
     namespace = "de.entenmedia.entenmusic"
     compileSdk = 35
@@ -14,6 +25,25 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = System.getenv("ENTENMUSIC_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ENTENMUSIC_KEY_ALIAS")
+                keyPassword = System.getenv("ENTENMUSIC_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures { compose = true }
@@ -38,7 +68,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
 
-    // AndroidX Media3 is the playback foundation for local and network media.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
 
