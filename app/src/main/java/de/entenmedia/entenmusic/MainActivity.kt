@@ -766,13 +766,19 @@ private fun LibraryContent(
     var trackToDelete by remember { mutableStateOf<LibraryTrack?>(null) }
     Text("Deine Bibliothek", style = MaterialTheme.typography.headlineMedium)
     var searchQuery by remember { mutableStateOf("") }
-    var newestFirst by remember { mutableStateOf(false) }
-    val visibleTracks = remember(tracks, searchQuery, newestFirst) {
+    var sortMode by remember { mutableStateOf(0) }
+    val visibleTracks = remember(tracks, searchQuery, sortMode) {
         tracks.asSequence()
             .filter { it.title.contains(searchQuery.trim(), ignoreCase = true) }
             .let { filtered ->
-                if (newestFirst) filtered.sortedByDescending { it.addedAt }
-                else filtered.sortedBy { it.title.lowercase() }
+                when (sortMode) {
+                    1 -> filtered.sortedByDescending { it.addedAt }
+                    2 -> filtered.sortedWith(
+                        compareByDescending<LibraryTrack> { it.playCount }
+                            .thenBy { it.title.lowercase() }
+                    )
+                    else -> filtered.sortedBy { it.title.lowercase() }
+                }
             }
             .toList()
     }
@@ -787,11 +793,14 @@ private fun LibraryContent(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        TextButton(onClick = { newestFirst = false }) {
-            Text(if (!newestFirst) "✓ Titel A–Z" else "Titel A–Z")
+        TextButton(onClick = { sortMode = 0 }) {
+            Text(if (sortMode == 0) "✓ Titel A–Z" else "Titel A–Z")
         }
-        TextButton(onClick = { newestFirst = true }) {
-            Text(if (newestFirst) "✓ Neueste zuerst" else "Neueste zuerst")
+        TextButton(onClick = { sortMode = 1 }) {
+            Text(if (sortMode == 1) "✓ Neueste zuerst" else "Neueste zuerst")
+        }
+        TextButton(onClick = { sortMode = 2 }) {
+            Text(if (sortMode == 2) "✓ Meistgespielt" else "Meistgespielt")
         }
     }
     Text(
