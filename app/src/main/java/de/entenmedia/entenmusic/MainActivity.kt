@@ -961,7 +961,7 @@ private fun PlaylistsContent(
             playlists.forEach { playlist ->
                 var trackSearchQuery by remember(playlist.id) { mutableStateOf("") }
                 var playlistTrackFilter by remember(playlist.id) { mutableStateOf("Alle") }
-                val playlistSuggestionTracks = remember(tracks, playlist.trackIds, dismissedSuggestionIds) {
+                val playlistSuggestionTracks = remember(tracks, playlist.trackIds, playlist.rejectedSuggestionIds) {
                     val playlistWords = tracks.asSequence()
                         .filter { it.id in playlist.trackIds }
                         .flatMap { it.title.lowercase().split(Regex("[^a-z0-9äöüß]+")).asSequence() }
