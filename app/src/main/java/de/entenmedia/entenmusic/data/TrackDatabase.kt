@@ -245,23 +245,45 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     fun getPlaylists(): List<PlaylistSummary> {
         val result = linkedMapOf<Long, MutablePlaylist>()
-        readableDatabase.rawQuery("""
-            SELECT p.$COLUMN_ID, p.$COLUMN_PLAYLIST_NAME, pt.$COLUMN_TRACK_ID, p.$COLUMN_COVER_URI, rs.$COLUMN_TRACK_ID
-            FROM $TABLE_PLAYLISTS p
-            LEFT JOIN $TABLE_PLAYLIST_TRACKS pt ON pt.$COLUMN_PLAYLIST_ID = p.$COLUMN_ID
-            LEFT JOIN $TABLE_REJECTED_SUGGESTIONS rs ON rs.$COLUMN_PLAYLIST_ID = p.$COLUMN_ID
-            ORDER BY p.$COLUMN_PLAYLIST_CREATED_AT DESC, p.$COLUMN_ID DESC
-        """.trimIndent(), null).use { cursor ->
+        val db = readableDatabase
+
+        // Load playlist metadata separately so joining tracks and rejected suggestions
+        // cannot multiply rows when a playlist contains many of both.
+        db.rawQuery(
+            "SELECT $COLUMN_ID, $COLUMN_PLAYLIST_NAME, $COLUMN_COVER_URI " +
+                "FROM $TABLE_PLAYLISTS ORDER BY $COLUMN_PLAYLIST_CREATED_AT DESC, $COLUMN_ID DESC",
+            null
+        ).use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
-                val playlist = result.getOrPut(id) {
-                    MutablePlaylist(id, cursor.getString(1), cursor.getString(3), linkedSetOf(), linkedSetOf())
-                }
-                if (!cursor.isNull(2)) playlist.trackIds.add(cursor.getLong(2))
-                if (!cursor.isNull(4)) playlist.rejectedSuggestionIds.add(cursor.getLong(4))
+                result[id] = MutablePlaylist(
+                    id, cursor.getString(1), cursor.getString(2), linkedSetOf(), linkedSetOf()
+                )
             }
         }
-        return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet(), it.coverUri, it.rejectedSuggestionIds.toSet()) }
+
+        db.rawQuery(
+            "SELECT $COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID FROM $TABLE_PLAYLIST_TRACKS " +
+                "ORDER BY $COLUMN_PLAYLIST_ID, $COLUMN_POSITION ASC",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result[cursor.getLong(0)]?.trackIds?.add(cursor.getLong(1))
+            }
+        }
+
+        db.rawQuery(
+            "SELECT $COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID FROM $TABLE_REJECTED_SUGGESTIONS",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result[cursor.getLong(0)]?.rejectedSuggestionIds?.add(cursor.getLong(1))
+            }
+        }
+
+        return result.values.map {
+            PlaylistSummary(it.id, it.name, it.trackIds.toSet(), it.coverUri, it.rejectedSuggestionIds.toSet())
+        }
     }
 
     fun getTracksForPlaylist(playlistId: Long): List<LibraryTrack> {
