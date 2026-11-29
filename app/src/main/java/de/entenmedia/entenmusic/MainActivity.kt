@@ -597,6 +597,35 @@ private fun LibraryContent(
     onPlayTrack: (LibraryTrack) -> Unit
 ) {
     Text("Deine Bibliothek", style = MaterialTheme.typography.headlineMedium)
+    var searchQuery by remember { mutableStateOf("") }
+    var newestFirst by remember { mutableStateOf(false) }
+    val visibleTracks = remember(tracks, searchQuery, newestFirst) {
+        tracks.asSequence()
+            .filter { it.title.contains(searchQuery.trim(), ignoreCase = true) }
+            .let { filtered ->
+                if (newestFirst) filtered.sortedByDescending { it.addedAt }
+                else filtered.sortedBy { it.title.lowercase() }
+            }
+            .toList()
+    }
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = { searchQuery = it },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Titel suchen") },
+        singleLine = true
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        TextButton(onClick = { newestFirst = false }) {
+            Text(if (!newestFirst) "✓ Titel A–Z" else "Titel A–Z")
+        }
+        TextButton(onClick = { newestFirst = true }) {
+            Text(if (newestFirst) "✓ Neueste zuerst" else "Neueste zuerst")
+        }
+    }
     Text(
         "Ausgewählte Audiodateien werden lokal als Medieninformationen gespeichert. Die Audiodateien bleiben an ihrem ursprünglichen Speicherort.",
         style = MaterialTheme.typography.bodyMedium
@@ -605,12 +634,12 @@ private fun LibraryContent(
     if (tracks.isEmpty()) {
         Text("Noch keine Titel hinzugefügt.", style = MaterialTheme.typography.bodyMedium)
     } else {
-        Text("${tracks.size} gespeicherte Titel", style = MaterialTheme.typography.titleMedium)
+        Text("${visibleTracks.size} von ${tracks.size} Titeln", style = MaterialTheme.typography.titleMedium)
         LazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(items = tracks, key = { it.id }) { track ->
+            items(items = visibleTracks, key = { it.id }) { track ->
                 Card(onClick = { onPlayTrack(track) }) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
