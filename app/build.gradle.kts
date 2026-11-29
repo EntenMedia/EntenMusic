@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -8,7 +10,7 @@ val releaseSigningConfigured = !releaseKeystoreBase64.isNullOrBlank()
 val releaseKeystoreFile = if (releaseSigningConfigured) {
     layout.buildDirectory.file("signing/entenmusic-release.jks").get().asFile.apply {
         parentFile.mkdirs()
-        writeBytes(java.util.Base64.getDecoder().decode(releaseKeystoreBase64))
+        writeBytes(Base64.getDecoder().decode(releaseKeystoreBase64))
     }
 } else {
     null
@@ -29,7 +31,7 @@ android {
     signingConfigs {
         if (releaseSigningConfigured) {
             create("release") {
-                storeFile = releaseKeystoreFile
+                storeFile = requireNotNull(releaseKeystoreFile)
                 storePassword = System.getenv("ENTENMUSIC_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("ENTENMUSIC_KEY_ALIAS")
                 keyPassword = System.getenv("ENTENMUSIC_KEY_PASSWORD")
