@@ -1,45 +1,253 @@
 package de.entenmedia.entenmusic
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+
+private enum class AppTab(val label: String) {
+    HOME("Start"),
+    LIBRARY("Bibliothek"),
+    PLAYLISTS("Playlists"),
+    PROFILE("Profil")
+}
 
 class MainActivity : ComponentActivity() {
+    private lateinit var player: ExoPlayer
+    private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
+    private var isPlaying by mutableStateOf(false)
+    private var selectedTab by mutableStateOf(AppTab.HOME)
+
+    private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let(::playSelectedAudio)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { EntenMusicApp() }
+
+        player = ExoPlayer.Builder(this).build().apply {
+            addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) {
+                    isPlaying = playing
+                }
+
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
+                        ?: "Unbekannter Titel"
+                }
+            })
+        }
+
+        setContent {
+            EntenMusicApp(
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it },
+                selectedTitle = selectedTitle,
+                isPlaying = isPlaying,
+                onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
+                onPlayPause = {
+                    if (player.isPlaying) player.pause()
+                    else if (player.mediaItemCount > 0) player.play()
+                    else openAudioPicker.launch(arrayOf("audio/*"))
+                }
+            )
+        }
+    }
+
+    private fun playSelectedAudio(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // Some document providers grant a temporary URI permission only.
+        }
+
+        val title = uri.lastPathSegment
+            ?.substringAfterLast('/')
+            ?.substringAfterLast(':')
+            ?.takeIf { it.isNotBlank() }
+            ?: "Ausgewählte Audiodatei"
+
+        selectedTitle = title
+        val metadata = MediaMetadata.Builder().setTitle(title).build()
+        player.setMediaItem(MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build())
+        player.prepare()
+        player.play()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (::player.isInitialized && !isChangingConfigurations) player.pause()
+    }
+
+    override fun onDestroy() {
+        if (::player.isInitialized) player.release()
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun EntenMusicApp() {
+private fun EntenMusicApp(
+    selectedTab: AppTab,
+    onTabSelected: (AppTab) -> Unit,
+    selectedTitle: String,
+    isPlaying: Boolean,
+    onChooseAudio: () -> Unit,
+    onPlayPause: () -> Unit
+) {
     MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text("EntenMusic", style = MaterialTheme.typography.headlineLarge)
-                Text("Deine Musik. Deine Welt.", modifier = Modifier.padding(top = 8.dp))
-                Text(
-                    "Technisches Grundgerüst – weitere Funktionen folgen.",
-                    modifier = Modifier.padding(top = 24.dp),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    AppTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { onTabSelected(tab) },
+                            icon = { Text(tab.label.take(1)) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
             }
+        ) { innerPadding ->
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Text(
+                        "EntenMusic",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("Deine Musik. Deine Welt.", style = MaterialTheme.typography.titleMedium)
+
+                    when (selectedTab) {
+                        AppTab.HOME -> HomeContent(
+                            selectedTitle = selectedTitle,
+                            isPlaying = isPlaying,
+                            onChooseAudio = onChooseAudio,
+                            onPlayPause = onPlayPause
+                        )
+                        AppTab.LIBRARY -> InfoContent(
+                            title = "Deine Bibliothek",
+                            description = "Hier wächst deine persönliche Musiksammlung. Du kannst bereits jetzt Audiodateien vom Gerät auswählen und abspielen.",
+                            actionLabel = "Audiodatei auswählen",
+                            onAction = onChooseAudio
+                        )
+                        AppTab.PLAYLISTS -> InfoContent(
+                            title = "Deine Playlists",
+                            description = "Die Playlist-Verwaltung wird als nächster Baustein ergänzt. Wiedergabe und Medienmodell sind vorbereitet.",
+                            actionLabel = null,
+                            onAction = null
+                        )
+                        AppTab.PROFILE -> InfoContent(
+                            title = "Dein Profil",
+                            description = "Benutzerprofile, individuelle Einstellungen und Altersfilter werden auf dieser Grundlage ergänzt.",
+                            actionLabel = null,
+                            onAction = null
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeContent(
+    selectedTitle: String,
+    isPlaying: Boolean,
+    onChooseAudio: () -> Unit,
+    onPlayPause: () -> Unit
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("JETZT IM PLAYER", style = MaterialTheme.typography.labelMedium)
+            Text(selectedTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onPlayPause) {
+                    Text(if (isPlaying) "Pause" else "Abspielen")
+                }
+                Spacer(Modifier.width(10.dp))
+                Button(onClick = onChooseAudio) { Text("Titel wählen") }
+            }
+            Text(
+                if (isPlaying) "Wiedergabe läuft" else "Wähle eine Audiodatei, um loszulegen.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+
+    Text("Dein Musikbereich", style = MaterialTheme.typography.titleLarge)
+    FeatureCard("Musikbibliothek", "Lokale Audiodateien auswählen und wiedergeben.")
+    FeatureCard("Playlists", "Eigene Sammlungen und intelligente Mixe.")
+    FeatureCard("Musik entdecken", "Künstler, Stimmungen und neue Musik an einem Ort.")
+}
+
+@Composable
+private fun InfoContent(
+    title: String,
+    description: String,
+    actionLabel: String?,
+    onAction: (() -> Unit)?
+) {
+    Text(title, style = MaterialTheme.typography.headlineMedium)
+    Text(description, style = MaterialTheme.typography.bodyLarge)
+    if (actionLabel != null && onAction != null) {
+        Button(onClick = onAction) { Text(actionLabel) }
+    }
+}
+
+@Composable
+private fun FeatureCard(title: String, description: String) {
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(description, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
