@@ -585,7 +585,7 @@ private fun EntenMusicApp(
                             selectedTitle = selectedTitle,
                             isPlaying = isPlaying,
                             shuffleEnabled = shuffleEnabled,
-                            repeatMode = repeatMode,
+                            repeatSelection = repeatSelection,
                             onPrevious = onPrevious,
                             onNext = onNext,
                             onToggleShuffle = onToggleShuffle,
