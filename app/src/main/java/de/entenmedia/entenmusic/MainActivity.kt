@@ -1,5 +1,6 @@
 package de.entenmedia.entenmusic
 
+import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -34,10 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 
 private enum class AppTab(val label: String) {
     HOME("Start"),
@@ -47,10 +51,23 @@ private enum class AppTab(val label: String) {
 }
 
 class MainActivity : ComponentActivity() {
-    private lateinit var player: ExoPlayer
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var mediaController: MediaController? = null
+    private var pendingAudioUri: Uri? = null
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var selectedTab by mutableStateOf(AppTab.HOME)
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(playing: Boolean) {
+            isPlaying = playing
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
+                ?: "Unbekannter Titel"
+        }
+    }
 
     private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let(::playSelectedAudio)
@@ -59,18 +76,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        player = ExoPlayer.Builder(this).build().apply {
-            addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) {
-                    isPlaying = playing
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync()
+        controllerFuture?.addListener({
+            val controller = runCatching { controllerFuture?.get() }.getOrNull()
+            if (controller != null) {
+                mediaController = controller
+                controller.addListener(playerListener)
+                controller.currentMediaItem?.let {
+                    selectedTitle = it.mediaMetadata.title?.toString() ?: "Unbekannter Titel"
                 }
-
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
-                        ?: "Unbekannter Titel"
-                }
-            })
-        }
+                isPlaying = controller.isPlaying
+                pendingAudioUri?.let(::playSelectedAudio)
+                pendingAudioUri = null
+            }
+        }, ContextCompat.getMainExecutor(this))
 
         setContent {
             EntenMusicApp(
@@ -80,9 +100,16 @@ class MainActivity : ComponentActivity() {
                 isPlaying = isPlaying,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
                 onPlayPause = {
-                    if (player.isPlaying) player.pause()
-                    else if (player.mediaItemCount > 0) player.play()
-                    else openAudioPicker.launch(arrayOf("audio/*"))
+                    val controller = mediaController
+                    if (controller == null) {
+                        openAudioPicker.launch(arrayOf("audio/*"))
+                    } else if (controller.isPlaying) {
+                        controller.pause()
+                    } else if (controller.mediaItemCount > 0) {
+                        controller.play()
+                    } else {
+                        openAudioPicker.launch(arrayOf("audio/*"))
+                    }
                 }
             )
         }
@@ -98,6 +125,12 @@ class MainActivity : ComponentActivity() {
             // Some document providers grant a temporary URI permission only.
         }
 
+        val controller = mediaController
+        if (controller == null) {
+            pendingAudioUri = uri
+            return
+        }
+
         val title = uri.lastPathSegment
             ?.substringAfterLast('/')
             ?.substringAfterLast(':')
@@ -106,18 +139,18 @@ class MainActivity : ComponentActivity() {
 
         selectedTitle = title
         val metadata = MediaMetadata.Builder().setTitle(title).build()
-        player.setMediaItem(MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build())
-        player.prepare()
-        player.play()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (::player.isInitialized && !isChangingConfigurations) player.pause()
+        controller.setMediaItem(
+            MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build()
+        )
+        controller.prepare()
+        controller.play()
     }
 
     override fun onDestroy() {
-        if (::player.isInitialized) player.release()
+        mediaController?.removeListener(playerListener)
+        controllerFuture?.let(MediaController::releaseFuture)
+        mediaController = null
+        controllerFuture = null
         super.onDestroy()
     }
 }
