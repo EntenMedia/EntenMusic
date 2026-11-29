@@ -85,6 +85,12 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return findTrackId(uri)
     }
 
+    fun clearListeningHistory() {
+        writableDatabase.execSQL(
+            "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = NULL, $COLUMN_PLAY_COUNT = 0"
+        )
+    }
+
     fun markPlayed(uri: String) {
         writableDatabase.execSQL(
             "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",

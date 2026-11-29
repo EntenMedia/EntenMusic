@@ -3,7 +3,6 @@ package de.entenmedia.entenmusic
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
-import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -115,8 +116,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         profileStore = LocalProfileStore(this)
         refreshActiveProfile()
-        refreshLibrary()
-        refreshPlaylists()
 
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
@@ -156,6 +155,7 @@ class MainActivity : ComponentActivity() {
                 maxAgeRating = maxAgeRating,
                 recordListeningHistory = recordListeningHistory,
                 onListeningHistoryChanged = ::saveListeningHistory,
+                onClearListeningHistory = ::clearListeningHistory,
                 onSelectProfile = ::selectProfile,
                 onCreateProfile = ::createProfile,
                 onSaveProfileName = ::saveProfileName,
@@ -281,6 +281,17 @@ class MainActivity : ComponentActivity() {
         refreshActiveProfile()
     }
 
+    private fun clearListeningHistory() {
+        val database = trackDatabase
+        lifecycleScope.launch {
+            val tracks = withContext(Dispatchers.IO) {
+                database.clearListeningHistory()
+                database.getTracks()
+            }
+            if (database === trackDatabase) libraryTracks = tracks
+        }
+    }
+
     private fun playSelectedAudio(uri: Uri) {
         try {
             contentResolver.takePersistableUriPermission(
@@ -379,6 +390,7 @@ private fun EntenMusicApp(
     maxAgeRating: Int,
     recordListeningHistory: Boolean,
     onListeningHistoryChanged: (Boolean) -> Unit,
+    onClearListeningHistory: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
@@ -443,6 +455,7 @@ private fun EntenMusicApp(
                             maxAgeRating = maxAgeRating,
                             recordListeningHistory = recordListeningHistory,
                             onListeningHistoryChanged = onListeningHistoryChanged,
+                            onClearListeningHistory = onClearListeningHistory,
                             onSelectProfile = onSelectProfile,
                             onCreateProfile = onCreateProfile,
                             onSaveProfileName = onSaveProfileName,
@@ -463,6 +476,7 @@ private fun ProfileContent(
     maxAgeRating: Int,
     recordListeningHistory: Boolean,
     onListeningHistoryChanged: (Boolean) -> Unit,
+    onClearListeningHistory: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
@@ -470,6 +484,7 @@ private fun ProfileContent(
 ) {
     var editedName by remember(profileName) { mutableStateOf(profileName) }
     var newProfileName by remember { mutableStateOf("") }
+    var showClearHistoryConfirmation by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
         Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
@@ -531,9 +546,28 @@ private fun ProfileContent(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Hörverlauf speichern", style = MaterialTheme.typography.bodyLarge)
-                Text("Speichert Wiedergabezeitpunkt und Abspielzähler nur in diesem Profil.", style = MaterialTheme.typography.bodySmall)
+                Text("Speichert Wiedergabezeitpunkt und Abspielzähler nur in diesem Profil. Bereits gespeicherte Daten bleiben beim Ausschalten erhalten.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = recordListeningHistory, onCheckedChange = onListeningHistoryChanged)
+        }
+        Button(onClick = { showClearHistoryConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Hörverlauf dieses Profils löschen")
+        }
+        if (showClearHistoryConfirmation) {
+            AlertDialog(
+                onDismissRequest = { showClearHistoryConfirmation = false },
+                title = { Text("Hörverlauf löschen?") },
+                text = { Text("Wiedergabezeitpunkte und Abspielzähler dieses Profils werden dauerhaft zurückgesetzt. Deine Titel und Playlists bleiben erhalten.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showClearHistoryConfirmation = false
+                        onClearListeningHistory()
+                    }) { Text("Löschen") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showClearHistoryConfirmation = false }) { Text("Abbrechen") }
+                }
+            )
         }
         Text(
             "Die Auswahl wird lokal auf diesem Gerät gespeichert. Eine kontenübergreifende Anmeldung und Synchronisierung wird separat ergänzt.",
