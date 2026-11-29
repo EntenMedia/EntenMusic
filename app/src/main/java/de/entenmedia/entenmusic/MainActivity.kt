@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -44,6 +45,9 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
 import de.entenmedia.entenmusic.data.TrackDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class AppTab(val label: String) {
     HOME("Start"),
@@ -56,6 +60,8 @@ class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var pendingAudioUri: Uri? = null
+    private var pendingAudioTitle: String? = null
+    private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
@@ -93,8 +99,13 @@ class MainActivity : ComponentActivity() {
                     selectedTitle = it.mediaMetadata.title?.toString() ?: "Unbekannter Titel"
                 }
                 isPlaying = controller.isPlaying
-                pendingAudioUri?.let(::playSelectedAudio)
-                pendingAudioUri = null
+                val pendingUri = pendingAudioUri
+                val pendingTitle = pendingAudioTitle
+                if (pendingUri != null && pendingTitle != null) {
+                    pendingAudioUri = null
+                    pendingAudioTitle = null
+                    startPlayback(pendingUri, pendingTitle, controller)
+                }
             }
         }, ContextCompat.getMainExecutor(this))
 
@@ -124,7 +135,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshLibrary() {
-        if (::trackDatabase.isInitialized) libraryTracks = trackDatabase.getTracks()
+        if (!::trackDatabase.isInitialized) return
+        val generation = ++libraryLoadGeneration
+        lifecycleScope.launch {
+            val tracks = withContext(Dispatchers.IO) { trackDatabase.getTracks() }
+            if (generation == libraryLoadGeneration) libraryTracks = tracks
+        }
     }
 
     private fun playSelectedAudio(uri: Uri) {
@@ -137,25 +153,49 @@ class MainActivity : ComponentActivity() {
             // Some document providers grant a temporary URI permission only.
         }
 
-        val title = queryDisplayName(uri)
-        trackDatabase.addTrack(uri.toString(), title, contentResolver.getType(uri))
-        refreshLibrary()
-
-        val controller = mediaController
-        if (controller == null) {
+        if (mediaController == null) {
             pendingAudioUri = uri
-            return
+            pendingAudioTitle = null
         }
 
-        selectedTitle = title
+        lifecycleScope.launch {
+            val (title, tracks) = withContext(Dispatchers.IO) {
+                val displayName = queryDisplayName(uri)
+                trackDatabase.addTrack(uri.toString(), displayName, contentResolver.getType(uri))
+                displayName to trackDatabase.getTracks()
+            }
+            libraryTracks = tracks
+            selectedTitle = title
+
+            val controller = mediaController
+            if (controller == null) {
+                pendingAudioUri = uri
+                pendingAudioTitle = title
+            } else {
+                if (pendingAudioUri == uri) {
+                    pendingAudioUri = null
+                    pendingAudioTitle = null
+                }
+                startPlayback(uri, title, controller)
+            }
+        }
+    }
+
+    private fun startPlayback(uri: Uri, title: String, controller: MediaController) {
         val metadata = MediaMetadata.Builder().setTitle(title).build()
         controller.setMediaItem(
             MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build()
         )
         controller.prepare()
         controller.play()
-        trackDatabase.markPlayed(uri.toString())
-        refreshLibrary()
+
+        lifecycleScope.launch {
+            val tracks = withContext(Dispatchers.IO) {
+                trackDatabase.markPlayed(uri.toString())
+                trackDatabase.getTracks()
+            }
+            libraryTracks = tracks
+        }
     }
 
     private fun queryDisplayName(uri: Uri): String {
@@ -175,7 +215,6 @@ class MainActivity : ComponentActivity() {
         controllerFuture?.let(MediaController::releaseFuture)
         mediaController = null
         controllerFuture = null
-        if (::trackDatabase.isInitialized) trackDatabase.close()
         super.onDestroy()
     }
 }

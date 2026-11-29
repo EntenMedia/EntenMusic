@@ -16,9 +16,9 @@ data class LibraryTrack(
 )
 
 /**
- * Small on-device catalogue for user-selected audio documents.
- * Media files remain at their original locations; only metadata and document
- * URIs are stored in the app database.
+ * On-device catalogue for user-selected audio documents.
+ * Audio files stay at their original locations; only metadata and document
+ * URIs are stored here. Call database methods from Dispatchers.IO.
  */
 class TrackDatabase(context: Context) : SQLiteOpenHelper(
     context.applicationContext,
@@ -44,16 +44,15 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Database migrations will be added here as the catalogue evolves.
+        // Add explicit, incremental migrations when the schema changes.
     }
 
     fun addTrack(uri: String, title: String, mimeType: String?): Long {
-        val now = System.currentTimeMillis()
         val values = ContentValues().apply {
             put(COLUMN_URI, uri)
             put(COLUMN_TITLE, title)
             put(COLUMN_MIME, mimeType)
-            put(COLUMN_ADDED_AT, now)
+            put(COLUMN_ADDED_AT, System.currentTimeMillis())
         }
         val inserted = writableDatabase.insertWithOnConflict(
             TABLE_TRACKS,
@@ -72,12 +71,13 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     fun markPlayed(uri: String) {
-        val values = ContentValues().apply {
-            put(COLUMN_LAST_PLAYED_AT, System.currentTimeMillis())
-            put(COLUMN_PLAY_COUNT, "$COLUMN_PLAY_COUNT + 1")
-        }
         writableDatabase.execSQL(
-            "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",
+            """
+            UPDATE $TABLE_TRACKS
+            SET $COLUMN_LAST_PLAYED_AT = ?,
+                $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1
+            WHERE $COLUMN_URI = ?
+            """.trimIndent(),
             arrayOf(System.currentTimeMillis(), uri)
         )
     }
@@ -86,7 +86,15 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
         val tracks = mutableListOf<LibraryTrack>()
         readableDatabase.query(
             TABLE_TRACKS,
-            arrayOf(COLUMN_ID, COLUMN_URI, COLUMN_TITLE, COLUMN_MIME, COLUMN_ADDED_AT, COLUMN_LAST_PLAYED_AT, COLUMN_PLAY_COUNT),
+            arrayOf(
+                COLUMN_ID,
+                COLUMN_URI,
+                COLUMN_TITLE,
+                COLUMN_MIME,
+                COLUMN_ADDED_AT,
+                COLUMN_LAST_PLAYED_AT,
+                COLUMN_PLAY_COUNT
+            ),
             null,
             null,
             null,
