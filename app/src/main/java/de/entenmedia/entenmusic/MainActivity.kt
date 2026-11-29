@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
                 ?: "Unbekannter Titel"
+            val uri = mediaItem?.localConfiguration?.uri ?: return
+            recordTrackPlayback(uri.toString())
         }
     }
 
@@ -162,6 +164,7 @@ class MainActivity : ComponentActivity() {
                 onChoosePlaylistCover = ::choosePlaylistCover,
                 onRenamePlaylist = ::renamePlaylist,
                 onDeletePlaylist = ::deletePlaylist,
+                onPlayPlaylist = ::playPlaylist,
                 profiles = profiles,
                 activeProfileId = activeProfileId,
                 profileName = profileName,
@@ -404,19 +407,38 @@ class MainActivity : ComponentActivity() {
         )
         controller.prepare()
         controller.play()
+    }
 
-        if (recordListeningHistory) {
-            val database = trackDatabase
-            lifecycleScope.launch {
-                val tracks = withContext(Dispatchers.IO) {
-                    database.markPlayed(uri.toString())
-                    database.getTracks()
-                }
-                if (database === trackDatabase) {
-                    libraryTracks = tracks
-                    refreshListeningStats()
-                }
+    private fun recordTrackPlayback(uri: String) {
+        if (!recordListeningHistory || !::trackDatabase.isInitialized) return
+        val database = trackDatabase
+        lifecycleScope.launch {
+            val tracks = withContext(Dispatchers.IO) {
+                database.markPlayed(uri)
+                database.getTracks()
             }
+            if (database === trackDatabase) {
+                libraryTracks = tracks
+                refreshListeningStats()
+            }
+        }
+    }
+
+    private fun playPlaylist(playlistId: Long) {
+        val database = trackDatabase
+        val controller = mediaController ?: return
+        lifecycleScope.launch {
+            val tracks = withContext(Dispatchers.IO) { database.getTracksForPlaylist(playlistId) }
+            if (database !== trackDatabase || tracks.isEmpty()) return@launch
+            val mediaItems = tracks.map { track ->
+                MediaItem.Builder()
+                    .setUri(Uri.parse(track.uri))
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).build())
+                    .build()
+            }
+            controller.setMediaItems(mediaItems, 0, 0L)
+            controller.prepare()
+            controller.play()
         }
     }
 
@@ -458,6 +480,7 @@ private fun EntenMusicApp(
     onChoosePlaylistCover: (Long) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
+    onPlayPlaylist: (Long) -> Unit,
     profiles: List<LocalProfile>,
     activeProfileId: String,
     profileName: String,
@@ -527,7 +550,8 @@ private fun EntenMusicApp(
                             onRemoveTrack = onRemoveTrackFromPlaylist,
                             onChooseCover = onChoosePlaylistCover,
                             onRenamePlaylist = onRenamePlaylist,
-                            onDeletePlaylist = onDeletePlaylist
+                            onDeletePlaylist = onDeletePlaylist,
+                            onPlayPlaylist = onPlayPlaylist
                         )
                         AppTab.PROFILE -> ProfileContent(
                             profiles = profiles,
@@ -777,7 +801,8 @@ private fun PlaylistsContent(
     onRemoveTrack: (Long, Long) -> Unit,
     onChooseCover: (Long) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
-    onDeletePlaylist: (Long) -> Unit
+    onDeletePlaylist: (Long) -> Unit,
+    onPlayPlaylist: (Long) -> Unit
 ) {
     var playlistName by remember { mutableStateOf("") }
     var editingPlaylist by remember { mutableStateOf<PlaylistSummary?>(null) }
@@ -824,6 +849,11 @@ private fun PlaylistsContent(
                             Text(if (playlist.coverUri == null) "Eigenes Cover auswählen" else "Cover ändern")
                         }
                         Text("${playlist.trackCount} Titel", style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = { onPlayPlaylist(playlist.id) },
+                            enabled = playlist.trackCount > 0,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Playlist abspielen") }
                         if (tracks.isEmpty()) {
                             Text("Füge zuerst Titel zu deiner Bibliothek hinzu.")
                         } else {
