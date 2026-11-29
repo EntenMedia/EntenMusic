@@ -58,6 +58,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
+import de.entenmedia.entenmusic.data.ListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -90,6 +91,9 @@ class MainActivity : ComponentActivity() {
     private var pendingCoverPlaylistId: Long? = null
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var playlists by mutableStateOf<List<PlaylistSummary>>(emptyList())
+    private var weeklyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
+    private var monthlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
+    private var yearlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var selectedTab by mutableStateOf(AppTab.HOME)
@@ -148,6 +152,9 @@ class MainActivity : ComponentActivity() {
                 selectedTitle = selectedTitle,
                 isPlaying = isPlaying,
                 libraryTracks = libraryTracks,
+                weeklyTopTracks = weeklyTopTracks,
+                monthlyTopTracks = monthlyTopTracks,
+                yearlyTopTracks = yearlyTopTracks,
                 playlists = playlists,
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
@@ -191,6 +198,26 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val tracks = withContext(Dispatchers.IO) { database.getTracks() }
             if (generation == libraryLoadGeneration) libraryTracks = tracks
+        }
+    }
+
+    private fun refreshListeningStats() {
+        if (!::trackDatabase.isInitialized) return
+        val database = trackDatabase
+        lifecycleScope.launch {
+            val now = System.currentTimeMillis()
+            val stats = withContext(Dispatchers.IO) {
+                Triple(
+                    database.getTopTracksSince(now - 7L * 24 * 60 * 60 * 1000),
+                    database.getTopTracksSince(now - 30L * 24 * 60 * 60 * 1000),
+                    database.getTopTracksSince(now - 365L * 24 * 60 * 60 * 1000)
+                )
+            }
+            if (database === trackDatabase) {
+                weeklyTopTracks = stats.first
+                monthlyTopTracks = stats.second
+                yearlyTopTracks = stats.third
+            }
         }
     }
 
@@ -282,6 +309,7 @@ class MainActivity : ComponentActivity() {
             trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
             refreshLibrary()
             refreshPlaylists()
+            refreshListeningStats()
         }
     }
 
@@ -320,7 +348,12 @@ class MainActivity : ComponentActivity() {
                 database.clearListeningHistory()
                 database.getTracks()
             }
-            if (database === trackDatabase) libraryTracks = tracks
+            if (database === trackDatabase) {
+                libraryTracks = tracks
+                weeklyTopTracks = emptyList()
+                monthlyTopTracks = emptyList()
+                yearlyTopTracks = emptyList()
+            }
         }
     }
 
@@ -379,7 +412,10 @@ class MainActivity : ComponentActivity() {
                     database.markPlayed(uri.toString())
                     database.getTracks()
                 }
-                if (database === trackDatabase) libraryTracks = tracks
+                if (database === trackDatabase) {
+                    libraryTracks = tracks
+                    refreshListeningStats()
+                }
             }
         }
     }
@@ -412,6 +448,9 @@ private fun EntenMusicApp(
     selectedTitle: String,
     isPlaying: Boolean,
     libraryTracks: List<LibraryTrack>,
+    weeklyTopTracks: List<ListeningSummary>,
+    monthlyTopTracks: List<ListeningSummary>,
+    yearlyTopTracks: List<ListeningSummary>,
     playlists: List<PlaylistSummary>,
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
@@ -468,8 +507,12 @@ private fun EntenMusicApp(
                         AppTab.HOME -> HomeContent(
                             selectedTitle = selectedTitle,
                             isPlaying = isPlaying,
+                            weeklyTopTracks = weeklyTopTracks,
+                            monthlyTopTracks = monthlyTopTracks,
+                            yearlyTopTracks = yearlyTopTracks,
                             onChooseAudio = onChooseAudio,
-                            onPlayPause = onPlayPause
+                            onPlayPause = onPlayPause,
+                            onPlayTrack = onPlayTrack
                         )
                         AppTab.LIBRARY -> LibraryContent(
                             tracks = libraryTracks,
@@ -865,8 +908,12 @@ private fun PlaylistsContent(
 private fun HomeContent(
     selectedTitle: String,
     isPlaying: Boolean,
+    weeklyTopTracks: List<ListeningSummary>,
+    monthlyTopTracks: List<ListeningSummary>,
+    yearlyTopTracks: List<ListeningSummary>,
     onChooseAudio: () -> Unit,
-    onPlayPause: () -> Unit
+    onPlayPause: () -> Unit,
+    onPlayTrack: (LibraryTrack) -> Unit
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
@@ -890,9 +937,58 @@ private fun HomeContent(
     }
 
     Text("Dein Musikbereich", style = MaterialTheme.typography.titleLarge)
+    ListeningPlaylistSection("Playlist der Woche", "Meistgehörte Titel der letzten 7 Tage", weeklyTopTracks, onPlayTrack)
+    ListeningPlaylistSection("Playlist des Monats", "Meistgehörte Titel der letzten 30 Tage", monthlyTopTracks, onPlayTrack)
+    ListeningPlaylistSection("Playlist des Jahres", "Meistgehörte Titel der letzten 365 Tage", yearlyTopTracks, onPlayTrack)
     FeatureCard("Musikbibliothek", "Deine gespeicherten Titel an einem Ort.")
     FeatureCard("Playlists", "Eigene Sammlungen und intelligente Mixe.")
     FeatureCard("Musik entdecken", "Künstler, Stimmungen und neue Musik an einem Ort.")
+}
+
+@Composable
+private fun ListeningPlaylistSection(
+    title: String,
+    subtitle: String,
+    tracks: List<ListeningSummary>,
+    onPlayTrack: (LibraryTrack) -> Unit
+) {
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            if (tracks.isEmpty()) {
+                Text("Noch keine Wiedergaben in diesem Zeitraum.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                tracks.forEach { track ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(track.title, style = MaterialTheme.typography.bodyMedium)
+                            Text("${track.playCount} Wiedergaben", style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = {
+                            val libraryTrack = LibraryTrack(
+                                id = track.trackId,
+                                uri = "",
+                                title = track.title,
+                                mimeType = null,
+                                addedAt = 0L,
+                                lastPlayedAt = track.lastPlayedAt,
+                                playCount = track.playCount
+                            )
+                            onPlayTrack(libraryTrack)
+                        }) { Text("Abspielen") }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
