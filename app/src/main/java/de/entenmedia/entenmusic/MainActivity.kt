@@ -108,9 +108,12 @@ class MainActivity : ComponentActivity() {
     private var oneTimeRepeatPending = false
     private var selectedTab by mutableStateOf(AppTab.HOME)
 
+    private var lastRecordedPlaybackMediaId: String? = null
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
+            if (playing) recordCurrentTrackPlayback()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -120,6 +123,7 @@ class MainActivity : ComponentActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
                 ?: "Unbekannter Titel"
+            lastRecordedPlaybackMediaId = null
             if (
                 repeatSelection == RepeatSelection.TRACK_ONCE &&
                 oneTimeRepeatPending &&
@@ -128,9 +132,19 @@ class MainActivity : ComponentActivity() {
                 oneTimeRepeatPending = false
                 mediaController?.repeatMode = Player.REPEAT_MODE_OFF
             }
-            val uri = mediaItem?.localConfiguration?.uri ?: return
-            recordTrackPlayback(uri.toString())
+            recordCurrentTrackPlayback()
         }
+    }
+
+    private fun recordCurrentTrackPlayback() {
+        val controller = mediaController ?: return
+        if (!controller.isPlaying) return
+        val mediaItem = controller.currentMediaItem ?: return
+        val uri = mediaItem.localConfiguration?.uri ?: return
+        val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
+        if (lastRecordedPlaybackMediaId == mediaId) return
+        lastRecordedPlaybackMediaId = mediaId
+        recordTrackPlayback(uri.toString())
     }
 
     private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
