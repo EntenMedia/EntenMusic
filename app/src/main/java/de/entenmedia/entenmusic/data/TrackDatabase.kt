@@ -14,7 +14,7 @@ data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Lon
     val trackCount: Int get() = trackIds.size
 }
 
-data class ListeningSummary(val trackId: Long, val title: String, val playCount: Int, val lastPlayedAt: Long)
+data class ListeningSummary(val trackId: Long, val uri: String, val title: String, val playCount: Int, val lastPlayedAt: Long)
 
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
 class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Boolean) : SQLiteOpenHelper(
@@ -131,7 +131,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         val result = mutableListOf<ListeningSummary>()
         readableDatabase.rawQuery(
             """
-                SELECT t.$COLUMN_ID, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                SELECT t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
                 FROM $TABLE_LISTENING_HISTORY h
                 INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
                 WHERE h.$COLUMN_PLAYED_AT >= ?
@@ -142,7 +142,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             arrayOf(since.toString(), limit.coerceIn(1, 50).toString())
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                result += ListeningSummary(cursor.getLong(0), cursor.getString(1), cursor.getInt(2), cursor.getLong(3))
+                result += ListeningSummary(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3), cursor.getLong(4))
             }
         }
         return result
