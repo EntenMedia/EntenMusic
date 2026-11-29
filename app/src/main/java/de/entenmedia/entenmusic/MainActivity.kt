@@ -55,6 +55,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
+import de.entenmedia.entenmusic.profile.LocalProfile
+import de.entenmedia.entenmusic.profile.LocalProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +75,9 @@ class MainActivity : ComponentActivity() {
     private var pendingAudioTitle: String? = null
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
-    private lateinit var profilePreferences: SharedPreferences
+    private lateinit var profileStore: LocalProfileStore
+    private var profiles by mutableStateOf<List<LocalProfile>>(emptyList())
+    private var activeProfileId by mutableStateOf("")
     private var profileName by mutableStateOf("Mein Profil")
     private var maxAgeRating by mutableStateOf(18)
     private var pendingCoverPlaylistId: Long? = null
@@ -107,9 +111,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         trackDatabase = TrackDatabase(this)
-        profilePreferences = getSharedPreferences("profile_settings", MODE_PRIVATE)
-        profileName = profilePreferences.getString("profile_name", "Mein Profil") ?: "Mein Profil"
-        maxAgeRating = profilePreferences.getInt("max_age_rating", 18).coerceIn(0, 18)
+        profileStore = LocalProfileStore(this)
+        refreshActiveProfile()
         refreshLibrary()
         refreshPlaylists()
 
@@ -145,8 +148,12 @@ class MainActivity : ComponentActivity() {
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
                 onChoosePlaylistCover = ::choosePlaylistCover,
+                profiles = profiles,
+                activeProfileId = activeProfileId,
                 profileName = profileName,
                 maxAgeRating = maxAgeRating,
+                onSelectProfile = ::selectProfile,
+                onCreateProfile = ::createProfile,
                 onSaveProfileName = ::saveProfileName,
                 onAgeRatingSelected = ::saveAgeRating,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
@@ -220,16 +227,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshActiveProfile() {
+        profiles = profileStore.getProfiles()
+        val active = profileStore.getActiveProfile()
+        activeProfileId = active.id
+        profileName = active.name
+        maxAgeRating = active.maxAgeRating
+    }
+
+    private fun selectProfile(profileId: String) {
+        if (profileStore.setActiveProfile(profileId)) refreshActiveProfile()
+    }
+
+    private fun createProfile(name: String) {
+        val cleanName = name.trim().take(40)
+        if (cleanName.isEmpty()) return
+        profileStore.createProfile(cleanName)
+        refreshActiveProfile()
+    }
+
     private fun saveProfileName(name: String) {
         val cleanName = name.trim().take(40).ifBlank { "Mein Profil" }
-        profileName = cleanName
-        profilePreferences.edit().putString("profile_name", cleanName).apply()
+        profileStore.updateActiveProfile(name = cleanName)
+        refreshActiveProfile()
     }
 
     private fun saveAgeRating(rating: Int) {
         if (rating !in listOf(0, 6, 12, 16, 18)) return
-        maxAgeRating = rating
-        profilePreferences.edit().putInt("max_age_rating", rating).apply()
+        profileStore.updateActiveProfile(maxAgeRating = rating)
+        refreshActiveProfile()
     }
 
     private fun playSelectedAudio(uri: Uri) {
@@ -319,8 +345,12 @@ private fun EntenMusicApp(
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
     onChoosePlaylistCover: (Long) -> Unit,
+    profiles: List<LocalProfile>,
+    activeProfileId: String,
     profileName: String,
     maxAgeRating: Int,
+    onSelectProfile: (String) -> Unit,
+    onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
     onAgeRatingSelected: (Int) -> Unit,
     onChooseAudio: () -> Unit,
@@ -377,8 +407,12 @@ private fun EntenMusicApp(
                             onChooseCover = onChoosePlaylistCover
                         )
                         AppTab.PROFILE -> ProfileContent(
+                            profiles = profiles,
+                            activeProfileId = activeProfileId,
                             profileName = profileName,
                             maxAgeRating = maxAgeRating,
+                            onSelectProfile = onSelectProfile,
+                            onCreateProfile = onCreateProfile,
                             onSaveProfileName = onSaveProfileName,
                             onAgeRatingSelected = onAgeRatingSelected
                         )
@@ -391,14 +425,44 @@ private fun EntenMusicApp(
 
 @Composable
 private fun ProfileContent(
+    profiles: List<LocalProfile>,
+    activeProfileId: String,
     profileName: String,
     maxAgeRating: Int,
+    onSelectProfile: (String) -> Unit,
+    onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
     onAgeRatingSelected: (Int) -> Unit
 ) {
     var editedName by remember(profileName) { mutableStateOf(profileName) }
+    var newProfileName by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Dein Profil", style = MaterialTheme.typography.headlineMedium)
+        Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
+        Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
+        profiles.forEach { profile ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.RadioButton(
+                    selected = profile.id == activeProfileId,
+                    onClick = { onSelectProfile(profile.id) }
+                )
+                Column {
+                    Text(profile.name, style = MaterialTheme.typography.bodyLarge)
+                    Text("FSK ${profile.maxAgeRating}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        OutlinedTextField(
+            value = newProfileName,
+            onValueChange = { newProfileName = it.take(40) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Neues Profil anlegen") },
+            singleLine = true
+        )
+        Button(
+            onClick = { onCreateProfile(newProfileName); newProfileName = "" },
+            enabled = newProfileName.trim().isNotEmpty() && profiles.size < 10,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Profil hinzufügen") }
         Text("Profilname", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = editedName,
