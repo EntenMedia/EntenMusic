@@ -512,7 +512,7 @@ private fun EntenMusicApp(
                             yearlyTopTracks = yearlyTopTracks,
                             onChooseAudio = onChooseAudio,
                             onPlayPause = onPlayPause,
-                            onPlayTrack = onPlayTrack
+                            onPlayTrack = { uri -> libraryTracks.firstOrNull { it.uri == uri }?.let(onPlayTrack) }
                         )
                         AppTab.LIBRARY -> LibraryContent(
                             tracks = libraryTracks,
@@ -913,7 +913,7 @@ private fun HomeContent(
     yearlyTopTracks: List<ListeningSummary>,
     onChooseAudio: () -> Unit,
     onPlayPause: () -> Unit,
-    onPlayTrack: (LibraryTrack) -> Unit
+    onPlayTrack: (String) -> Unit
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(
@@ -973,16 +973,7 @@ private fun ListeningPlaylistSection(
                             Text("${track.playCount} Wiedergaben", style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(onClick = {
-                            val libraryTrack = LibraryTrack(
-                                id = track.trackId,
-                                uri = "",
-                                title = track.title,
-                                mimeType = null,
-                                addedAt = 0L,
-                                lastPlayedAt = track.lastPlayedAt,
-                                playCount = track.playCount
-                            )
-                            onPlayTrack(libraryTrack)
+                            onPlayTrack(track.uri)
                         }) { Text("Abspielen") }
                     }
                 }
