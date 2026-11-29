@@ -947,10 +947,17 @@ private fun PlaylistsContent(
         } else {
             playlists.forEach { playlist ->
                 var trackSearchQuery by remember(playlist.id) { mutableStateOf("") }
-                val filteredPlaylistTracks = remember(tracks, trackSearchQuery) {
+                var playlistTrackFilter by remember(playlist.id) { mutableStateOf("Alle") }
+                val filteredPlaylistTracks = remember(tracks, trackSearchQuery, playlist.trackIds, playlistTrackFilter) {
                     val query = trackSearchQuery.trim()
-                    if (query.isEmpty()) tracks else tracks.filter {
-                        it.title.contains(query, ignoreCase = true)
+                    tracks.filter { track ->
+                        val matchesQuery = query.isEmpty() || track.title.contains(query, ignoreCase = true)
+                        val matchesPlaylistFilter = when (playlistTrackFilter) {
+                            "Enthalten" -> track.id in playlist.trackIds
+                            "Nicht enthalten" -> track.id !in playlist.trackIds
+                            else -> true
+                        }
+                        matchesQuery && matchesPlaylistFilter
                     }
                 }
                 Card {
@@ -983,11 +990,23 @@ private fun PlaylistsContent(
                                 value = trackSearchQuery,
                                 onValueChange = { trackSearchQuery = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Titel in dieser Playlist-Verwaltung suchen") },
+                                label = { Text("Titel in der Bibliothek suchen") },
                                 singleLine = true
                             )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Alle", "Enthalten", "Nicht enthalten").forEach { filter ->
+                                    FilterChip(
+                                        selected = playlistTrackFilter == filter,
+                                        onClick = { playlistTrackFilter = filter },
+                                        label = { Text(filter) }
+                                    )
+                                }
+                            }
                             if (filteredPlaylistTracks.isEmpty()) {
-                                Text("Keine passenden Titel gefunden.")
+                                Text(
+                                    if (trackSearchQuery.isBlank()) "Keine Titel für diesen Filter vorhanden."
+                                    else "Keine passenden Titel gefunden."
+                                )
                             }
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
