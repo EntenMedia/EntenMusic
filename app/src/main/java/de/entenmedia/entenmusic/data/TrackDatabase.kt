@@ -139,7 +139,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                 ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
                 LIMIT ?
             """.trimIndent(),
-            arrayOf(since.toString(), limit.coerceIn(1, 50).toString())
+            arrayOf(since.toString(), limit.coerceIn(1, 150).toString())
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 result += ListeningSummary(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3), cursor.getLong(4))
