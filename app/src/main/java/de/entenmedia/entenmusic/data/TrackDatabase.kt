@@ -106,6 +106,17 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return writableDatabase.insert(TABLE_PLAYLISTS, null, values)
     }
 
+    fun renamePlaylist(playlistId: Long, name: String): Boolean {
+        val values = ContentValues().apply { put(COLUMN_PLAYLIST_NAME, name.trim()) }
+        return writableDatabase.update(
+            TABLE_PLAYLISTS, values, "$COLUMN_ID = ?", arrayOf(playlistId.toString())
+        ) > 0
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        writableDatabase.delete(TABLE_PLAYLISTS, "$COLUMN_ID = ?", arrayOf(playlistId.toString()))
+    }
+
     fun updatePlaylistCover(playlistId: Long, coverUri: String?) {
         val values = ContentValues().apply { put(COLUMN_COVER_URI, coverUri) }
         writableDatabase.update(TABLE_PLAYLISTS, values, "$COLUMN_ID = ?", arrayOf(playlistId.toString()))
