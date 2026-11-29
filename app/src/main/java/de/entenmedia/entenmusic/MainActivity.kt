@@ -3,6 +3,7 @@ package de.entenmedia.entenmusic
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
+import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +67,9 @@ class MainActivity : ComponentActivity() {
     private var pendingAudioTitle: String? = null
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
+    private lateinit var profilePreferences: SharedPreferences
+    private var profileName by mutableStateOf("Mein Profil")
+    private var maxAgeRating by mutableStateOf(18)
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var playlists by mutableStateOf<List<PlaylistSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
@@ -90,6 +94,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         trackDatabase = TrackDatabase(this)
+        profilePreferences = getSharedPreferences("profile_settings", MODE_PRIVATE)
+        profileName = profilePreferences.getString("profile_name", "Mein Profil") ?: "Mein Profil"
+        maxAgeRating = profilePreferences.getInt("max_age_rating", 18).coerceIn(0, 18)
         refreshLibrary()
         refreshPlaylists()
 
@@ -124,6 +131,10 @@ class MainActivity : ComponentActivity() {
                 playlists = playlists,
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
+                profileName = profileName,
+                maxAgeRating = maxAgeRating,
+                onSaveProfileName = ::saveProfileName,
+                onAgeRatingSelected = ::saveAgeRating,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
                 onPlayTrack = { track -> playSelectedAudio(Uri.parse(track.uri)) },
                 onPlayPause = {
@@ -171,6 +182,18 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.IO) { trackDatabase.addTrackToPlaylist(playlistId, track.id) }
             refreshPlaylists()
         }
+    }
+
+    private fun saveProfileName(name: String) {
+        val cleanName = name.trim().take(40).ifBlank { "Mein Profil" }
+        profileName = cleanName
+        profilePreferences.edit().putString("profile_name", cleanName).apply()
+    }
+
+    private fun saveAgeRating(rating: Int) {
+        if (rating !in listOf(0, 6, 12, 16, 18)) return
+        maxAgeRating = rating
+        profilePreferences.edit().putInt("max_age_rating", rating).apply()
     }
 
     private fun playSelectedAudio(uri: Uri) {
@@ -259,6 +282,10 @@ private fun EntenMusicApp(
     playlists: List<PlaylistSummary>,
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
+    profileName: String,
+    maxAgeRating: Int,
+    onSaveProfileName: (String) -> Unit,
+    onAgeRatingSelected: (Int) -> Unit,
     onChooseAudio: () -> Unit,
     onPlayTrack: (LibraryTrack) -> Unit,
     onPlayPause: () -> Unit
@@ -311,16 +338,63 @@ private fun EntenMusicApp(
                             onCreatePlaylist = onCreatePlaylist,
                             onAddTrack = onAddTrackToPlaylist
                         )
-                        AppTab.PROFILE -> InfoContent(
-                            title = "Dein Profil",
-                            description = "Benutzerprofile, individuelle Einstellungen und Altersfilter werden auf dieser Grundlage ergänzt.",
-                            actionLabel = null,
-                            onAction = null
+                        AppTab.PROFILE -> ProfileContent(
+                            profileName = profileName,
+                            maxAgeRating = maxAgeRating,
+                            onSaveProfileName = onSaveProfileName,
+                            onAgeRatingSelected = onAgeRatingSelected
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ProfileContent(
+    profileName: String,
+    maxAgeRating: Int,
+    onSaveProfileName: (String) -> Unit,
+    onAgeRatingSelected: (Int) -> Unit
+) {
+    var editedName by remember(profileName) { mutableStateOf(profileName) }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Dein Profil", style = MaterialTheme.typography.headlineMedium)
+        Text("Profilname", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = editedName,
+            onValueChange = { editedName = it.take(40) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Name") },
+            singleLine = true
+        )
+        Button(
+            onClick = { onSaveProfileName(editedName) },
+            enabled = editedName.trim().isNotEmpty() && editedName.trim() != profileName
+        ) { Text("Profilnamen speichern") }
+
+        Text("Altersprofil", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Standard ist FSK 18. Ein niedrigeres Profil ist eine appseitige Filtervorgabe und ersetzt keine Altersprüfung des jeweiligen Anbieters.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        listOf(0, 6, 12, 16, 18).forEach { rating ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.RadioButton(
+                    selected = maxAgeRating == rating,
+                    onClick = { onAgeRatingSelected(rating) }
+                )
+                Text("FSK $rating", style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        Text(
+            "Die Auswahl wird lokal auf diesem Gerät gespeichert. Eine kontenübergreifende Anmeldung und Synchronisierung wird separat ergänzt.",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
