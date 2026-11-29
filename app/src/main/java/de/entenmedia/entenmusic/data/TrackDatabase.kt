@@ -177,14 +177,30 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     }
 
     fun addTrackToPlaylist(playlistId: Long, trackId: Long): Boolean {
-        val values = ContentValues().apply {
-            put(COLUMN_PLAYLIST_ID, playlistId)
-            put(COLUMN_TRACK_ID, trackId)
-            put(COLUMN_POSITION, System.currentTimeMillis())
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            // Use a monotonically increasing playlist-local position. Millisecond
+            // timestamps can collide when several tracks are added quickly.
+            val nextPosition = db.rawQuery(
+                "SELECT COALESCE(MAX($COLUMN_POSITION), -1) + 1 FROM $TABLE_PLAYLIST_TRACKS WHERE $COLUMN_PLAYLIST_ID = ?",
+                arrayOf(playlistId.toString())
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            val values = ContentValues().apply {
+                put(COLUMN_PLAYLIST_ID, playlistId)
+                put(COLUMN_TRACK_ID, trackId)
+                put(COLUMN_POSITION, nextPosition)
+            }
+            val inserted = db.insertWithOnConflict(
+                TABLE_PLAYLIST_TRACKS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+            )
+            db.setTransactionSuccessful()
+            return inserted != -1L
+        } finally {
+            db.endTransaction()
         }
-        return writableDatabase.insertWithOnConflict(
-            TABLE_PLAYLIST_TRACKS, null, values, SQLiteDatabase.CONFLICT_IGNORE
-        ) != -1L
     }
 
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
