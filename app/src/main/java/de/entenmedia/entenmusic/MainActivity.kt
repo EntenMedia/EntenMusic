@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -32,11 +35,14 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -51,6 +57,7 @@ import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withContext
 
 private enum class AppTab(val label: String) {
@@ -70,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var profilePreferences: SharedPreferences
     private var profileName by mutableStateOf("Mein Profil")
     private var maxAgeRating by mutableStateOf(18)
+    private var pendingCoverPlaylistId: Long? = null
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var playlists by mutableStateOf<List<PlaylistSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
@@ -89,6 +97,12 @@ class MainActivity : ComponentActivity() {
 
     private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let(::playSelectedAudio)
+    }
+
+    private val openPlaylistCoverPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val playlistId = pendingCoverPlaylistId
+        pendingCoverPlaylistId = null
+        if (uri != null && playlistId != null) savePlaylistCover(playlistId, uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,6 +145,7 @@ class MainActivity : ComponentActivity() {
                 playlists = playlists,
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
+                onChoosePlaylistCover = ::choosePlaylistCover,
                 profileName = profileName,
                 maxAgeRating = maxAgeRating,
                 onSaveProfileName = ::saveProfileName,
@@ -180,6 +195,28 @@ class MainActivity : ComponentActivity() {
     private fun addTrackToPlaylist(playlistId: Long, track: LibraryTrack) {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { trackDatabase.addTrackToPlaylist(playlistId, track.id) }
+            refreshPlaylists()
+        }
+    }
+
+    private fun choosePlaylistCover(playlistId: Long) {
+        pendingCoverPlaylistId = playlistId
+        openPlaylistCoverPicker.launch(arrayOf("image/*"))
+    }
+
+    private fun savePlaylistCover(playlistId: Long, uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // Some document providers only grant temporary access.
+        }
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                trackDatabase.updatePlaylistCover(playlistId, uri.toString())
+            }
             refreshPlaylists()
         }
     }
@@ -282,6 +319,7 @@ private fun EntenMusicApp(
     playlists: List<PlaylistSummary>,
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
+    onChoosePlaylistCover: (Long) -> Unit,
     profileName: String,
     maxAgeRating: Int,
     onSaveProfileName: (String) -> Unit,
@@ -336,7 +374,8 @@ private fun EntenMusicApp(
                             playlists = playlists,
                             tracks = libraryTracks,
                             onCreatePlaylist = onCreatePlaylist,
-                            onAddTrack = onAddTrackToPlaylist
+                            onAddTrack = onAddTrackToPlaylist,
+                            onChooseCover = onChoosePlaylistCover
                         )
                         AppTab.PROFILE -> ProfileContent(
                             profileName = profileName,
@@ -429,11 +468,52 @@ private fun LibraryContent(
 }
 
 @Composable
+private fun PlaylistCover(coverUri: String?, playlistName: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, coverUri) {
+        value = if (coverUri.isNullOrBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(Uri.parse(coverUri))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Cover von $playlistName",
+            modifier = Modifier.fillMaxWidth().height(150.dp),
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth().height(110.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("♫", style = MaterialTheme.typography.headlineLarge)
+                Text(playlistName, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
 private fun PlaylistsContent(
     playlists: List<PlaylistSummary>,
     tracks: List<LibraryTrack>,
     onCreatePlaylist: (String) -> Unit,
-    onAddTrack: (Long, LibraryTrack) -> Unit
+    onAddTrack: (Long, LibraryTrack) -> Unit,
+    onChooseCover: (Long) -> Unit
 ) {
     var playlistName by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -464,7 +544,11 @@ private fun PlaylistsContent(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        PlaylistCover(coverUri = playlist.coverUri, playlistName = playlist.name)
                         Text(playlist.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Button(onClick = { onChooseCover(playlist.id) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (playlist.coverUri == null) "Eigenes Cover auswählen" else "Cover ändern")
+                        }
                         Text("${playlist.trackCount} Titel", style = MaterialTheme.typography.bodySmall)
                         if (tracks.isEmpty()) {
                             Text("Füge zuerst Titel zu deiner Bibliothek hinzu.")

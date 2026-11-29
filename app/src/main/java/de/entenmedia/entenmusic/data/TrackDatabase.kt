@@ -10,7 +10,7 @@ data class LibraryTrack(
     val addedAt: Long, val lastPlayedAt: Long?, val playCount: Int
 )
 
-data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Long>) {
+data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Long>, val coverUri: String?) {
     val trackCount: Int get() = trackIds.size
 }
 
@@ -30,6 +30,7 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createPlaylistTables(db)
+        if (oldVersion == 2) db.execSQL("ALTER TABLE $TABLE_PLAYLISTS ADD COLUMN $COLUMN_COVER_URI TEXT")
     }
 
     private fun createTrackTable(db: SQLiteDatabase) {
@@ -52,7 +53,8 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
             CREATE TABLE IF NOT EXISTS $TABLE_PLAYLISTS (
                 $COLUMN_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COLUMN_PLAYLIST_NAME TEXT NOT NULL,
-                $COLUMN_PLAYLIST_CREATED_AT INTEGER NOT NULL
+                $COLUMN_PLAYLIST_CREATED_AT INTEGER NOT NULL,
+                $COLUMN_COVER_URI TEXT
             )
         """.trimIndent())
         db.execSQL("""
@@ -95,6 +97,11 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
         return writableDatabase.insert(TABLE_PLAYLISTS, null, values)
     }
 
+    fun updatePlaylistCover(playlistId: Long, coverUri: String?) {
+        val values = ContentValues().apply { put(COLUMN_COVER_URI, coverUri) }
+        writableDatabase.update(TABLE_PLAYLISTS, values, "$COLUMN_ID = ?", arrayOf(playlistId.toString()))
+    }
+
     fun addTrackToPlaylist(playlistId: Long, trackId: Long): Boolean {
         val values = ContentValues().apply {
             put(COLUMN_PLAYLIST_ID, playlistId)
@@ -117,7 +124,7 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
     fun getPlaylists(): List<PlaylistSummary> {
         val result = linkedMapOf<Long, MutablePlaylist>()
         readableDatabase.rawQuery("""
-            SELECT p.$COLUMN_ID, p.$COLUMN_PLAYLIST_NAME, pt.$COLUMN_TRACK_ID
+            SELECT p.$COLUMN_ID, p.$COLUMN_PLAYLIST_NAME, pt.$COLUMN_TRACK_ID, p.$COLUMN_COVER_URI
             FROM $TABLE_PLAYLISTS p
             LEFT JOIN $TABLE_PLAYLIST_TRACKS pt ON pt.$COLUMN_PLAYLIST_ID = p.$COLUMN_ID
             ORDER BY p.$COLUMN_PLAYLIST_CREATED_AT DESC, p.$COLUMN_ID DESC
@@ -125,12 +132,12 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 val playlist = result.getOrPut(id) {
-                    MutablePlaylist(id, cursor.getString(1), linkedSetOf())
+                    MutablePlaylist(id, cursor.getString(1), cursor.getString(3), linkedSetOf())
                 }
                 if (!cursor.isNull(2)) playlist.trackIds.add(cursor.getLong(2))
             }
         }
-        return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet()) }
+        return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet(), it.coverUri) }
     }
 
     fun getTracks(): List<LibraryTrack> {
@@ -154,11 +161,11 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    private data class MutablePlaylist(val id: Long, val name: String, val trackIds: MutableSet<Long>)
+    private data class MutablePlaylist(val id: Long, val name: String, val coverUri: String?, val trackIds: MutableSet<Long>)
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
@@ -173,6 +180,7 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
         private const val COLUMN_TRACK_ID = "track_id"
         private const val COLUMN_PLAYLIST_NAME = "name"
         private const val COLUMN_PLAYLIST_CREATED_AT = "created_at"
+        private const val COLUMN_COVER_URI = "cover_uri"
         private const val COLUMN_POSITION = "position"
     }
 }
