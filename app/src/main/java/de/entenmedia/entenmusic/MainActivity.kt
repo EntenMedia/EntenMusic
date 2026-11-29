@@ -96,11 +96,21 @@ class MainActivity : ComponentActivity() {
     private var yearlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
+    private var shuffleEnabled by mutableStateOf(false)
+    private var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF)
     private var selectedTab by mutableStateOf(AppTab.HOME)
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            shuffleEnabled = shuffleModeEnabled
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            this@MainActivity.repeatMode = repeatMode
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -137,6 +147,8 @@ class MainActivity : ComponentActivity() {
                     selectedTitle = it.mediaMetadata.title?.toString() ?: "Unbekannter Titel"
                 }
                 isPlaying = controller.isPlaying
+                shuffleEnabled = controller.shuffleModeEnabled
+                repeatMode = controller.repeatMode
                 val pendingUri = pendingAudioUri
                 val pendingTitle = pendingAudioTitle
                 if (pendingUri != null && pendingTitle != null) {
@@ -153,6 +165,22 @@ class MainActivity : ComponentActivity() {
                 onTabSelected = { selectedTab = it },
                 selectedTitle = selectedTitle,
                 isPlaying = isPlaying,
+                shuffleEnabled = shuffleEnabled,
+                repeatMode = repeatMode,
+                onPrevious = { mediaController?.seekToPreviousMediaItem() },
+                onNext = { mediaController?.seekToNextMediaItem() },
+                onToggleShuffle = {
+                    mediaController?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+                },
+                onCycleRepeat = {
+                    mediaController?.let { controller ->
+                        controller.repeatMode = when (controller.repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
+                        }
+                    }
+                },
                 libraryTracks = libraryTracks,
                 weeklyTopTracks = weeklyTopTracks,
                 monthlyTopTracks = monthlyTopTracks,
@@ -469,6 +497,12 @@ private fun EntenMusicApp(
     onTabSelected: (AppTab) -> Unit,
     selectedTitle: String,
     isPlaying: Boolean,
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
     libraryTracks: List<LibraryTrack>,
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
@@ -530,6 +564,12 @@ private fun EntenMusicApp(
                         AppTab.HOME -> HomeContent(
                             selectedTitle = selectedTitle,
                             isPlaying = isPlaying,
+                            shuffleEnabled = shuffleEnabled,
+                            repeatMode = repeatMode,
+                            onPrevious = onPrevious,
+                            onNext = onNext,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
                             weeklyTopTracks = weeklyTopTracks,
                             monthlyTopTracks = monthlyTopTracks,
                             yearlyTopTracks = yearlyTopTracks,
@@ -938,6 +978,12 @@ private fun PlaylistsContent(
 private fun HomeContent(
     selectedTitle: String,
     isPlaying: Boolean,
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
@@ -952,12 +998,25 @@ private fun HomeContent(
         ) {
             Text("JETZT IM PLAYER", style = MaterialTheme.typography.labelMedium)
             Text(selectedTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onPrevious) { Text("⏮") }
                 Button(onClick = onPlayPause) {
                     Text(if (isPlaying) "Pause" else "Abspielen")
                 }
-                Spacer(Modifier.width(10.dp))
+                TextButton(onClick = onNext) { Text("⏭") }
                 Button(onClick = onChooseAudio) { Text("Titel wählen") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onToggleShuffle) {
+                    Text(if (shuffleEnabled) "Zufall: Ein" else "Zufall: Aus")
+                }
+                TextButton(onClick = onCycleRepeat) {
+                    Text("Wiederholen: " + when (repeatMode) {
+                        Player.REPEAT_MODE_ALL -> "Alles"
+                        Player.REPEAT_MODE_ONE -> "Titel"
+                        else -> "Aus"
+                    })
+                }
             }
             Text(
                 if (isPlaying) "Wiedergabe läuft" else "Wähle eine Audiodatei, um loszulegen.",
