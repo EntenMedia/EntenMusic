@@ -6,29 +6,34 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 data class LibraryTrack(
-    val id: Long,
-    val uri: String,
-    val title: String,
-    val mimeType: String?,
-    val addedAt: Long,
-    val lastPlayedAt: Long?,
-    val playCount: Int
+    val id: Long, val uri: String, val title: String, val mimeType: String?,
+    val addedAt: Long, val lastPlayedAt: Long?, val playCount: Int
 )
 
-/**
- * On-device catalogue for user-selected audio documents.
- * Audio files stay at their original locations; only metadata and document
- * URIs are stored here. Call database methods from Dispatchers.IO.
- */
+data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Long>) {
+    val trackCount: Int get() = trackIds.size
+}
+
+/** Local media catalogue. Call all database methods from Dispatchers.IO. */
 class TrackDatabase(context: Context) : SQLiteOpenHelper(
-    context.applicationContext,
-    DATABASE_NAME,
-    null,
-    DATABASE_VERSION
+    context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION
 ) {
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            """
+        createTrackTable(db)
+        createPlaylistTables(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createPlaylistTables(db)
+    }
+
+    private fun createTrackTable(db: SQLiteDatabase) {
+        db.execSQL("""
             CREATE TABLE $TABLE_TRACKS (
                 $COLUMN_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COLUMN_URI TEXT NOT NULL UNIQUE,
@@ -38,102 +43,125 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
                 $COLUMN_LAST_PLAYED_AT INTEGER,
                 $COLUMN_PLAY_COUNT INTEGER NOT NULL DEFAULT 0
             )
-            """.trimIndent()
-        )
+        """.trimIndent())
         db.execSQL("CREATE INDEX index_tracks_title ON $TABLE_TRACKS($COLUMN_TITLE COLLATE NOCASE)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Add explicit, incremental migrations when the schema changes.
+    private fun createPlaylistTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_PLAYLISTS (
+                $COLUMN_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COLUMN_PLAYLIST_NAME TEXT NOT NULL,
+                $COLUMN_PLAYLIST_CREATED_AT INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_PLAYLIST_TRACKS (
+                $COLUMN_PLAYLIST_ID INTEGER NOT NULL,
+                $COLUMN_TRACK_ID INTEGER NOT NULL,
+                $COLUMN_POSITION INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY ($COLUMN_PLAYLIST_ID, $COLUMN_TRACK_ID),
+                FOREIGN KEY ($COLUMN_PLAYLIST_ID) REFERENCES $TABLE_PLAYLISTS($COLUMN_ID) ON DELETE CASCADE,
+                FOREIGN KEY ($COLUMN_TRACK_ID) REFERENCES $TABLE_TRACKS($COLUMN_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_tracks_order ON $TABLE_PLAYLIST_TRACKS($COLUMN_PLAYLIST_ID, $COLUMN_POSITION)")
     }
 
     fun addTrack(uri: String, title: String, mimeType: String?): Long {
         val values = ContentValues().apply {
-            put(COLUMN_URI, uri)
-            put(COLUMN_TITLE, title)
-            put(COLUMN_MIME, mimeType)
+            put(COLUMN_URI, uri); put(COLUMN_TITLE, title); put(COLUMN_MIME, mimeType)
             put(COLUMN_ADDED_AT, System.currentTimeMillis())
         }
-        val inserted = writableDatabase.insertWithOnConflict(
-            TABLE_TRACKS,
-            null,
-            values,
-            SQLiteDatabase.CONFLICT_IGNORE
-        )
+        val inserted = writableDatabase.insertWithOnConflict(TABLE_TRACKS, null, values, SQLiteDatabase.CONFLICT_IGNORE)
         if (inserted != -1L) return inserted
-
-        val update = ContentValues().apply {
-            put(COLUMN_TITLE, title)
-            put(COLUMN_MIME, mimeType)
-        }
+        val update = ContentValues().apply { put(COLUMN_TITLE, title); put(COLUMN_MIME, mimeType) }
         writableDatabase.update(TABLE_TRACKS, update, "$COLUMN_URI = ?", arrayOf(uri))
         return findTrackId(uri)
     }
 
     fun markPlayed(uri: String) {
         writableDatabase.execSQL(
-            """
-            UPDATE $TABLE_TRACKS
-            SET $COLUMN_LAST_PLAYED_AT = ?,
-                $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1
-            WHERE $COLUMN_URI = ?
-            """.trimIndent(),
+            "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",
             arrayOf(System.currentTimeMillis(), uri)
         )
+    }
+
+    fun createPlaylist(name: String): Long {
+        val values = ContentValues().apply {
+            put(COLUMN_PLAYLIST_NAME, name.trim())
+            put(COLUMN_PLAYLIST_CREATED_AT, System.currentTimeMillis())
+        }
+        return writableDatabase.insert(TABLE_PLAYLISTS, null, values)
+    }
+
+    fun addTrackToPlaylist(playlistId: Long, trackId: Long): Boolean {
+        val values = ContentValues().apply {
+            put(COLUMN_PLAYLIST_ID, playlistId)
+            put(COLUMN_TRACK_ID, trackId)
+            put(COLUMN_POSITION, System.currentTimeMillis())
+        }
+        return writableDatabase.insertWithOnConflict(
+            TABLE_PLAYLIST_TRACKS, null, values, SQLiteDatabase.CONFLICT_IGNORE
+        ) != -1L
+    }
+
+    fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
+        writableDatabase.delete(
+            TABLE_PLAYLIST_TRACKS,
+            "$COLUMN_PLAYLIST_ID = ? AND $COLUMN_TRACK_ID = ?",
+            arrayOf(playlistId.toString(), trackId.toString())
+        )
+    }
+
+    fun getPlaylists(): List<PlaylistSummary> {
+        val result = linkedMapOf<Long, MutablePlaylist>()
+        readableDatabase.rawQuery("""
+            SELECT p.$COLUMN_ID, p.$COLUMN_PLAYLIST_NAME, pt.$COLUMN_TRACK_ID
+            FROM $TABLE_PLAYLISTS p
+            LEFT JOIN $TABLE_PLAYLIST_TRACKS pt ON pt.$COLUMN_PLAYLIST_ID = p.$COLUMN_ID
+            ORDER BY p.$COLUMN_PLAYLIST_CREATED_AT DESC, p.$COLUMN_ID DESC
+        """.trimIndent(), null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                val playlist = result.getOrPut(id) {
+                    MutablePlaylist(id, cursor.getString(1), linkedSetOf())
+                }
+                if (!cursor.isNull(2)) playlist.trackIds.add(cursor.getLong(2))
+            }
+        }
+        return result.values.map { PlaylistSummary(it.id, it.name, it.trackIds.toSet()) }
     }
 
     fun getTracks(): List<LibraryTrack> {
         val tracks = mutableListOf<LibraryTrack>()
         readableDatabase.query(
             TABLE_TRACKS,
-            arrayOf(
-                COLUMN_ID,
-                COLUMN_URI,
-                COLUMN_TITLE,
-                COLUMN_MIME,
-                COLUMN_ADDED_AT,
-                COLUMN_LAST_PLAYED_AT,
-                COLUMN_PLAY_COUNT
-            ),
-            null,
-            null,
-            null,
-            null,
-            "$COLUMN_TITLE COLLATE NOCASE ASC"
+            arrayOf(COLUMN_ID, COLUMN_URI, COLUMN_TITLE, COLUMN_MIME, COLUMN_ADDED_AT, COLUMN_LAST_PLAYED_AT, COLUMN_PLAY_COUNT),
+            null, null, null, null, "$COLUMN_TITLE COLLATE NOCASE ASC"
         ).use { cursor ->
-            while (cursor.moveToNext()) {
-                tracks += LibraryTrack(
-                    id = cursor.getLong(0),
-                    uri = cursor.getString(1),
-                    title = cursor.getString(2),
-                    mimeType = cursor.getString(3),
-                    addedAt = cursor.getLong(4),
-                    lastPlayedAt = if (cursor.isNull(5)) null else cursor.getLong(5),
-                    playCount = cursor.getInt(6)
-                )
-            }
+            while (cursor.moveToNext()) tracks += LibraryTrack(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getLong(4), if (cursor.isNull(5)) null else cursor.getLong(5), cursor.getInt(6)
+            )
         }
         return tracks
     }
 
     private fun findTrackId(uri: String): Long {
-        readableDatabase.query(
-            TABLE_TRACKS,
-            arrayOf(COLUMN_ID),
-            "$COLUMN_URI = ?",
-            arrayOf(uri),
-            null,
-            null,
-            null
-        ).use { cursor ->
+        readableDatabase.query(TABLE_TRACKS, arrayOf(COLUMN_ID), "$COLUMN_URI = ?", arrayOf(uri), null, null, null).use { cursor ->
             return if (cursor.moveToFirst()) cursor.getLong(0) else -1L
         }
     }
 
+    private data class MutablePlaylist(val id: Long, val name: String, val trackIds: MutableSet<Long>)
+
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_TRACKS = "library_tracks"
+        private const val TABLE_PLAYLISTS = "playlists"
+        private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
         private const val COLUMN_ID = "id"
         private const val COLUMN_URI = "uri"
         private const val COLUMN_TITLE = "title"
@@ -141,5 +169,10 @@ class TrackDatabase(context: Context) : SQLiteOpenHelper(
         private const val COLUMN_ADDED_AT = "added_at"
         private const val COLUMN_LAST_PLAYED_AT = "last_played_at"
         private const val COLUMN_PLAY_COUNT = "play_count"
+        private const val COLUMN_PLAYLIST_ID = "playlist_id"
+        private const val COLUMN_TRACK_ID = "track_id"
+        private const val COLUMN_PLAYLIST_NAME = "name"
+        private const val COLUMN_PLAYLIST_CREATED_AT = "created_at"
+        private const val COLUMN_POSITION = "position"
     }
 }

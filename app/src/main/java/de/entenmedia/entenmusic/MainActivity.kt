@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -23,6 +24,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +47,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
+import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
+    private var playlists by mutableStateOf<List<PlaylistSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var selectedTab by mutableStateOf(AppTab.HOME)
@@ -87,6 +92,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         trackDatabase = TrackDatabase(this)
         refreshLibrary()
+        refreshPlaylists()
 
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
@@ -116,6 +122,9 @@ class MainActivity : ComponentActivity() {
                 selectedTitle = selectedTitle,
                 isPlaying = isPlaying,
                 libraryTracks = libraryTracks,
+                playlists = playlists,
+                onCreatePlaylist = ::createPlaylist,
+                onAddTrackToPlaylist = ::addTrackToPlaylist,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
                 onPlayTrack = { track -> playSelectedAudio(Uri.parse(track.uri)) },
                 onPlayPause = {
@@ -140,6 +149,28 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val tracks = withContext(Dispatchers.IO) { trackDatabase.getTracks() }
             if (generation == libraryLoadGeneration) libraryTracks = tracks
+        }
+    }
+
+    private fun refreshPlaylists() {
+        lifecycleScope.launch {
+            playlists = withContext(Dispatchers.IO) { trackDatabase.getPlaylists() }
+        }
+    }
+
+    private fun createPlaylist(name: String) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { trackDatabase.createPlaylist(cleanName) }
+            refreshPlaylists()
+        }
+    }
+
+    private fun addTrackToPlaylist(playlistId: Long, track: LibraryTrack) {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { trackDatabase.addTrackToPlaylist(playlistId, track.id) }
+            refreshPlaylists()
         }
     }
 
@@ -226,6 +257,9 @@ private fun EntenMusicApp(
     selectedTitle: String,
     isPlaying: Boolean,
     libraryTracks: List<LibraryTrack>,
+    playlists: List<PlaylistSummary>,
+    onCreatePlaylist: (String) -> Unit,
+    onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
     onChooseAudio: () -> Unit,
     onPlayTrack: (LibraryTrack) -> Unit,
     onPlayPause: () -> Unit
@@ -272,11 +306,11 @@ private fun EntenMusicApp(
                             onChooseAudio = onChooseAudio,
                             onPlayTrack = onPlayTrack
                         )
-                        AppTab.PLAYLISTS -> InfoContent(
-                            title = "Deine Playlists",
-                            description = "Die Playlist-Verwaltung wird als nächster Baustein ergänzt.",
-                            actionLabel = null,
-                            onAction = null
+                        AppTab.PLAYLISTS -> PlaylistsContent(
+                            playlists = playlists,
+                            tracks = libraryTracks,
+                            onCreatePlaylist = onCreatePlaylist,
+                            onAddTrack = onAddTrackToPlaylist
                         )
                         AppTab.PROFILE -> InfoContent(
                             title = "Dein Profil",
@@ -315,6 +349,71 @@ private fun LibraryContent(
                         "Abgespielt: ${track.playCount} Mal",
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistsContent(
+    playlists: List<PlaylistSummary>,
+    tracks: List<LibraryTrack>,
+    onCreatePlaylist: (String) -> Unit,
+    onAddTrack: (Long, LibraryTrack) -> Unit
+) {
+    var playlistName by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Deine Playlists", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Playlists werden lokal auf diesem Gerät gespeichert. Es laufen keine Hintergrund-Scans.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        OutlinedTextField(
+            value = playlistName,
+            onValueChange = { playlistName = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Name der neuen Playlist") },
+            singleLine = true
+        )
+        Button(
+            onClick = { onCreatePlaylist(playlistName); playlistName = "" },
+            enabled = playlistName.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Playlist erstellen") }
+
+        if (playlists.isEmpty()) {
+            Text("Du hast noch keine Playlists erstellt.")
+        } else {
+            playlists.forEach { playlist ->
+                Card {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(playlist.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("${playlist.trackCount} Titel", style = MaterialTheme.typography.bodySmall)
+                        if (tracks.isEmpty()) {
+                            Text("Füge zuerst Titel zu deiner Bibliothek hinzu.")
+                        } else {
+                            tracks.forEach { track ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(track.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    if (track.id in playlist.trackIds) {
+                                        Text("Hinzugefügt", style = MaterialTheme.typography.labelSmall)
+                                    } else {
+                                        Button(onClick = { onAddTrack(playlist.id, track) }) {
+                                            Text("Hinzufügen")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
