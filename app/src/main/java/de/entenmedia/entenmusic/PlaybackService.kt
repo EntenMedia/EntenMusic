@@ -66,23 +66,22 @@ class PlaybackService : MediaLibraryService() {
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = asyncResult {
                 val database = activeDatabase()
                 val children = when (parentId) {
-                    ROOT_ID -> buildList {
-                        add(folderItem(LIBRARY_ID, "Musikbibliothek"))
-                        database.getPlaylists().forEach { playlist ->
-                            add(folderItem(playlistId(playlist.id), playlist.name))
-                        }
-                    }
+                    ROOT_ID -> listOf(
+                        folderItem(LIBRARY_ID, "Musikbibliothek"),
+                        folderItem(PLAYLISTS_ID, "Playlists")
+                    )
                     LIBRARY_ID -> database.getTracks().map(::trackItem)
+                    PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
+                        folderItem(playlistId(playlist.id), playlist.name)
+                    }
                     else -> parentId.removePrefix(PLAYLIST_PREFIX).toLongOrNull()
                         ?.let { id -> database.getTracksForPlaylist(id).map(::trackItem) }
                         ?: emptyList()
                 }
-                val start = (page.toLong() * pageSize).coerceAtMost(children.size.toLong()).toInt()
-                val end = (start + pageSize).coerceAtMost(children.size)
-                LibraryResult.ofItemList(
-                    ImmutableList.copyOf(children.subList(start, end)),
-                    params
-                )
+
+                // Android Auto and Android Automotive OS do not support browse pagination.
+                // Return the complete child list instead of slicing it by page/pageSize.
+                LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
             }
         }
         mediaLibrarySession = MediaLibrarySession.Builder(this, player, callback).build()
@@ -162,6 +161,7 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         const val ROOT_ID = "entenmusic-root"
         const val LIBRARY_ID = "entenmusic-library"
+        const val PLAYLISTS_ID = "entenmusic-playlists"
         const val PLAYLIST_PREFIX = "playlist:"
     }
 }
