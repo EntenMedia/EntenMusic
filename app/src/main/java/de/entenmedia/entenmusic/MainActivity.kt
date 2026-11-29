@@ -949,6 +949,31 @@ private fun PlaylistsContent(
             playlists.forEach { playlist ->
                 var trackSearchQuery by remember(playlist.id) { mutableStateOf("") }
                 var playlistTrackFilter by remember(playlist.id) { mutableStateOf("Alle") }
+                var dismissedSuggestionIds by remember(playlist.id) { mutableStateOf<Set<Long>>(emptySet()) }
+                val playlistSuggestionTracks = remember(tracks, playlist.trackIds, dismissedSuggestionIds) {
+                    val playlistWords = tracks.asSequence()
+                        .filter { it.id in playlist.trackIds }
+                        .flatMap { it.title.lowercase().split(Regex("[^a-z0-9äöüß]+")).asSequence() }
+                        .filter { it.length >= 3 }
+                        .toSet()
+                    tracks.asSequence()
+                        .filter { it.id !in playlist.trackIds && it.id !in dismissedSuggestionIds }
+                        .map { candidate ->
+                            val candidateWords = candidate.title.lowercase()
+                                .split(Regex("[^a-z0-9äöüß]+"))
+                                .filter { it.length >= 3 }
+                                .toSet()
+                            candidate to candidateWords.count { it in playlistWords }
+                        }
+                        .sortedWith(
+                            compareByDescending<Pair<LibraryTrack, Int>> { it.second }
+                                .thenByDescending { it.first.playCount }
+                                .thenBy { it.first.title.lowercase() }
+                        )
+                        .take(8)
+                        .map { it.first }
+                        .toList()
+                }
                 val filteredPlaylistTracks = remember(tracks, trackSearchQuery, playlist.trackIds, playlistTrackFilter) {
                     val query = trackSearchQuery.trim()
                     tracks.filter { track ->
@@ -1031,6 +1056,38 @@ private fun PlaylistsContent(
                                         } else {
                                             Button(onClick = { onAddTrack(playlist.id, track) }) {
                                                 Text("Hinzufügen")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (playlist.trackIds.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Passende Songvorschläge", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Bis zu 8 Ideen aus deiner Bibliothek, passend zu den Titeln dieser Playlist. Die Vorschläge werden anhand ähnlicher Titel und deiner Wiedergaben sortiert.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    if (playlistSuggestionTracks.isEmpty()) {
+                                        Text("Aktuell gibt es keine weiteren passenden Titel in deiner Bibliothek.")
+                                    } else {
+                                        playlistSuggestionTracks.forEach { suggestion ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    suggestion.title,
+                                                    modifier = Modifier.weight(1f),
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                                TextButton(onClick = {
+                                                    dismissedSuggestionIds = dismissedSuggestionIds + suggestion.id
+                                                }) { Text("Ablehnen") }
+                                                Button(onClick = { onAddTrack(playlist.id, suggestion) }) {
+                                                    Text("Hinzufügen")
+                                                }
                                             }
                                         }
                                     }
