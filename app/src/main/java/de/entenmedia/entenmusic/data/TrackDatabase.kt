@@ -143,16 +143,23 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     }
 
     fun markPlayed(uri: String) {
+        val db = writableDatabase
         val now = System.currentTimeMillis()
-        writableDatabase.execSQL(
-            "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",
-            arrayOf(now, uri)
-        )
-        writableDatabase.execSQL(
-            "INSERT INTO $TABLE_LISTENING_HISTORY ($COLUMN_HISTORY_TRACK_ID, $COLUMN_PLAYED_AT) " +
-                "SELECT $COLUMN_ID, ? FROM $TABLE_TRACKS WHERE $COLUMN_URI = ?",
-            arrayOf(now, uri)
-        )
+        db.beginTransaction()
+        try {
+            db.execSQL(
+                "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",
+                arrayOf(now, uri)
+            )
+            db.execSQL(
+                "INSERT INTO $TABLE_LISTENING_HISTORY ($COLUMN_HISTORY_TRACK_ID, $COLUMN_PLAYED_AT) " +
+                    "SELECT $COLUMN_ID, ? FROM $TABLE_TRACKS WHERE $COLUMN_URI = ?",
+                arrayOf(now, uri)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun getTopTracksSince(since: Long, limit: Int = 5): List<ListeningSummary> {
