@@ -208,9 +208,9 @@ class MainActivity : ComponentActivity() {
             val now = System.currentTimeMillis()
             val stats = withContext(Dispatchers.IO) {
                 Triple(
-                    database.getTopTracksSince(now - 7L * 24 * 60 * 60 * 1000),
-                    database.getTopTracksSince(now - 30L * 24 * 60 * 60 * 1000),
-                    database.getTopTracksSince(now - 365L * 24 * 60 * 60 * 1000)
+                    database.getTopTracksSince(now - 7L * 24 * 60 * 60 * 1000, limit = 50),
+                    database.getTopTracksSince(now - 30L * 24 * 60 * 60 * 1000, limit = 100),
+                    database.getTopTracksSince(now - 365L * 24 * 60 * 60 * 1000, limit = 150)
                 )
             }
             if (database === trackDatabase) {
@@ -950,7 +950,7 @@ private fun ListeningPlaylistSection(
     title: String,
     subtitle: String,
     tracks: List<ListeningSummary>,
-    onPlayTrack: (LibraryTrack) -> Unit
+    onPlayTrack: (String) -> Unit
 ) {
     Card {
         Column(
