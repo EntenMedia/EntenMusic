@@ -151,6 +151,7 @@ class MainActivity : ComponentActivity() {
                 playlists = playlists,
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
+                onRemoveTrackFromPlaylist = ::removeTrackFromPlaylist,
                 onChoosePlaylistCover = ::choosePlaylistCover,
                 profiles = profiles,
                 activeProfileId = activeProfileId,
@@ -214,6 +215,14 @@ class MainActivity : ComponentActivity() {
         val database = trackDatabase
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { database.addTrackToPlaylist(playlistId, track.id) }
+            if (database === trackDatabase) refreshPlaylists()
+        }
+    }
+
+    private fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
+        val database = trackDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.removeTrackFromPlaylist(playlistId, trackId) }
             if (database === trackDatabase) refreshPlaylists()
         }
     }
@@ -386,6 +395,7 @@ private fun EntenMusicApp(
     playlists: List<PlaylistSummary>,
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
+    onRemoveTrackFromPlaylist: (Long, Long) -> Unit,
     onChoosePlaylistCover: (Long) -> Unit,
     profiles: List<LocalProfile>,
     activeProfileId: String,
@@ -449,6 +459,7 @@ private fun EntenMusicApp(
                             tracks = libraryTracks,
                             onCreatePlaylist = onCreatePlaylist,
                             onAddTrack = onAddTrackToPlaylist,
+                            onRemoveTrack = onRemoveTrackFromPlaylist,
                             onChooseCover = onChoosePlaylistCover
                         )
                         AppTab.PROFILE -> ProfileContent(
@@ -667,6 +678,7 @@ private fun PlaylistsContent(
     tracks: List<LibraryTrack>,
     onCreatePlaylist: (String) -> Unit,
     onAddTrack: (Long, LibraryTrack) -> Unit,
+    onRemoveTrack: (Long, Long) -> Unit,
     onChooseCover: (Long) -> Unit
 ) {
     var playlistName by remember { mutableStateOf("") }
@@ -723,7 +735,9 @@ private fun PlaylistsContent(
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                         if (track.id in playlist.trackIds) {
-                                            Text("Hinzugefügt", style = MaterialTheme.typography.labelSmall)
+                                            TextButton(onClick = { onRemoveTrack(playlist.id, track.id) }) {
+                                                Text("Entfernen")
+                                            }
                                         } else {
                                             Button(onClick = { onAddTrack(playlist.id, track) }) {
                                                 Text("Hinzufügen")
