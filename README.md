@@ -4,19 +4,20 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 
 ## Current implementation
 
-- Kotlin, Jetpack Compose and Material 3.
+- Kotlin with AGP built-in Kotlin support, Jetpack Compose and Material 3.
 - AndroidX Media3 / ExoPlayer playback foundation.
 - Initial navigation: Start, Bibliothek, Playlists and Profil.
 - Local audio selection through Android's Storage Access Framework.
-- GitHub Actions builds debug APKs and diagnostic logs.
+- GitHub Actions builds debug APKs and diagnostic-log artifacts.
 - Optional signed release APK build, activated only when all signing secrets are configured.
 
 ## Technical identifiers
 
 - Application ID / namespace: `de.entenmedia.entenmusic`
 - Minimum Android version: Android 8.0 (API 26)
-- Compile / target SDK: 35
+- Compile SDK: 37; target SDK: 35
 - Java: 17
+- Android Gradle Plugin: 9.1.1; Gradle: 9.3.1
 
 ## Build
 
@@ -33,7 +34,7 @@ The release workflow expects these GitHub Actions repository secrets:
 - `ENTENMUSIC_KEY_ALIAS`: key alias.
 - `ENTENMUSIC_KEY_PASSWORD`: key password.
 
-Create and back up the release keystore securely before configuring these secrets. Keep the same keystore for every future app update. Never commit the keystore or passwords to this repository. Until the secrets are configured, CI continues to create the installable debug APK and skips the signed release APK.
+Create and back up the release keystore securely before configuring these secrets. Keep the same keystore for every future app update. Never commit the keystore or passwords to this repository. Until the secrets are configured, CI creates the installable debug APK and skips the signed release APK.
 
 ## Roadmap
 
