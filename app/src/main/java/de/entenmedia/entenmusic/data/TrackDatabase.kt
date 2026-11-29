@@ -14,6 +14,8 @@ data class PlaylistSummary(val id: Long, val name: String, val trackIds: Set<Lon
     val trackCount: Int get() = trackIds.size
 }
 
+data class ListeningSummary(val trackId: Long, val title: String, val playCount: Int, val lastPlayedAt: Long)
+
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
 class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Boolean) : SQLiteOpenHelper(
     context.applicationContext,
@@ -29,11 +31,13 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     override fun onCreate(db: SQLiteDatabase) {
         createTrackTable(db)
         createPlaylistTables(db)
+        createListeningHistoryTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createPlaylistTables(db)
         if (oldVersion == 2) db.execSQL("ALTER TABLE $TABLE_PLAYLISTS ADD COLUMN $COLUMN_COVER_URI TEXT")
+        if (oldVersion < 4) createListeningHistoryTable(db)
     }
 
     private fun createTrackTable(db: SQLiteDatabase) {
@@ -49,6 +53,18 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX index_tracks_title ON $TABLE_TRACKS($COLUMN_TITLE COLLATE NOCASE)")
+    }
+
+    private fun createListeningHistoryTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_LISTENING_HISTORY (
+                $COLUMN_HISTORY_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COLUMN_HISTORY_TRACK_ID INTEGER NOT NULL,
+                $COLUMN_PLAYED_AT INTEGER NOT NULL,
+                FOREIGN KEY ($COLUMN_HISTORY_TRACK_ID) REFERENCES $TABLE_TRACKS($COLUMN_ID) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_listening_history_played_at ON $TABLE_LISTENING_HISTORY($COLUMN_PLAYED_AT)")
     }
 
     private fun createPlaylistTables(db: SQLiteDatabase) {
@@ -86,16 +102,50 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     }
 
     fun clearListeningHistory() {
-        writableDatabase.execSQL(
-            "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = NULL, $COLUMN_PLAY_COUNT = 0"
-        )
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete(TABLE_LISTENING_HISTORY, null, null)
+            writableDatabase.execSQL(
+                "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = NULL, $COLUMN_PLAY_COUNT = 0"
+            )
+            writableDatabase.setTransactionSuccessful()
+        } finally {
+            writableDatabase.endTransaction()
+        }
     }
 
     fun markPlayed(uri: String) {
+        val now = System.currentTimeMillis()
         writableDatabase.execSQL(
             "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",
-            arrayOf(System.currentTimeMillis(), uri)
+            arrayOf(now, uri)
         )
+        writableDatabase.execSQL(
+            "INSERT INTO $TABLE_LISTENING_HISTORY ($COLUMN_HISTORY_TRACK_ID, $COLUMN_PLAYED_AT) " +
+                "SELECT $COLUMN_ID, ? FROM $TABLE_TRACKS WHERE $COLUMN_URI = ?",
+            arrayOf(now, uri)
+        )
+    }
+
+    fun getTopTracksSince(since: Long, limit: Int = 5): List<ListeningSummary> {
+        val result = mutableListOf<ListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_ID, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ?
+                GROUP BY t.$COLUMN_ID, t.$COLUMN_TITLE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(since.toString(), limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += ListeningSummary(cursor.getLong(0), cursor.getString(1), cursor.getInt(2), cursor.getLong(3))
+            }
+        }
+        return result
     }
 
     fun createPlaylist(name: String): Long {
@@ -185,10 +235,14 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
+        private const val TABLE_LISTENING_HISTORY = "listening_history"
+        private const val COLUMN_HISTORY_ID = "history_id"
+        private const val COLUMN_HISTORY_TRACK_ID = "track_id"
+        private const val COLUMN_PLAYED_AT = "played_at"
         private const val COLUMN_ID = "id"
         private const val COLUMN_URI = "uri"
         private const val COLUMN_TITLE = "title"
