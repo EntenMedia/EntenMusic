@@ -207,6 +207,7 @@ class MainActivity : ComponentActivity() {
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
                 onRemoveTrackFromPlaylist = ::removeTrackFromPlaylist,
+                onRejectPlaylistSuggestion = ::rejectPlaylistSuggestion,
                 onChoosePlaylistCover = ::choosePlaylistCover,
                 onRenamePlaylist = ::renamePlaylist,
                 onDeletePlaylist = ::deletePlaylist,
@@ -317,6 +318,14 @@ class MainActivity : ComponentActivity() {
         val database = trackDatabase
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { database.removeTrackFromPlaylist(playlistId, trackId) }
+            if (database === trackDatabase) refreshPlaylists()
+        }
+    }
+
+    private fun rejectPlaylistSuggestion(playlistId: Long, trackId: Long) {
+        val database = trackDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.rejectPlaylistSuggestion(playlistId, trackId) }
             if (database === trackDatabase) refreshPlaylists()
         }
     }
@@ -545,6 +554,7 @@ private fun EntenMusicApp(
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
     onRemoveTrackFromPlaylist: (Long, Long) -> Unit,
+    onRejectPlaylistSuggestion: (Long, Long) -> Unit,
     onChoosePlaylistCover: (Long) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
@@ -624,6 +634,7 @@ private fun EntenMusicApp(
                             onCreatePlaylist = onCreatePlaylist,
                             onAddTrack = onAddTrackToPlaylist,
                             onRemoveTrack = onRemoveTrackFromPlaylist,
+                            onRejectSuggestion = onRejectPlaylistSuggestion,
                             onChooseCover = onChoosePlaylistCover,
                             onRenamePlaylist = onRenamePlaylist,
                             onDeletePlaylist = onDeletePlaylist,
@@ -915,6 +926,7 @@ private fun PlaylistsContent(
     onCreatePlaylist: (String) -> Unit,
     onAddTrack: (Long, LibraryTrack) -> Unit,
     onRemoveTrack: (Long, Long) -> Unit,
+    onRejectSuggestion: (Long, Long) -> Unit,
     onChooseCover: (Long) -> Unit,
     onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
@@ -949,7 +961,6 @@ private fun PlaylistsContent(
             playlists.forEach { playlist ->
                 var trackSearchQuery by remember(playlist.id) { mutableStateOf("") }
                 var playlistTrackFilter by remember(playlist.id) { mutableStateOf("Alle") }
-                var dismissedSuggestionIds by remember(playlist.id) { mutableStateOf<Set<Long>>(emptySet()) }
                 val playlistSuggestionTracks = remember(tracks, playlist.trackIds, dismissedSuggestionIds) {
                     val playlistWords = tracks.asSequence()
                         .filter { it.id in playlist.trackIds }
@@ -957,7 +968,7 @@ private fun PlaylistsContent(
                         .filter { it.length >= 3 }
                         .toSet()
                     tracks.asSequence()
-                        .filter { it.id !in playlist.trackIds && it.id !in dismissedSuggestionIds }
+                        .filter { it.id !in playlist.trackIds && it.id !in playlist.rejectedSuggestionIds }
                         .map { candidate ->
                             val candidateWords = candidate.title.lowercase()
                                 .split(Regex("[^a-z0-9äöüß]+"))
@@ -1083,7 +1094,7 @@ private fun PlaylistsContent(
                                                     style = MaterialTheme.typography.bodyMedium
                                                 )
                                                 TextButton(onClick = {
-                                                    dismissedSuggestionIds = dismissedSuggestionIds + suggestion.id
+                                                    onRejectSuggestion(playlist.id, suggestion.id)
                                                 }) { Text("Ablehnen") }
                                                 Button(onClick = { onAddTrack(playlist.id, suggestion) }) {
                                                     Text("Hinzufügen")
