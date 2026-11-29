@@ -27,6 +27,8 @@ import kotlinx.coroutines.withContext
 class PlaybackService : MediaLibraryService() {
     private var mediaLibrarySession: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var cachedDatabase: TrackDatabase? = null
+    private var cachedProfileId: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -88,7 +90,16 @@ class PlaybackService : MediaLibraryService() {
         val store = LocalProfileStore(this@PlaybackService)
         val profiles = store.getProfiles()
         val active = store.getActiveProfile()
-        TrackDatabase(this@PlaybackService, active.id, profiles.firstOrNull()?.id == active.id)
+        if (cachedProfileId != active.id) {
+            cachedDatabase?.close()
+            cachedDatabase = TrackDatabase(
+                this@PlaybackService,
+                active.id,
+                profiles.firstOrNull()?.id == active.id
+            )
+            cachedProfileId = active.id
+        }
+        requireNotNull(cachedDatabase)
     }
 
     private fun folderItem(id: String, title: String): MediaItem =
@@ -135,6 +146,9 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         serviceScope.cancel()
+        cachedDatabase?.close()
+        cachedDatabase = null
+        cachedProfileId = null
         mediaLibrarySession?.let { session ->
             session.player.release()
             session.release()
