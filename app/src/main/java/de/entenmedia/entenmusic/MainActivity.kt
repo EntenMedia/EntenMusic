@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
                 onAgeRatingSelected = ::saveAgeRating,
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
                 onPlayTrack = { track -> playSelectedAudios(listOf(Uri.parse(track.uri))) },
+                onDeleteTrack = ::deleteTrack,
                 onPlayPause = {
                     val controller = mediaController
                     if (controller == null) {
@@ -293,6 +294,21 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { database.addTrackToPlaylist(playlistId, track.id) }
             if (database === trackDatabase) refreshPlaylists()
+        }
+    }
+
+    private fun deleteTrack(trackId: Long) {
+        val database = trackDatabase
+        lifecycleScope.launch {
+            val tracks = withContext(Dispatchers.IO) {
+                database.deleteTrack(trackId)
+                database.getTracks()
+            }
+            if (database === trackDatabase) {
+                libraryTracks = tracks
+                refreshPlaylists()
+                refreshListeningStats()
+            }
         }
     }
 
@@ -545,6 +561,7 @@ private fun EntenMusicApp(
     onAgeRatingSelected: (Int) -> Unit,
     onChooseAudio: () -> Unit,
     onPlayTrack: (LibraryTrack) -> Unit,
+    onDeleteTrack: (Long) -> Unit,
     onPlayPause: () -> Unit
 ) {
     MaterialTheme(colorScheme = darkColorScheme()) {
@@ -597,7 +614,8 @@ private fun EntenMusicApp(
                         AppTab.LIBRARY -> LibraryContent(
                             tracks = libraryTracks,
                             onChooseAudio = onChooseAudio,
-                            onPlayTrack = onPlayTrack
+                            onPlayTrack = onPlayTrack,
+                            onDeleteTrack = onDeleteTrack
                         )
                         AppTab.PLAYLISTS -> PlaylistsContent(
                             playlists = playlists,
@@ -742,8 +760,10 @@ private fun ProfileContent(
 private fun LibraryContent(
     tracks: List<LibraryTrack>,
     onChooseAudio: () -> Unit,
-    onPlayTrack: (LibraryTrack) -> Unit
+    onPlayTrack: (LibraryTrack) -> Unit,
+    onDeleteTrack: (Long) -> Unit
 ) {
+    var trackToDelete by remember { mutableStateOf<LibraryTrack?>(null) }
     Text("Deine Bibliothek", style = MaterialTheme.typography.headlineMedium)
     var searchQuery by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(false) }
@@ -792,10 +812,27 @@ private fun LibraryContent(
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("Abgespielt: ${track.playCount} Mal", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { trackToDelete = track }) { Text("Aus Bibliothek entfernen") }
                     }
                 }
             }
         }
+    }
+    trackToDelete?.let { track ->
+        AlertDialog(
+            onDismissRequest = { trackToDelete = null },
+            title = { Text("Titel entfernen?") },
+            text = { Text("„${track.title}“ wird aus deiner Bibliothek, aus Playlist-Zuordnungen und aus dem Hörverlauf entfernt. Die Audiodatei selbst bleibt unverändert am Speicherort.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteTrack(track.id)
+                    trackToDelete = null
+                }) { Text("Entfernen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { trackToDelete = null }) { Text("Abbrechen") }
+            }
+        )
     }
 }
 
