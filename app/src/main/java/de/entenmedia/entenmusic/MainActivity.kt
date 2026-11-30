@@ -77,11 +77,15 @@ import de.entenmedia.entenmusic.profile.LocalProfile
 import de.entenmedia.entenmusic.profile.LocalProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.coroutines.coroutineContext
 
 private enum class RepeatSelection(val label: String) {
     PLAYLIST_ONCE("Playlist einmal"),
@@ -143,6 +147,9 @@ class MainActivity : ComponentActivity() {
     private var pendingPlaybackMediaId: String? = null
     private var pendingPlaybackRecordJob: Job? = null
     private var listeningDurationJob: Job? = null
+    private var radioListeningJob: Job? = null
+    private var radioListeningKey: String? = null
+    private var lastRecordedRadioAirplayKey: String? = null
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -150,13 +157,19 @@ class MainActivity : ComponentActivity() {
             if (playing) {
                 scheduleCurrentTrackPlaybackRecord()
                 scheduleListeningDurationTracking()
+                updateRadioListeningTracking()
             } else {
                 pendingPlaybackRecordJob?.cancel()
                 pendingPlaybackRecordJob = null
                 pendingPlaybackMediaId = null
                 listeningDurationJob?.cancel()
                 listeningDurationJob = null
+                stopRadioListeningTracking()
             }
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+            recordCurrentRadioAirplay(mediaMetadata)
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -170,8 +183,10 @@ class MainActivity : ComponentActivity() {
             pendingPlaybackRecordJob = null
             pendingPlaybackMediaId = null
             lastRecordedPlaybackMediaId = null
+            lastRecordedRadioAirplayKey = null
             listeningDurationJob?.cancel()
             listeningDurationJob = null
+            stopRadioListeningTracking()
             if (
                 repeatSelection == RepeatSelection.TRACK_ONCE &&
                 oneTimeRepeatPending &&
@@ -181,7 +196,10 @@ class MainActivity : ComponentActivity() {
                 mediaController?.repeatMode = Player.REPEAT_MODE_OFF
             }
             scheduleCurrentTrackPlaybackRecord()
-            if (mediaController?.isPlaying == true) scheduleListeningDurationTracking()
+            if (mediaController?.isPlaying == true) {
+                scheduleListeningDurationTracking()
+                updateRadioListeningTracking()
+            }
         }
     }
 
@@ -470,6 +488,92 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun stopRadioListeningTracking() {
+        val job = radioListeningJob
+        radioListeningJob = null
+        radioListeningKey = null
+        job?.cancel()
+    }
+
+    private fun updateRadioListeningTracking() {
+        val controller = mediaController ?: run {
+            stopRadioListeningTracking()
+            return
+        }
+        val item = controller.currentMediaItem
+        val mediaId = item?.mediaId.orEmpty()
+        val stationId = if (RadioMediaId.isRadio(mediaId)) {
+            mediaId.removePrefix("radio:").toLongOrNull()
+        } else null
+        if (!controller.isPlaying || stationId == null || !::radioDatabase.isInitialized) {
+            stopRadioListeningTracking()
+            return
+        }
+
+        val database = radioDatabase
+        val profileId = activeProfileId
+        val trackingKey = "$profileId:$stationId"
+        if (radioListeningKey == trackingKey && radioListeningJob?.isActive == true) return
+
+        stopRadioListeningTracking()
+        radioListeningKey = trackingKey
+        lateinit var trackingJob: Job
+        trackingJob = lifecycleScope.launch {
+            var sessionId: Long? = null
+            try {
+                sessionId = withContext(Dispatchers.IO) {
+                    database.startListeningSession(stationId)
+                }
+                while (isActive) {
+                    delay(1_000)
+                    val currentItem = mediaController?.currentMediaItem
+                    if (
+                        activeProfileId != profileId ||
+                        radioDatabase !== database ||
+                        mediaController?.isPlaying != true ||
+                        currentItem?.mediaId != mediaId
+                    ) break
+                }
+            } finally {
+                sessionId?.let { id ->
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        database.finishListeningSession(id)
+                    }
+                }
+                if (radioListeningJob === coroutineContext[Job]) {
+                    radioListeningJob = null
+                    radioListeningKey = null
+                }
+            }
+        }
+        radioListeningJob = trackingJob
+    }
+
+    private fun recordCurrentRadioAirplay(metadata: MediaMetadata) {
+        val controller = mediaController ?: return
+        val item = controller.currentMediaItem ?: return
+        val mediaId = item.mediaId
+        if (!RadioMediaId.isRadio(mediaId) || !::radioDatabase.isInitialized) return
+        val stationId = mediaId.removePrefix("radio:").toLongOrNull() ?: return
+        val title = metadata.title?.toString()?.trim().orEmpty()
+        if (title.isBlank()) return
+        val artist = metadata.artist?.toString()?.trim()?.takeIf(String::isNotBlank)
+        val stationName = radioStations.firstOrNull { it.id == stationId }?.name
+        if (artist == null && (title.equals(stationName, true) || title.equals(selectedTitle, true))) return
+
+        val airplayKey = "$stationId|${title.lowercase()}|${artist.orEmpty().lowercase()}"
+        if (airplayKey == lastRecordedRadioAirplayKey) return
+        lastRecordedRadioAirplayKey = airplayKey
+        val database = radioDatabase
+        val profileId = activeProfileId
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                database.recordAirplay(stationId, title, artist)
+            }
+            if (database !== radioDatabase || profileId != activeProfileId) return@launch
+        }
+    }
+
     private fun playRadioStation(station: de.entenmedia.entenmusic.data.RadioStation) {
         val controller = mediaController ?: return
         val item = MediaItem.Builder()
@@ -670,6 +774,15 @@ class MainActivity : ComponentActivity() {
         val active = profileStore.getActiveProfile()
         val profileChanged = databaseProfileId != null && databaseProfileId != active.id
         if (profileChanged) {
+            val previousRadioDatabase = if (::radioDatabase.isInitialized) radioDatabase else null
+            val previousRadioJob = radioListeningJob
+            stopRadioListeningTracking()
+            if (previousRadioDatabase != null) {
+                lifecycleScope.launch {
+                    previousRadioJob?.join()
+                    previousRadioDatabase.close()
+                }
+            }
             // A five-second playback threshold must belong entirely to one profile.
             pendingPlaybackRecordJob?.cancel()
             pendingPlaybackRecordJob = null
@@ -711,6 +824,7 @@ class MainActivity : ComponentActivity() {
         }
         if (profileChanged && mediaController?.isPlaying == true) {
             scheduleCurrentTrackPlaybackRecord()
+            updateRadioListeningTracking()
         }
     }
 
@@ -912,6 +1026,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        stopRadioListeningTracking()
         if (::radioDatabase.isInitialized) radioDatabase.close()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let(MediaController::releaseFuture)
