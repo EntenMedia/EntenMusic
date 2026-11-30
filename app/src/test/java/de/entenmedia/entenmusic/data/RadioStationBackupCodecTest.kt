@@ -10,7 +10,7 @@ import java.io.ByteArrayInputStream
 class RadioStationBackupCodecTest {
     private val sample = RadioStationBackup(
         stations = listOf(
-            RadioStationBackupStation("Rock, "Live"", "https://radio.example/live", "Classic Rock", true),
+            RadioStationBackupStation("Rock, \"Live\"", "https://radio.example/live", "Classic Rock", true),
             RadioStationBackupStation("Pop FM", "https://radio.example/pop", null, false)
         ),
         lists = listOf(
