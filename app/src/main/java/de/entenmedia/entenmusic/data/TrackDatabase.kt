@@ -56,6 +56,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             )
         }
         if (oldVersion < 7) addTrackMetadataColumns(db)
+        if (oldVersion < 8) db.execSQL("ALTER TABLE $TABLE_LISTENING_HISTORY ADD COLUMN $COLUMN_LISTENING_DURATION_MS INTEGER NOT NULL DEFAULT 0")
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
@@ -91,6 +92,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                 $COLUMN_HISTORY_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COLUMN_HISTORY_TRACK_ID INTEGER NOT NULL,
                 $COLUMN_PLAYED_AT INTEGER NOT NULL,
+                $COLUMN_LISTENING_DURATION_MS INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY ($COLUMN_HISTORY_TRACK_ID) REFERENCES $TABLE_TRACKS($COLUMN_ID) ON DELETE CASCADE
             )
         """.trimIndent())
@@ -177,6 +179,39 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+        }
+    }
+
+    /**
+     * Adds time actually spent playing a track to its most recent listening event.
+     * Call from Dispatchers.IO. Duration is recorded separately from play counts.
+     */
+    fun addListeningDuration(uri: String, durationMs: Long) {
+        if (durationMs <= 0L) return
+        writableDatabase.execSQL(
+            """
+                UPDATE $TABLE_LISTENING_HISTORY
+                SET $COLUMN_LISTENING_DURATION_MS = $COLUMN_LISTENING_DURATION_MS + ?
+                WHERE $COLUMN_HISTORY_ID = (
+                    SELECT h.$COLUMN_HISTORY_ID
+                    FROM $TABLE_LISTENING_HISTORY h
+                    INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                    WHERE t.$COLUMN_URI = ?
+                    ORDER BY h.$COLUMN_PLAYED_AT DESC, h.$COLUMN_HISTORY_ID DESC
+                    LIMIT 1
+                )
+            """.trimIndent(),
+            arrayOf(durationMs.coerceAtMost(60_000L), uri)
+        )
+    }
+
+    /** Total music listening time since the supplied timestamp, in milliseconds. */
+    fun getTotalListeningDurationSince(since: Long): Long {
+        readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM($COLUMN_LISTENING_DURATION_MS), 0) FROM $TABLE_LISTENING_HISTORY WHERE $COLUMN_PLAYED_AT >= ?",
+            arrayOf(since.toString())
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         }
     }
 
@@ -499,7 +534,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
@@ -508,6 +543,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         private const val COLUMN_HISTORY_ID = "history_id"
         private const val COLUMN_HISTORY_TRACK_ID = "track_id"
         private const val COLUMN_PLAYED_AT = "played_at"
+        private const val COLUMN_LISTENING_DURATION_MS = "listening_duration_ms"
         private const val COLUMN_ID = "id"
         private const val COLUMN_URI = "uri"
         private const val COLUMN_TITLE = "title"
