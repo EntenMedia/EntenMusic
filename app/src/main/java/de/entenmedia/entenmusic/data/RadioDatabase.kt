@@ -186,6 +186,47 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         return true
     }
 
+    fun getStationRankingsBetween(start: Long, end: Long, limit: Int = 100): List<RadioStationRanking> {
+        val result = mutableListOf<RadioStationRanking>()
+        readableDatabase.rawQuery(
+            """
+                SELECT s.id, s.name, s.stream_url, COALESCE(SUM(r.duration_ms), 0), COUNT(r.id)
+                FROM radio_stations s
+                LEFT JOIN radio_listening_sessions r
+                    ON r.station_id = s.id AND r.started_at >= ? AND r.started_at < ?
+                GROUP BY s.id, s.name, s.stream_url
+                ORDER BY COALESCE(SUM(r.duration_ms), 0) DESC, COUNT(r.id) DESC, s.name COLLATE NOCASE
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(start.toString(), end.toString(), limit.coerceIn(1, 500).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += RadioStationRanking(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getLong(3), cursor.getInt(4)
+            )
+        }
+        return result
+    }
+
+    fun getTopRadioSongsBetween(start: Long, end: Long, limit: Int = 100): List<RadioSongRanking> {
+        val result = mutableListOf<RadioSongRanking>()
+        readableDatabase.rawQuery(
+            """
+                SELECT title, artist, COUNT(*) AS airplays, MAX(observed_at) AS last_heard
+                FROM radio_airplay
+                WHERE observed_at >= ? AND observed_at < ?
+                GROUP BY title COLLATE NOCASE, COALESCE(artist, '') COLLATE NOCASE
+                ORDER BY airplays DESC, last_heard DESC, title COLLATE NOCASE
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(start.toString(), end.toString(), limit.coerceIn(1, 150).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += RadioSongRanking(
+                cursor.getString(0), cursor.getString(1), cursor.getInt(2), cursor.getLong(3)
+            )
+        }
+        return result
+    }
+
     fun getStationRankingsSince(since: Long, limit: Int = 100): List<RadioStationRanking> {
         val result = mutableListOf<RadioStationRanking>()
         readableDatabase.rawQuery(
