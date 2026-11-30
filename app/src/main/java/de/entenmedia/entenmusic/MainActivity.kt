@@ -83,6 +83,8 @@ import de.entenmedia.entenmusic.data.RadioRecentStation
 import de.entenmedia.entenmusic.data.RadioRecentStationTime
 import de.entenmedia.entenmusic.data.RadioSongRanking
 import de.entenmedia.entenmusic.data.RadioStationFilter
+import de.entenmedia.entenmusic.data.RadioStationSortOrder
+import de.entenmedia.entenmusic.data.RadioStationSorter
 import de.entenmedia.entenmusic.data.RadioPlaylistSource
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
@@ -2377,6 +2379,7 @@ private fun RadioContent(
     var search by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Alle") }
     var favoritesOnly by remember { mutableStateOf(false) }
+    var sortOrder by remember { mutableStateOf(RadioStationSortOrder.NAME) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showM3uDialog by remember { mutableStateOf(false) }
     var sourceToRename by remember { mutableStateOf<RadioPlaylistSource?>(null) }
@@ -2387,7 +2390,8 @@ private fun RadioContent(
         .filterNot { custom -> builtInGenres.any { it.equals(custom, ignoreCase = true) } }
         .sortedBy { it.lowercase() }
     val genres = listOf("Alle") + builtInGenres + customGenres + "Sonstiges"
-    val visibleStations = RadioStationFilter.filter(stations, search, selectedGenre, favoritesOnly)
+    val filteredStations = RadioStationFilter.filter(stations, search, selectedGenre, favoritesOnly)
+    val visibleStations = RadioStationSorter.sort(filteredStations, sortOrder, recentlyHeardRadioStations)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Webradio", style = MaterialTheme.typography.headlineMedium)
         Text("Deine Internetradiosender – getrennt von deiner persönlichen Musikstatistik.")
@@ -2552,6 +2556,19 @@ private fun RadioContent(
                         }
                     }
                 }
+            }
+        }
+        Text("Sortieren", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            RadioStationSortOrder.entries.forEach { option ->
+                FilterChip(
+                    selected = sortOrder == option,
+                    onClick = { sortOrder = option },
+                    label = { Text(option.label) }
+                )
             }
         }
         Text("Sender (" + visibleStations.size + ")", style = MaterialTheme.typography.titleLarge)

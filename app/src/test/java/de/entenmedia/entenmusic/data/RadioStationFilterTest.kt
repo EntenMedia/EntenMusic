@@ -29,3 +29,28 @@ class RadioStationFilterTest {
         assertEquals(1, RadioStationFilter.filter(stations, "  ROCK  ", "rOcK", false).single().id)
     }
 }
+
+
+class RadioStationSorterTest {
+    private val stations = listOf(
+        RadioStation(1, "Zulu Rock", "https://radio.example/z", "Rock", true),
+        RadioStation(2, "Alpha Pop", "https://radio.example/a", "Pop", false),
+        RadioStation(3, "Beta Radio", "https://radio.example/b", "Rock", true)
+    )
+    private val recent = listOf(
+        RadioRecentStation(stations[1], 500L),
+        RadioRecentStation(stations[0], 900L)
+    )
+
+    @Test fun sortsAlphabeticallyWithoutChangingMembership() {
+        assertEquals(listOf(2L, 3L, 1L), RadioStationSorter.sort(stations, RadioStationSortOrder.NAME, recent).map { it.id })
+    }
+
+    @Test fun putsFavoritesFirstAndKeepsNamesAlphabeticalWithinGroups() {
+        assertEquals(listOf(3L, 1L, 2L), RadioStationSorter.sort(stations, RadioStationSortOrder.FAVORITES_FIRST, recent).map { it.id })
+    }
+
+    @Test fun sortsRecentlyHeardFirstAndPlacesUnheardStationsLast() {
+        assertEquals(listOf(1L, 2L, 3L), RadioStationSorter.sort(stations, RadioStationSortOrder.RECENTLY_HEARD, recent).map { it.id })
+    }
+}

@@ -21,3 +21,32 @@ object RadioStationFilter {
         }
     }
 }
+
+
+enum class RadioStationSortOrder(val label: String) {
+    NAME("Name"),
+    FAVORITES_FIRST("Favoriten zuerst"),
+    RECENTLY_HEARD("Zuletzt gehört")
+}
+
+/** Sorts an already filtered station list without changing the underlying catalogue order. */
+object RadioStationSorter {
+    fun sort(
+        stations: List<RadioStation>,
+        order: RadioStationSortOrder,
+        recentStations: List<RadioRecentStation>
+    ): List<RadioStation> {
+        val recentTimes = recentStations.associate { it.station.id to it.lastHeardAt }
+        val nameComparator = compareBy<RadioStation> { it.name.trim().lowercase() }.thenBy { it.id }
+        return when (order) {
+            RadioStationSortOrder.NAME -> stations.sortedWith(nameComparator)
+            RadioStationSortOrder.FAVORITES_FIRST -> stations.sortedWith(
+                compareByDescending<RadioStation> { it.isFavorite }.then(nameComparator)
+            )
+            RadioStationSortOrder.RECENTLY_HEARD -> stations.sortedWith(
+                compareByDescending<RadioStation> { recentTimes[it.id] ?: Long.MIN_VALUE }
+                    .then(nameComparator)
+            )
+        }
+    }
+}
