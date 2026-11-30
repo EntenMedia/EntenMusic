@@ -76,6 +76,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
                 stream_url TEXT NOT NULL UNIQUE,
                 genre TEXT,
                 is_favorite INTEGER NOT NULL DEFAULT 0,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
                 added_at INTEGER NOT NULL
             )
         """.trimIndent())
@@ -109,7 +110,11 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         db.setForeignKeyConstraintsEnabled(true)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE radio_stations ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 
     fun addOrUpdateStation(name: String, streamUrl: String, genre: String? = null): Long {
         val cleanName = name.trim().take(100)
@@ -121,6 +126,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             put("stream_url", cleanUrl)
             put("genre", genre?.trim()?.take(60)?.takeIf(String::isNotEmpty))
             put("added_at", System.currentTimeMillis())
+            put("is_hidden", 0)
         }
         val inserted = writableDatabase.insertWithOnConflict(
             "radio_stations", null, values, SQLiteDatabase.CONFLICT_IGNORE
@@ -135,7 +141,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         readableDatabase.query(
             "radio_stations",
             arrayOf("id", "name", "stream_url", "genre", "is_favorite"),
-            null, null, null, null,
+            "is_hidden = 0", null, null, null,
             "is_favorite DESC, name COLLATE NOCASE ASC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -154,7 +160,11 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
     }
 
     fun deleteStation(stationId: Long) {
-        writableDatabase.delete("radio_stations", "id = ?", arrayOf(stationId.toString()))
+        val values = ContentValues().apply {
+            put("is_hidden", 1)
+            put("is_favorite", 0)
+        }
+        writableDatabase.update("radio_stations", values, "id = ?", arrayOf(stationId.toString()))
     }
 
     fun startListeningSession(stationId: Long, startedAt: Long = System.currentTimeMillis()): Long {
@@ -289,6 +299,6 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
 
     companion object {
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
     }
 }
