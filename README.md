@@ -11,7 +11,7 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 - Per-device local profiles with independent library databases and listening-history preferences. These are not authenticated or synchronized accounts.
 - Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.
 - Per-profile annual recap archive storage and automatic, idempotent generation for the last completed calendar year, with separate music and radio summaries.
-- Initial web-radio station catalogue, favorites, station management UI and stream playback, with per-profile radio data kept separate from personal music history. Radio session-duration tracking, metadata capture and ranking UI remain to be completed.
+- Web-radio station catalogue, favorites, station management UI and stream playback, with per-profile radio data kept separate from personal music history. Listening sessions, airplay metadata, period-based station/song rankings and a compact profile ranking are implemented. Removed stations are archived from the visible catalogue while their historical listening sessions and airplays remain available for statistics and annual recaps.
 - Android Auto media-library browsing through the Media3 playback service (requires real-device validation).
 - GitHub Actions builds debug APKs and diagnostic-log artifacts; signed release builds are optional.
 - Optional signed release APK build, activated only when all signing secrets are configured.
@@ -44,7 +44,7 @@ Create and back up the release keystore securely before configuring these secret
 ## Roadmap
 
 1. Validate playback, profile switching, library persistence and Android Auto browsing on physical devices.
-2. Improve reliability, accessibility, error handling and automated test coverage.
+2. Improve reliability, accessibility, error handling and automated test coverage. Radio station removal is non-destructive: hidden stations disappear from the catalogue, while their listening history and airplay records are retained for statistics and annual recaps. Re-adding the same stream URL makes the existing station visible again.
 3. Adapt the interface for phones, tablets, Android TV and Google TV; keep TV navigation remote-friendly.
 4. Add optional, clearly explained synchronization over the home network or VPN. Do not silently enable public-cloud synchronization.
 5. Add Google Home and Amazon Alexa integration through a shared assistant-control layer. Scope is limited to EntenMusic itself: music search and playback, playlists, compatible speakers and playback destinations, and supported in-app navigation/actions. No general smart-home device control (lights, plugs, blinds, heating, etc.). Any cloud connection required by an assistant must be separately disclosed and opt-in; it must not silently broaden the local/VPN sync policy.
