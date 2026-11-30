@@ -82,3 +82,26 @@ class RadioStationInputValidatorTest {
         }
     }
 }
+
+
+class RadioStationPagingTest {
+    private val stations = (1L..45L).map { id ->
+        RadioStation(id, "Station $id", "https://radio.example/$id", "Pop", false)
+    }
+
+    @Test fun initiallyShowsOnlyFirstTwentyStations() {
+        assertEquals(20, RadioStationPaging.visible(stations, RadioStationPaging.DEFAULT_PAGE_SIZE).size)
+    }
+
+    @Test fun revealsNextBatchWithoutExceedingTotal() {
+        val next = RadioStationPaging.nextLimit(20, stations.size)
+        assertEquals(40, next)
+        assertEquals(5, RadioStationPaging.visible(stations, next).drop(20).size)
+        assertEquals(45, RadioStationPaging.nextLimit(40, stations.size))
+    }
+
+    @Test fun handlesNegativeAndEmptyLimitsSafely() {
+        assertEquals(emptyList<RadioStation>(), RadioStationPaging.visible(stations, -1))
+        assertEquals(0, RadioStationPaging.nextLimit(-5, 0))
+    }
+}

@@ -50,3 +50,15 @@ object RadioStationSorter {
         }
     }
 }
+
+
+/** Keeps large radio catalogues responsive by revealing stations in predictable batches. */
+object RadioStationPaging {
+    const val DEFAULT_PAGE_SIZE = 20
+
+    fun visible(stations: List<RadioStation>, limit: Int): List<RadioStation> =
+        stations.take(limit.coerceAtLeast(0))
+
+    fun nextLimit(currentLimit: Int, total: Int, pageSize: Int = DEFAULT_PAGE_SIZE): Int =
+        minOf(total.coerceAtLeast(0), currentLimit.coerceAtLeast(0) + pageSize.coerceAtLeast(1))
+}

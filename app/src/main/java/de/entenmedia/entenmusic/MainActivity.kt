@@ -86,6 +86,7 @@ import de.entenmedia.entenmusic.data.RadioSongRanking
 import de.entenmedia.entenmusic.data.RadioStationFilter
 import de.entenmedia.entenmusic.data.RadioStationSortOrder
 import de.entenmedia.entenmusic.data.RadioStationSorter
+import de.entenmedia.entenmusic.data.RadioStationPaging
 import de.entenmedia.entenmusic.data.RadioPlaylistSource
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
@@ -2402,6 +2403,7 @@ private fun RadioContent(
     var selectedGenre by remember { mutableStateOf("Alle") }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf(RadioStationSortOrder.NAME) }
+    var stationDisplayLimit by remember { mutableStateOf(RadioStationPaging.DEFAULT_PAGE_SIZE) }
     var showAddDialog by remember { mutableStateOf(false) }
     var stationToEdit by remember { mutableStateOf<RadioStation?>(null) }
     var stationToDelete by remember { mutableStateOf<RadioStation?>(null) }
@@ -2416,6 +2418,7 @@ private fun RadioContent(
     val genres = listOf("Alle") + builtInGenres + customGenres + "Sonstiges"
     val filteredStations = RadioStationFilter.filter(stations, search, selectedGenre, favoritesOnly)
     val visibleStations = RadioStationSorter.sort(filteredStations, sortOrder, recentlyHeardRadioStations)
+    val pagedStations = RadioStationPaging.visible(visibleStations, stationDisplayLimit)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Webradio", style = MaterialTheme.typography.headlineMedium)
         Text("Deine Internetradiosender – getrennt von deiner persönlichen Musikstatistik.")
@@ -2452,7 +2455,10 @@ private fun RadioContent(
         }
         OutlinedTextField(
             value = search,
-            onValueChange = { search = it },
+            onValueChange = {
+                search = it
+                stationDisplayLimit = RadioStationPaging.DEFAULT_PAGE_SIZE
+            },
             label = { Text("Sender, Genre oder Streamadresse suchen") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -2498,7 +2504,10 @@ private fun RadioContent(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = favoritesOnly,
-                onClick = { favoritesOnly = !favoritesOnly },
+                onClick = {
+                    favoritesOnly = !favoritesOnly
+                    stationDisplayLimit = RadioStationPaging.DEFAULT_PAGE_SIZE
+                },
                 label = { Text("★ Nur Favoriten") }
             )
             Text("Genres", style = MaterialTheme.typography.titleMedium)
@@ -2510,7 +2519,10 @@ private fun RadioContent(
             genres.forEach { genre ->
                 FilterChip(
                     selected = selectedGenre == genre,
-                    onClick = { selectedGenre = genre },
+                    onClick = {
+                        selectedGenre = genre
+                        stationDisplayLimit = RadioStationPaging.DEFAULT_PAGE_SIZE
+                    },
                     label = { Text(genre) }
                 )
             }
@@ -2590,19 +2602,25 @@ private fun RadioContent(
             RadioStationSortOrder.entries.forEach { option ->
                 FilterChip(
                     selected = sortOrder == option,
-                    onClick = { sortOrder = option },
+                    onClick = {
+                        sortOrder = option
+                        stationDisplayLimit = RadioStationPaging.DEFAULT_PAGE_SIZE
+                    },
                     label = { Text(option.label) }
                 )
             }
         }
-        Text("Sender (" + visibleStations.size + ")", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Sender ${pagedStations.size} von ${visibleStations.size}",
+            style = MaterialTheme.typography.titleLarge
+        )
         if (visibleStations.isEmpty()) {
             Text(
                 if (stations.isEmpty()) "Noch keine Sender gespeichert. Füge eine Streamadresse hinzu, um loszulegen."
                 else "Keine Sender für diese Suche oder dieses Genre gefunden."
             )
         } else {
-            visibleStations.forEach { station ->
+            pagedStations.forEach { station ->
                 Card {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2621,6 +2639,18 @@ private fun RadioContent(
                             TextButton(onClick = { stationToDelete = station }) { Text("Entfernen") }
                         }
                     }
+                }
+            }
+            if (pagedStations.size < visibleStations.size) {
+                OutlinedButton(
+                    onClick = {
+                        stationDisplayLimit = RadioStationPaging.nextLimit(
+                            stationDisplayLimit, visibleStations.size
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Weitere ${minOf(RadioStationPaging.DEFAULT_PAGE_SIZE, visibleStations.size - pagedStations.size)} Sender anzeigen")
                 }
             }
         }
