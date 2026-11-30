@@ -9,7 +9,8 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 - Initial navigation: Start, Bibliothek, Playlists and Profil.
 - Local audio selection through Android's Storage Access Framework, including multi-file selection.
 - Per-device local profiles with independent library databases and listening-history preferences. These are not authenticated or synchronized accounts.
-- Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.\n- Initial web-radio data layer: per-profile station catalogue, favorites, listening sessions, and separately stored radio airplay metadata/rankings. This is groundwork; radio playback and UI are not implemented yet.
+- Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.
+- Initial web-radio data layer: per-profile station catalogue, favorites, listening sessions, and separately stored radio airplay metadata/rankings. This is groundwork; radio playback and UI are not implemented yet.
 - Android Auto media-library browsing through the Media3 playback service (requires real-device validation).
 - GitHub Actions builds debug APKs and diagnostic-log artifacts; signed release builds are optional.
 - Optional signed release APK build, activated only when all signing secrets are configured.
@@ -48,6 +49,9 @@ Create and back up the release keystore securely before configuring these secret
 5. Add Google Home and Amazon Alexa integration through a shared assistant-control layer. Scope is limited to EntenMusic itself: music search and playback, playlists, compatible speakers and playback destinations, and supported in-app navigation/actions. No general smart-home device control (lights, plugs, blinds, heating, etc.). Any cloud connection required by an assistant must be separately disclosed and opt-in; it must not silently broaden the local/VPN sync policy.
 6. Evaluate provider integrations, AI discovery and generated playlists while respecting provider terms, account restrictions and age gates.
 7. Evaluate crossfade, gapless playback, loudness normalization, sleep timer, widgets and alarm features.
+8. Add a dedicated **Statistik** area in the user profile with period filters (current week, month, year and all time), listening trends, top tracks/artists/albums and genre breakdowns. Genre detail pages should show the user's Top 10 tracks for the selected period, with recent plays distinguishable from most-played tracks.
+9. Add an automatically prepared annual **Jahresrecap** after each calendar year, presented as a personal story and retained in an archive for later years. It should summarize music and radio separately, including listening time, top tracks, artists, albums, genres, radio airplays and favorite stations. Radio airplay metadata must never inflate personal music rankings or generated music playlists.
+10. Extend local track metadata (artist, album, genre and duration) and playback-session measurement so statistics are based on reliable metadata and actual listening time rather than estimates. Keep per-profile data local by default; synchronization remains opt-in and limited to home network or VPN.
 
 ## Smart assistant integration scope
 
