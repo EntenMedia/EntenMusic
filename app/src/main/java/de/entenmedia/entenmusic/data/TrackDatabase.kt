@@ -353,6 +353,26 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return tracks
     }
 
+    fun searchTracksByTitle(query: String): List<LibraryTrack> {
+        val pattern = MediaLibrarySearch.likePattern(query) ?: return emptyList()
+        val tracks = mutableListOf<LibraryTrack>()
+        readableDatabase.query(
+            TABLE_TRACKS,
+            arrayOf(COLUMN_ID, COLUMN_URI, COLUMN_TITLE, COLUMN_MIME, COLUMN_ADDED_AT, COLUMN_LAST_PLAYED_AT, COLUMN_PLAY_COUNT),
+            "$COLUMN_TITLE LIKE ? ESCAPE '\\' COLLATE NOCASE",
+            arrayOf(pattern),
+            null,
+            null,
+            "$COLUMN_TITLE COLLATE NOCASE ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) tracks += LibraryTrack(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getLong(4), if (cursor.isNull(5)) null else cursor.getLong(5), cursor.getInt(6)
+            )
+        }
+        return tracks
+    }
+
     fun getTracks(): List<LibraryTrack> {
         val tracks = mutableListOf<LibraryTrack>()
         readableDatabase.query(

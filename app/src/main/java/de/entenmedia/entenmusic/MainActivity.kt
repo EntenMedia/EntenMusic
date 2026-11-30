@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
         val database = trackDatabase
         lifecycleScope.launch {
             val matches = withContext(Dispatchers.IO) {
-                database.getTracks().filter { it.title.contains(query, ignoreCase = true) }
+                database.searchTracksByTitle(query)
             }
             if (database !== trackDatabase || matches.isEmpty()) return@launch
             val mediaItems = matches.map { track ->

@@ -1,0 +1,23 @@
+package de.entenmedia.entenmusic
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MediaLibrarySearchTest {
+    @Test
+    fun createsCaseInsensitiveSubstringPattern() {
+        assertEquals("%Beatles%", MediaLibrarySearch.likePattern("  Beatles  "))
+    }
+
+    @Test
+    fun escapesSqlLikeWildcardsAsLiteralCharacters() {
+        assertEquals("%100\\%_\\_\\\\%", MediaLibrarySearch.likePattern("100%_\\"))
+    }
+
+    @Test
+    fun rejectsBlankQueries() {
+        assertNull(MediaLibrarySearch.likePattern(""))
+        assertNull(MediaLibrarySearch.likePattern("   "))
+    }
+}
