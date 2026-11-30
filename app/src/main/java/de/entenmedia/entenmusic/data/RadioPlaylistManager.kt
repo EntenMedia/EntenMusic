@@ -110,3 +110,32 @@ object RadioM3uDownloader {
         }
     }
 }
+
+
+/** Creates portable extended-M3U backups from the currently visible radio catalogue. */
+object RadioM3uExporter {
+    fun export(stations: List<RadioStation>, favoritesOnly: Boolean = false): String {
+        val selected = stations
+            .filter { !favoritesOnly || it.isFavorite }
+            .distinctBy { it.streamUrl }
+            .sortedWith(compareBy<RadioStation> { it.genre.orEmpty().lowercase() }.thenBy { it.name.lowercase() })
+        require(selected.isNotEmpty()) {
+            if (favoritesOnly) "Es sind keine Radio-Favoriten zum Exportieren vorhanden."
+            else "Es sind keine Radiosender zum Exportieren vorhanden."
+        }
+        return buildString {
+            append("#EXTM3U\n")
+            append("#PLAYLIST:")
+            append(if (favoritesOnly) "EntenMusic Radio-Favoriten" else "EntenMusic Radio-Sender")
+            append('\n')
+            selected.forEach { station ->
+                val safeName = station.name.replace(Regex("""[\\r\\n]+"""), " ").replace(",", " ").trim()
+                val safeGenre = station.genre?.replace(Regex("""[\\r\\n"]+"""), " ")?.trim()
+                append("#EXTINF:-1")
+                if (!safeGenre.isNullOrBlank()) append(" group-title=\"").append(safeGenre).append('"')
+                append(',').append(safeName).append('\n')
+                append(station.streamUrl.trim()).append('\n')
+            }
+        }
+    }
+}

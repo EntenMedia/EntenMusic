@@ -88,6 +88,7 @@ import de.entenmedia.entenmusic.data.RadioStationSortOrder
 import de.entenmedia.entenmusic.data.RadioStationSorter
 import de.entenmedia.entenmusic.data.RadioStationPaging
 import de.entenmedia.entenmusic.data.RadioPlaylistSource
+import de.entenmedia.entenmusic.data.RadioM3uExporter
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -148,6 +149,7 @@ class MainActivity : ComponentActivity() {
     private var maxAgeRating by mutableStateOf(18)
     private var recordListeningHistory by mutableStateOf(true)
     private var pendingCoverPlaylistId: Long? = null
+    private var pendingRadioExportContent: String? = null
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
     private var playlists by mutableStateOf<List<PlaylistSummary>>(emptyList())
     private var weeklyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
@@ -393,6 +395,41 @@ class MainActivity : ComponentActivity() {
         if (uri != null && playlistId != null) savePlaylistCover(playlistId, uri)
     }
 
+    private val createRadioM3uBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri: Uri? ->
+        val content = pendingRadioExportContent
+        pendingRadioExportContent = null
+        if (uri != null && content != null) {
+            lifecycleScope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
+                            writer.write(content)
+                        } ?: error("Die Sicherungsdatei konnte nicht geöffnet werden.")
+                    }
+                }
+                radioPlaylistStatus = result.fold(
+                    { "M3U-Sicherung wurde gespeichert." },
+                    { "M3U-Sicherung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}" }
+                )
+            }
+        }
+    }
+
+    private fun exportRadioStations(favoritesOnly: Boolean) {
+        if (radioStations.isEmpty()) {
+            radioPlaylistStatus = "Es sind keine Radiosender zum Exportieren vorhanden."
+            return
+        }
+        runCatching { RadioM3uExporter.export(radioStations, favoritesOnly) }.fold(
+            onSuccess = {
+                pendingRadioExportContent = it
+                val fileName = if (favoritesOnly) "entenmusic-radio-favoriten.m3u" else "entenmusic-radio-sender.m3u"
+                createRadioM3uBackup.launch(fileName)
+            },
+            onFailure = { radioPlaylistStatus = it.message ?: "M3U-Export fehlgeschlagen." }
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         profileStore = LocalProfileStore(this)
@@ -465,6 +502,7 @@ class MainActivity : ComponentActivity() {
                 radioPlaylistBusy = radioPlaylistBusy,
                 onImportM3uPlaylist = ::importM3uPlaylist,
                 onRefreshM3uPlaylists = ::refreshM3uPlaylists,
+                onExportRadioStations = ::exportRadioStations,
                 onRefreshM3uPlaylistSource = ::refreshM3uPlaylistSource,
                 onRenameM3uPlaylistSource = ::renameM3uPlaylistSource,
                 onDeleteM3uPlaylistSource = ::deleteM3uPlaylistSource,
@@ -1461,6 +1499,7 @@ private fun EntenMusicApp(
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
+    onExportRadioStations: (Boolean) -> Unit,
     onRefreshM3uPlaylistSource: (RadioPlaylistSource) -> Unit,
     onRenameM3uPlaylistSource: (Long, String) -> Unit,
     onDeleteM3uPlaylistSource: (Long) -> Unit,
@@ -1587,6 +1626,7 @@ private fun EntenMusicApp(
                             radioPlaylistBusy = radioPlaylistBusy,
                             onImportM3uPlaylist = onImportM3uPlaylist,
                             onRefreshM3uPlaylists = onRefreshM3uPlaylists,
+                            onExportRadioStations = onExportRadioStations,
                             onRefreshM3uPlaylistSource = onRefreshM3uPlaylistSource,
                             onRenameM3uPlaylistSource = onRenameM3uPlaylistSource,
                             onDeleteM3uPlaylistSource = onDeleteM3uPlaylistSource,
@@ -2422,6 +2462,7 @@ private fun RadioContent(
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
+    onExportRadioStations: (Boolean) -> Unit,
     onRefreshM3uPlaylistSource: (RadioPlaylistSource) -> Unit,
     onRenameM3uPlaylistSource: (Long, String) -> Unit,
     onDeleteM3uPlaylistSource: (Long) -> Unit,
@@ -2506,6 +2547,14 @@ private fun RadioContent(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("M3U-Playlist-Verwaltung", style = MaterialTheme.typography.titleMedium)
                 Text(radioPlaylistStatus, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onExportRadioStations(false) }, enabled = stations.isNotEmpty()) {
+                        Text("Alle Sender sichern")
+                    }
+                    TextButton(onClick = { onExportRadioStations(true) }, enabled = stations.any { it.isFavorite }) {
+                        Text("Favoriten sichern")
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { showM3uDialog = true }, enabled = !radioPlaylistBusy) { Text("M3U importieren") }
                     TextButton(onClick = onRefreshM3uPlaylists, enabled = !radioPlaylistBusy) { Text("M3U aktualisieren") }

@@ -53,3 +53,37 @@ https://example.org/pop
         }
     }
 }
+
+
+class RadioM3uExporterTest {
+    private val stations = listOf(
+        RadioStation(1, "Rock, Eins", "https://radio.example/rock", "Rock", true),
+        RadioStation(2, "Pop Radio", "https://radio.example/pop", "Pop", false),
+        RadioStation(3, "Favorit Zwei", "https://radio.example/fav", null, true)
+    )
+
+    @Test fun exportsExtendedM3uWithGenresAndUrls() {
+        val content = RadioM3uExporter.export(stations)
+        assertEquals(true, content.startsWith("#EXTM3U\n#PLAYLIST:EntenMusic Radio-Sender\n"))
+        assertEquals(true, content.contains("#EXTINF:-1 group-title=\"Rock\",Rock  Eins"))
+        assertEquals(true, content.contains("https://radio.example/rock"))
+        assertEquals(true, content.contains("https://radio.example/pop"))
+    }
+
+    @Test fun exportsOnlyFavoritesWhenRequested() {
+        val content = RadioM3uExporter.export(stations, favoritesOnly = true)
+        assertEquals(true, content.contains("EntenMusic Radio-Favoriten"))
+        assertEquals(true, content.contains("https://radio.example/rock"))
+        assertEquals(true, content.contains("https://radio.example/fav"))
+        assertEquals(false, content.contains("https://radio.example/pop"))
+    }
+
+    @Test fun rejectsEmptyExportSelection() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            RadioM3uExporter.export(emptyList(), favoritesOnly = true)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            RadioM3uExporter.export(emptyList())
+        }
+    }
+}
