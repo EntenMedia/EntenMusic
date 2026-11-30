@@ -659,8 +659,7 @@ class MainActivity : ComponentActivity() {
             if (database === radioDatabase && radioPeriod == period) {
                 radioStationRankings = result.first
                 radioSongRankings = result.second
-                recentlyHeardRadioStations = result[2] as List<RadioRecentStation>
-                radioStationLists = result[3] as List<RadioStationList>
+                recentlyHeardRadioStations = result.third
             }
         }
     }
