@@ -65,6 +65,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
 import de.entenmedia.entenmusic.data.ListeningSummary
 import de.entenmedia.entenmusic.data.GenreListeningSummary
+import de.entenmedia.entenmusic.data.MetadataListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -117,6 +118,8 @@ class MainActivity : ComponentActivity() {
     private var genreSummaries by mutableStateOf<List<GenreListeningSummary>>(emptyList())
     private var selectedGenre by mutableStateOf<String?>(null)
     private var genreTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
+    private var topArtists by mutableStateOf<List<MetadataListeningSummary>>(emptyList())
+    private var topAlbums by mutableStateOf<List<MetadataListeningSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var shuffleEnabled by mutableStateOf(false)
@@ -317,6 +320,8 @@ class MainActivity : ComponentActivity() {
                 genreSummaries = genreSummaries,
                 selectedGenre = selectedGenre,
                 genreTopTracks = genreTopTracks,
+                topArtists = topArtists,
+                topAlbums = topAlbums,
                 onGenrePeriodSelected = ::selectGenrePeriod,
                 onGenreSelected = ::selectGenre,
                 playlists = playlists,
@@ -414,12 +419,17 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                database.getGenreListeningSummaries(since) to
-                    if (genre.isNullOrBlank()) emptyList() else database.getTopTracksForGenre(genre, since, 10)
+                Triple(
+                    database.getGenreListeningSummaries(since),
+                    if (genre.isNullOrBlank()) emptyList() else database.getTopTracksForGenre(genre, since, 10),
+                    database.getTopArtistsSince(since) to database.getTopAlbumsSince(since)
+                )
             }
             if (database === trackDatabase && genrePeriod == period && selectedGenre == genre) {
                 genreSummaries = result.first
                 genreTopTracks = result.second
+                topArtists = result.third.first
+                topAlbums = result.third.second
             }
         }
     }
@@ -616,6 +626,8 @@ class MainActivity : ComponentActivity() {
                 yearlyTopTracks = emptyList()
                 genreSummaries = emptyList()
                 genreTopTracks = emptyList()
+                topArtists = emptyList()
+                topAlbums = emptyList()
                 selectedGenre = null
                 if (recordListeningHistory && mediaController?.isPlaying == true) {
                     scheduleCurrentTrackPlaybackRecord()
@@ -783,6 +795,8 @@ private fun EntenMusicApp(
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
     genreTopTracks: List<ListeningSummary>,
+    topArtists: List<MetadataListeningSummary>,
+    topAlbums: List<MetadataListeningSummary>,
     onGenrePeriodSelected: (GenrePeriod) -> Unit,
     onGenreSelected: (String) -> Unit,
     playlists: List<PlaylistSummary>,
@@ -891,6 +905,8 @@ private fun EntenMusicApp(
                             genreSummaries = genreSummaries,
                             selectedGenre = selectedGenre,
                             genreTopTracks = genreTopTracks,
+                            topArtists = topArtists,
+                            topAlbums = topAlbums,
                             onGenrePeriodSelected = onGenrePeriodSelected,
                             onGenreSelected = onGenreSelected
                         )
@@ -918,6 +934,8 @@ private fun ProfileContent(
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
     genreTopTracks: List<ListeningSummary>,
+    topArtists: List<MetadataListeningSummary>,
+    topAlbums: List<MetadataListeningSummary>,
     onGenrePeriodSelected: (GenrePeriod) -> Unit,
     onGenreSelected: (String) -> Unit
 ) {
@@ -991,6 +1009,22 @@ private fun ProfileContent(
                     onClick = { onGenrePeriodSelected(period) },
                     label = { Text(period.label) }
                 )
+            }
+        }
+        Text("Top-Künstler", style = MaterialTheme.typography.titleMedium)
+        if (topArtists.isEmpty()) Text("Noch keine Künstler-Metadaten für diesen Zeitraum.", style = MaterialTheme.typography.bodySmall)
+        topArtists.forEachIndexed { index, item ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${index + 1}. ${item.name}")
+                Text("${item.playCount} Wiedergaben", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text("Top-Alben", style = MaterialTheme.typography.titleMedium)
+        if (topAlbums.isEmpty()) Text("Noch keine Album-Metadaten für diesen Zeitraum.", style = MaterialTheme.typography.bodySmall)
+        topAlbums.forEachIndexed { index, item ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${index + 1}. ${item.name}")
+                Text("${item.playCount} Wiedergaben", style = MaterialTheme.typography.bodySmall)
             }
         }
         Text("Gehörte Genres", style = MaterialTheme.typography.titleMedium)
