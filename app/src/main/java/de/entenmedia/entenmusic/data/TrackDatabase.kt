@@ -1,5 +1,7 @@
 package de.entenmedia.entenmusic.data
 
+import de.entenmedia.entenmusic.MediaLibrarySearch
+
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
