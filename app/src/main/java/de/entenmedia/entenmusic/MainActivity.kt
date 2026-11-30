@@ -71,6 +71,8 @@ import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
+import de.entenmedia.entenmusic.data.RadioStationRanking
+import de.entenmedia.entenmusic.data.RadioSongRanking
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -115,6 +117,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var trackDatabase: TrackDatabase
     private lateinit var radioDatabase: RadioDatabase
     private var radioStations by mutableStateOf<List<de.entenmedia.entenmusic.data.RadioStation>>(emptyList())
+    private var radioPeriod by mutableStateOf(GenrePeriod.WEEK)
+    private var radioStationRankings by mutableStateOf<List<RadioStationRanking>>(emptyList())
+    private var radioSongRankings by mutableStateOf<List<RadioSongRanking>>(emptyList())
     private var databaseProfileId: String? = null
     private lateinit var profileStore: LocalProfileStore
     private var profiles by mutableStateOf<List<LocalProfile>>(emptyList())
@@ -397,6 +402,10 @@ class MainActivity : ComponentActivity() {
                 onToggleRadioFavorite = ::toggleRadioFavorite,
                 onDeleteRadioStation = ::deleteRadioStation,
                 onPlayRadioStation = ::playRadioStation,
+                radioPeriod = radioPeriod,
+                radioStationRankings = radioStationRankings,
+                radioSongRankings = radioSongRankings,
+                onRadioPeriodSelected = ::selectRadioPeriod,
                 weeklyTopTracks = weeklyTopTracks,
                 monthlyTopTracks = monthlyTopTracks,
                 yearlyTopTracks = yearlyTopTracks,
@@ -449,6 +458,45 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun refreshRadioStatistics() {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        val period = radioPeriod
+        val now = java.util.Calendar.getInstance()
+        val since = when (period) {
+            GenrePeriod.WEEK -> (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.DAY_OF_WEEK, firstDayOfWeek)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            GenrePeriod.MONTH -> (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.DAY_OF_MONTH, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            GenrePeriod.YEAR -> (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.DAY_OF_YEAR, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            GenrePeriod.ALL -> 0L
+        }
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                database.getStationRankingsSince(since, 20) to database.getTopRadioSongsSince(since, 20)
+            }
+            if (database === radioDatabase && radioPeriod == period) {
+                radioStationRankings = result.first
+                radioSongRankings = result.second
+            }
+        }
+    }
+
+    private fun selectRadioPeriod(period: GenrePeriod) {
+        radioPeriod = period
+        refreshRadioStatistics()
+    }
 
     private fun refreshRadioStations() {
         if (!::radioDatabase.isInitialized) return
@@ -799,6 +847,7 @@ class MainActivity : ComponentActivity() {
             trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
             radioDatabase = RadioDatabase(this, active.id)
             refreshRadioStations()
+            refreshRadioStatistics()
             refreshLibrary()
             refreshPlaylists()
             refreshListeningStats()
@@ -1055,6 +1104,10 @@ private fun EntenMusicApp(
     onToggleRadioFavorite: (Long, Boolean) -> Unit,
     onDeleteRadioStation: (Long) -> Unit,
     onPlayRadioStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
+    radioPeriod: GenrePeriod,
+    radioStationRankings: List<RadioStationRanking>,
+    radioSongRankings: List<RadioSongRanking>,
+    onRadioPeriodSelected: (GenrePeriod) -> Unit,
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
@@ -1165,6 +1218,10 @@ private fun EntenMusicApp(
                             onToggleFavorite = onToggleRadioFavorite,
                             onDeleteStation = onDeleteRadioStation,
                             onPlayStation = onPlayRadioStation,
+                            period = radioPeriod,
+                            stationRankings = radioStationRankings,
+                            songRankings = radioSongRankings,
+                            onPeriodSelected = onRadioPeriodSelected,
                             isPlaying = isPlaying,
                             selectedTitle = selectedTitle
                         )
@@ -1944,6 +2001,13 @@ private fun PlaylistsContent(
 }
 
 
+private fun formatRadioDuration(durationMs: Long): String {
+    val totalMinutes = durationMs.coerceAtLeast(0L) / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0) "${hours} Std. ${minutes} Min." else "${minutes} Min."
+}
+
 @Composable
 private fun RadioContent(
     stations: List<de.entenmedia.entenmusic.data.RadioStation>,
@@ -1952,6 +2016,10 @@ private fun RadioContent(
     onToggleFavorite: (Long, Boolean) -> Unit,
     onDeleteStation: (Long) -> Unit,
     onPlayStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
+    period: GenrePeriod,
+    stationRankings: List<RadioStationRanking>,
+    songRankings: List<RadioSongRanking>,
+    onPeriodSelected: (GenrePeriod) -> Unit,
     isPlaying: Boolean,
     selectedTitle: String
 ) {
@@ -2001,6 +2069,45 @@ private fun RadioContent(
                     onClick = { selectedGenre = genre },
                     label = { Text(genre) }
                 )
+            }
+        }
+        Text("Radio-Statistik", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GenrePeriod.entries.forEach { option ->
+                FilterChip(
+                    selected = period == option,
+                    onClick = { onPeriodSelected(option) },
+                    label = { Text(option.label) }
+                )
+            }
+        }
+        Text("Deine meistgehörten Sender", style = MaterialTheme.typography.titleMedium)
+        if (stationRankings.none { it.listeningTimeMs > 0L }) {
+            Text("Für diesen Zeitraum liegen noch keine Radio-Hörzeiten vor.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            stationRankings.filter { it.listeningTimeMs > 0L }.take(10).forEachIndexed { index, ranking ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${index + 1}. ${ranking.name}", style = MaterialTheme.typography.bodyMedium)
+                        Text("${ranking.sessionCount} Hörsitzungen", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(formatRadioDuration(ranking.listeningTimeMs), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        Text("Meistgespielte Radiotitel", style = MaterialTheme.typography.titleMedium)
+        if (songRankings.isEmpty()) {
+            Text("Noch keine auswertbaren Titel-Metadaten für diesen Zeitraum.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            songRankings.take(10).forEachIndexed { index, song ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("${index + 1}. ${song.title}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${song.artist ?: "Künstler unbekannt"} · ${song.airplayCount} Airplays", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         Text("Sender (" + visibleStations.size + ")", style = MaterialTheme.typography.titleLarge)
