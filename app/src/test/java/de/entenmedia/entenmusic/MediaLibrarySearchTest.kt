@@ -12,7 +12,7 @@ class MediaLibrarySearchTest {
 
     @Test
     fun escapesSqlLikeWildcardsAsLiteralCharacters() {
-        assertEquals("%100\\%_\\_\\\\%", MediaLibrarySearch.likePattern("100%_\\"))
+        assertEquals("%100\\%\\_\\\\%", MediaLibrarySearch.likePattern("100%_\\"))
     }
 
     @Test
