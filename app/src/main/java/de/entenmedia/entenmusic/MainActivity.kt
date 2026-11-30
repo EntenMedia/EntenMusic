@@ -455,6 +455,8 @@ class MainActivity : ComponentActivity() {
                 radioPlaylistBusy = radioPlaylistBusy,
                 onImportM3uPlaylist = ::importM3uPlaylist,
                 onRefreshM3uPlaylists = ::refreshM3uPlaylists,
+                onRenameM3uPlaylistSource = ::renameM3uPlaylistSource,
+                onDeleteM3uPlaylistSource = ::deleteM3uPlaylistSource,
                 onBlockM3uRefreshOnMobileDataChanged = ::updateM3uRefreshMobileDataSetting,
                 onRefreshRadio = ::refreshRadioStations,
                 onAddRadioStation = ::addRadioStation,
@@ -649,6 +651,40 @@ class MainActivity : ComponentActivity() {
                 refreshRadioStations()
             }
             radioPlaylistBusy = false
+        }
+    }
+
+    private fun renameM3uPlaylistSource(sourceId: Long, name: String) {
+        if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { database.renamePlaylistSource(sourceId, name) }
+            }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = result.fold(
+                    { "M3U-Quelle umbenannt." },
+                    { "Umbenennen fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}" }
+                )
+                refreshRadioStations()
+            }
+        }
+    }
+
+    private fun deleteM3uPlaylistSource(sourceId: Long) {
+        if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { database.deletePlaylistSource(sourceId) }
+            }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = result.fold(
+                    { "M3U-Quelle entfernt. Bereits importierte Sender und Statistiken bleiben erhalten." },
+                    { "Quelle konnte nicht entfernt werden: ${it.message ?: "Unbekannter Fehler"}" }
+                )
+                refreshRadioStations()
+            }
         }
     }
 
@@ -1322,6 +1358,8 @@ private fun EntenMusicApp(
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
+    onRenameM3uPlaylistSource: (Long, String) -> Unit,
+    onDeleteM3uPlaylistSource: (Long) -> Unit,
     onRefreshRadio: () -> Unit,
     onAddRadioStation: (String, String, String?) -> Unit,
     onToggleRadioFavorite: (Long, Boolean) -> Unit,
@@ -1443,6 +1481,8 @@ private fun EntenMusicApp(
                             radioPlaylistBusy = radioPlaylistBusy,
                             onImportM3uPlaylist = onImportM3uPlaylist,
                             onRefreshM3uPlaylists = onRefreshM3uPlaylists,
+                            onRenameM3uPlaylistSource = onRenameM3uPlaylistSource,
+                            onDeleteM3uPlaylistSource = onDeleteM3uPlaylistSource,
                             onBlockM3uRefreshOnMobileDataChanged = onBlockM3uRefreshOnMobileDataChanged,
                             onRefresh = onRefreshRadio,
                             onAddStation = onAddRadioStation,
@@ -2273,6 +2313,8 @@ private fun RadioContent(
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
+    onRenameM3uPlaylistSource: (Long, String) -> Unit,
+    onDeleteM3uPlaylistSource: (Long) -> Unit,
     onRefresh: () -> Unit,
     onAddStation: (String, String, String?) -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
@@ -2289,6 +2331,8 @@ private fun RadioContent(
     var selectedGenre by remember { mutableStateOf("Alle") }
     var showAddDialog by remember { mutableStateOf(false) }
     var showM3uDialog by remember { mutableStateOf(false) }
+    var sourceToRename by remember { mutableStateOf<RadioPlaylistSource?>(null) }
+    var sourceToDelete by remember { mutableStateOf<RadioPlaylistSource?>(null) }
     val genres = listOf("Alle", "Pop", "Rock", "Schlager", "Oldies", "Dance", "Klassik", "News", "Sonstiges")
     val visibleStations = stations.filter { station ->
         val matchesSearch = search.isBlank() ||
@@ -2361,6 +2405,14 @@ private fun RadioContent(
                                     ?: "Noch nicht aktualisiert",
                                 style = MaterialTheme.typography.labelSmall
                             )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { sourceToRename = source }, enabled = !radioPlaylistBusy) {
+                                    Text("Umbenennen")
+                                }
+                                TextButton(onClick = { sourceToDelete = source }, enabled = !radioPlaylistBusy) {
+                                    Text("Quelle entfernen")
+                                }
+                            }
                         }
                     }
                 }
@@ -2447,6 +2499,50 @@ private fun RadioContent(
                 }
             }
         }
+    }
+    sourceToRename?.let { source ->
+        var editedName by remember(source.id) { mutableStateOf(source.name) }
+        AlertDialog(
+            onDismissRequest = { sourceToRename = null },
+            title = { Text("M3U-Quelle umbenennen") },
+            text = {
+                OutlinedTextField(
+                    value = editedName,
+                    onValueChange = { editedName = it.take(100) },
+                    label = { Text("Listenname") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRenameM3uPlaylistSource(source.id, editedName)
+                        sourceToRename = null
+                    },
+                    enabled = editedName.trim().isNotEmpty() && editedName.trim() != source.name && !radioPlaylistBusy
+                ) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(onClick = { sourceToRename = null }) { Text("Abbrechen") } }
+        )
+    }
+    sourceToDelete?.let { source ->
+        AlertDialog(
+            onDismissRequest = { sourceToDelete = null },
+            title = { Text("M3U-Quelle entfernen?") },
+            text = {
+                Text("„${source.name}“ wird aus der Quellenliste entfernt. Bereits importierte Sender, Favoriten und Hörstatistiken bleiben erhalten.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteM3uPlaylistSource(source.id)
+                        sourceToDelete = null
+                    },
+                    enabled = !radioPlaylistBusy
+                ) { Text("Quelle entfernen") }
+            },
+            dismissButton = { TextButton(onClick = { sourceToDelete = null }) { Text("Abbrechen") } }
+        )
     }
     if (showM3uDialog) {
         var name by remember { mutableStateOf("") }

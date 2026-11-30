@@ -203,6 +203,18 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
     }
 
+    fun renamePlaylistSource(sourceId: Long, name: String) {
+        val cleanName = name.trim().take(100)
+        require(cleanName.isNotEmpty()) { "Der Listenname darf nicht leer sein." }
+        val values = ContentValues().apply { put("name", cleanName) }
+        writableDatabase.update("radio_playlist_sources", values, "id = ?", arrayOf(sourceId.toString()))
+    }
+
+    /** Removes only the saved import source; already imported stations and their history remain untouched. */
+    fun deletePlaylistSource(sourceId: Long) {
+        writableDatabase.delete("radio_playlist_sources", "id = ?", arrayOf(sourceId.toString()))
+    }
+
     fun markPlaylistSourceUpdated(url: String, updatedAt: Long = System.currentTimeMillis()) {
         val values = ContentValues().apply { put("last_updated_at", updatedAt) }
         writableDatabase.update("radio_playlist_sources", values, "url = ?", arrayOf(url))
