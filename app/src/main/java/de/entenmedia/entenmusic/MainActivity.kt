@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
     private var weeklyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var monthlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var yearlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
+    private var totalListeningDurationMs by mutableStateOf(0L)
     private var genrePeriod by mutableStateOf(GenrePeriod.YEAR)
     private var genreSummaries by mutableStateOf<List<GenreListeningSummary>>(emptyList())
     private var selectedGenre by mutableStateOf<String?>(null)
@@ -281,6 +282,7 @@ class MainActivity : ComponentActivity() {
                     database.addListeningDuration(uri.toString(), 10_000L)
                 }
                 if (database !== trackDatabase) break
+                refreshListeningStats()
             }
             listeningDurationJob = null
         }
@@ -434,6 +436,7 @@ class MainActivity : ComponentActivity() {
                 weeklyTopTracks = stats.first
                 monthlyTopTracks = stats.second
                 yearlyTopTracks = stats.third
+                totalListeningDurationMs = database.getTotalListeningDurationSince(0L)
             }
         }
     }
@@ -648,6 +651,8 @@ class MainActivity : ComponentActivity() {
             pendingPlaybackRecordJob?.cancel()
             pendingPlaybackRecordJob = null
             pendingPlaybackMediaId = null
+            listeningDurationJob?.cancel()
+            listeningDurationJob = null
         }
     }
 
@@ -836,6 +841,7 @@ private fun EntenMusicApp(
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
+    totalListeningDurationMs: Long,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
@@ -946,6 +952,7 @@ private fun EntenMusicApp(
                             onCreateProfile = onCreateProfile,
                             onSaveProfileName = onSaveProfileName,
                             onAgeRatingSelected = onAgeRatingSelected,
+                            totalListeningDurationMs = totalListeningDurationMs,
                             genrePeriod = genrePeriod,
                             genreSummaries = genreSummaries,
                             selectedGenre = selectedGenre,
@@ -1047,6 +1054,10 @@ private fun ProfileContent(
         Divider()
         Text("Statistik", style = MaterialTheme.typography.headlineMedium)
         Text("Deine Musik-Auswertung basiert auf tatsächlich registrierten Wiedergaben. Webradio wird separat ausgewertet.", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "Gesamte Musik-Hörzeit: ${totalListeningDurationMs / 3_600_000} Std. ${(totalListeningDurationMs % 3_600_000) / 60_000} Min.",
+            style = MaterialTheme.typography.titleMedium
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GenrePeriod.entries.forEach { period ->
                 FilterChip(
