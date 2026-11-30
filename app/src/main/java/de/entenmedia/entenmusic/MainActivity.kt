@@ -63,6 +63,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
 import de.entenmedia.entenmusic.data.ListeningSummary
+import de.entenmedia.entenmusic.data.GenreListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -78,6 +79,10 @@ private enum class RepeatSelection(val label: String) {
     PLAYLIST_LOOP("Playlist endlos"),
     TRACK_ONCE("Titel einmal"),
     TRACK_LOOP("Titel endlos")
+}
+
+private enum class GenrePeriod(val label: String) {
+    WEEK("Diese Woche"), MONTH("Dieser Monat"), YEAR("Dieses Jahr"), ALL("Gesamte Zeit")
 }
 
 private enum class AppTab(val label: String) {
@@ -107,6 +112,10 @@ class MainActivity : ComponentActivity() {
     private var weeklyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var monthlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var yearlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
+    private var genrePeriod by mutableStateOf(GenrePeriod.YEAR)
+    private var genreSummaries by mutableStateOf<List<GenreListeningSummary>>(emptyList())
+    private var selectedGenre by mutableStateOf<String?>(null)
+    private var genreTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var selectedTitle by mutableStateOf("Noch kein Titel ausgewählt")
     private var isPlaying by mutableStateOf(false)
     private var shuffleEnabled by mutableStateOf(false)
@@ -303,6 +312,12 @@ class MainActivity : ComponentActivity() {
                 weeklyTopTracks = weeklyTopTracks,
                 monthlyTopTracks = monthlyTopTracks,
                 yearlyTopTracks = yearlyTopTracks,
+                genrePeriod = genrePeriod,
+                genreSummaries = genreSummaries,
+                selectedGenre = selectedGenre,
+                genreTopTracks = genreTopTracks,
+                onGenrePeriodSelected = ::selectGenrePeriod,
+                onGenreSelected = ::selectGenre,
                 playlists = playlists,
                 onCreatePlaylist = ::createPlaylist,
                 onAddTrackToPlaylist = ::addTrackToPlaylist,
@@ -370,6 +385,52 @@ class MainActivity : ComponentActivity() {
                 yearlyTopTracks = stats.third
             }
         }
+    }
+
+    private fun refreshGenreStats() {
+        if (!::trackDatabase.isInitialized) return
+        val database = trackDatabase
+        val period = genrePeriod
+        val genre = selectedGenre
+        val now = java.util.Calendar.getInstance()
+        val since = when (period) {
+            GenrePeriod.WEEK -> (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.DAY_OF_WEEK, firstDayOfWeek)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            GenrePeriod.MONTH -> (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.DAY_OF_MONTH, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            GenrePeriod.YEAR -> (now.clone() as java.util.Calendar).apply {
+                set(java.util.Calendar.DAY_OF_YEAR, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            GenrePeriod.ALL -> 0L
+        }
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                database.getGenreListeningSummaries(since) to
+                    if (genre.isNullOrBlank()) emptyList() else database.getTopTracksForGenre(genre, since, 10)
+            }
+            if (database === trackDatabase && genrePeriod == period && selectedGenre == genre) {
+                genreSummaries = result.first
+                genreTopTracks = result.second
+            }
+        }
+    }
+
+    private fun selectGenrePeriod(period: GenrePeriod) {
+        genrePeriod = period
+        refreshGenreStats()
+    }
+
+    private fun selectGenre(genre: String) {
+        selectedGenre = genre
+        refreshGenreStats()
     }
 
     private fun refreshPlaylists() {
@@ -492,6 +553,7 @@ class MainActivity : ComponentActivity() {
             refreshLibrary()
             refreshPlaylists()
             refreshListeningStats()
+            refreshGenreStats()
         }
         if (profileChanged && mediaController?.isPlaying == true) {
             scheduleCurrentTrackPlaybackRecord()
@@ -551,6 +613,9 @@ class MainActivity : ComponentActivity() {
                 weeklyTopTracks = emptyList()
                 monthlyTopTracks = emptyList()
                 yearlyTopTracks = emptyList()
+                genreSummaries = emptyList()
+                genreTopTracks = emptyList()
+                selectedGenre = null
                 if (recordListeningHistory && mediaController?.isPlaying == true) {
                     scheduleCurrentTrackPlaybackRecord()
                 }
@@ -713,6 +778,12 @@ private fun EntenMusicApp(
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
+    genrePeriod: GenrePeriod,
+    genreSummaries: List<GenreListeningSummary>,
+    selectedGenre: String?,
+    genreTopTracks: List<ListeningSummary>,
+    onGenrePeriodSelected: (GenrePeriod) -> Unit,
+    onGenreSelected: (String) -> Unit,
     playlists: List<PlaylistSummary>,
     onCreatePlaylist: (String) -> Unit,
     onAddTrackToPlaylist: (Long, LibraryTrack) -> Unit,
@@ -814,7 +885,13 @@ private fun EntenMusicApp(
                             onSelectProfile = onSelectProfile,
                             onCreateProfile = onCreateProfile,
                             onSaveProfileName = onSaveProfileName,
-                            onAgeRatingSelected = onAgeRatingSelected
+                            onAgeRatingSelected = onAgeRatingSelected,
+                            genrePeriod = genrePeriod,
+                            genreSummaries = genreSummaries,
+                            selectedGenre = selectedGenre,
+                            genreTopTracks = genreTopTracks,
+                            onGenrePeriodSelected = onGenrePeriodSelected,
+                            onGenreSelected = onGenreSelected
                         )
                     }
                 }
@@ -835,7 +912,13 @@ private fun ProfileContent(
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
-    onAgeRatingSelected: (Int) -> Unit
+    onAgeRatingSelected: (Int) -> Unit,
+    genrePeriod: GenrePeriod,
+    genreSummaries: List<GenreListeningSummary>,
+    selectedGenre: String?,
+    genreTopTracks: List<ListeningSummary>,
+    onGenrePeriodSelected: (GenrePeriod) -> Unit,
+    onGenreSelected: (String) -> Unit
 ) {
     var editedName by remember(profileName) { mutableStateOf(profileName) }
     var newProfileName by remember { mutableStateOf("") }
@@ -896,6 +979,43 @@ private fun ProfileContent(
                 )
                 Text("FSK $rating", style = MaterialTheme.typography.bodyLarge)
             }
+        }
+        Divider()
+        Text("Statistik", style = MaterialTheme.typography.headlineMedium)
+        Text("Deine Musik-Auswertung basiert auf tatsächlich registrierten Wiedergaben. Webradio wird separat ausgewertet.", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GenrePeriod.entries.forEach { period ->
+                FilterChip(
+                    selected = genrePeriod == period,
+                    onClick = { onGenrePeriodSelected(period) },
+                    label = { Text(period.label) }
+                )
+            }
+        }
+        Text("Gehörte Genres", style = MaterialTheme.typography.titleMedium)
+        if (genreSummaries.isEmpty()) {
+            Text("Noch keine Genre-Daten für diesen Zeitraum. Prüfe, ob deine Audiodateien Genre-Metadaten enthalten.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            genreSummaries.forEach { genre ->
+                Card(onClick = { onGenreSelected(genre.genre) }) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (selectedGenre == genre.genre) "♫ ${genre.genre}  ✓" else genre.genre)
+                        Text("${genre.playCount} Wiedergaben", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        if (selectedGenre != null) {
+            Text("Top 10: $selectedGenre", style = MaterialTheme.typography.titleMedium)
+            if (genreTopTracks.isEmpty()) Text("Für dieses Genre gibt es in diesem Zeitraum noch keine Wiedergaben.")
+            genreTopTracks.forEachIndexed { index, track ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${index + 1}.", fontWeight = FontWeight.Bold)
+                    Text(track.title, modifier = Modifier.weight(1f))
+                    Text("${track.playCount}×", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            TextButton(onClick = { onGenreSelected("") }) { Text("Genre-Auswahl schließen") }
         }
         Text("Persönliche Daten", style = MaterialTheme.typography.titleMedium)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
