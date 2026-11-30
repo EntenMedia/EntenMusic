@@ -837,20 +837,23 @@ class MainActivity : ComponentActivity() {
         val mediaId = item.mediaId
         if (!RadioMediaId.isRadio(mediaId) || !::radioDatabase.isInitialized) return
         val stationId = mediaId.removePrefix("radio:").toLongOrNull() ?: return
-        val title = metadata.title?.toString()?.trim().orEmpty()
-        if (title.isBlank()) return
-        val artist = metadata.artist?.toString()?.trim()?.takeIf(String::isNotBlank)
+        val title = metadata.title?.toString()
+        val artist = metadata.artist?.toString()
         val stationName = radioStations.firstOrNull { it.id == stationId }?.name
-        if (artist == null && (title.equals(stationName, true) || title.equals(selectedTitle, true))) return
+        val displayTitle = de.entenmedia.entenmusic.data.RadioNowPlaying.format(title, artist, stationName)
+            ?: return
+        selectedTitle = displayTitle
+        val cleanTitle = title?.trim().orEmpty()
+        val cleanArtist = artist?.trim()?.takeIf(String::isNotEmpty)
 
-        val airplayKey = "$stationId|${title.lowercase()}|${artist.orEmpty().lowercase()}"
+        val airplayKey = "$stationId|${cleanTitle.lowercase()}|${cleanArtist.orEmpty().lowercase()}"
         if (airplayKey == lastRecordedRadioAirplayKey) return
         lastRecordedRadioAirplayKey = airplayKey
         val database = radioDatabase
         val profileId = activeProfileId
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                database.recordAirplay(stationId, title, artist)
+                database.recordAirplay(stationId, cleanTitle, cleanArtist)
             }
             if (database !== radioDatabase || profileId != activeProfileId) return@launch
             refreshRadioStatistics()

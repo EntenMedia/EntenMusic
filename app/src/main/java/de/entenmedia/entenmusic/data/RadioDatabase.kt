@@ -490,3 +490,14 @@ object RadioSessionDuration {
         return (effectiveEnd - effectiveStart).coerceAtLeast(0L)
     }
 }
+
+
+/** Formats live radio metadata for display without mistaking the station name for a song. */
+object RadioNowPlaying {
+    fun format(title: String?, artist: String?, stationName: String?): String? {
+        val cleanTitle = title?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val cleanArtist = artist?.trim()?.takeIf(String::isNotEmpty)
+        if (cleanArtist == null && cleanTitle.equals(stationName?.trim(), ignoreCase = true)) return null
+        return if (cleanArtist == null) cleanTitle else "$cleanTitle · $cleanArtist"
+    }
+}
