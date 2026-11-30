@@ -205,19 +205,41 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         return true
     }
 
-    fun getStationRankingsBetween(start: Long, end: Long, limit: Int = 100): List<RadioStationRanking> {
+    fun getStationRankingsBetween(
+        start: Long,
+        end: Long,
+        limit: Int = 100,
+        now: Long = System.currentTimeMillis()
+    ): List<RadioStationRanking> {
         val result = mutableListOf<RadioStationRanking>()
         readableDatabase.rawQuery(
             """
-                SELECT s.id, s.name, s.stream_url, COALESCE(SUM(r.duration_ms), 0), COUNT(r.id)
+                SELECT s.id, s.name, s.stream_url,
+                    COALESCE(SUM(
+                        CASE WHEN r.id IS NULL THEN 0
+                        ELSE MAX(0, MIN(COALESCE(r.ended_at, ?), ?) - MAX(r.started_at, ?))
+                        END
+                    ), 0),
+                    COUNT(r.id)
                 FROM radio_stations s
                 LEFT JOIN radio_listening_sessions r
-                    ON r.station_id = s.id AND r.started_at >= ? AND r.started_at < ?
+                    ON r.station_id = s.id
+                    AND r.started_at < ?
+                    AND (r.ended_at IS NULL OR r.ended_at > ?)
                 GROUP BY s.id, s.name, s.stream_url
-                ORDER BY COALESCE(SUM(r.duration_ms), 0) DESC, COUNT(r.id) DESC, s.name COLLATE NOCASE
+                ORDER BY COALESCE(SUM(
+                    CASE WHEN r.id IS NULL THEN 0
+                    ELSE MAX(0, MIN(COALESCE(r.ended_at, ?), ?) - MAX(r.started_at, ?))
+                    END
+                ), 0) DESC, COUNT(r.id) DESC, s.name COLLATE NOCASE
                 LIMIT ?
             """.trimIndent(),
-            arrayOf(start.toString(), end.toString(), limit.coerceIn(1, 500).toString())
+            arrayOf(
+                now.toString(), end.toString(), start.toString(),
+                end.toString(), start.toString(),
+                now.toString(), end.toString(), start.toString(),
+                limit.coerceIn(1, 500).toString()
+            )
         ).use { cursor ->
             while (cursor.moveToNext()) result += RadioStationRanking(
                 cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getLong(3), cursor.getInt(4)
@@ -246,19 +268,40 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         return result
     }
 
-    fun getStationRankingsSince(since: Long, limit: Int = 100): List<RadioStationRanking> {
+    fun getStationRankingsSince(
+        since: Long,
+        limit: Int = 100,
+        now: Long = System.currentTimeMillis()
+    ): List<RadioStationRanking> {
         val result = mutableListOf<RadioStationRanking>()
         readableDatabase.rawQuery(
             """
-                SELECT s.id, s.name, s.stream_url, COALESCE(SUM(r.duration_ms), 0), COUNT(r.id)
+                SELECT s.id, s.name, s.stream_url,
+                    COALESCE(SUM(
+                        CASE WHEN r.id IS NULL THEN 0
+                        ELSE MAX(0, MIN(COALESCE(r.ended_at, ?), ?) - MAX(r.started_at, ?))
+                        END
+                    ), 0),
+                    COUNT(r.id)
                 FROM radio_stations s
                 LEFT JOIN radio_listening_sessions r
-                    ON r.station_id = s.id AND r.started_at >= ?
+                    ON r.station_id = s.id
+                    AND r.started_at < ?
+                    AND (r.ended_at IS NULL OR r.ended_at > ?)
                 GROUP BY s.id, s.name, s.stream_url
-                ORDER BY COALESCE(SUM(r.duration_ms), 0) DESC, COUNT(r.id) DESC, s.name COLLATE NOCASE
+                ORDER BY COALESCE(SUM(
+                    CASE WHEN r.id IS NULL THEN 0
+                    ELSE MAX(0, MIN(COALESCE(r.ended_at, ?), ?) - MAX(r.started_at, ?))
+                    END
+                ), 0) DESC, COUNT(r.id) DESC, s.name COLLATE NOCASE
                 LIMIT ?
             """.trimIndent(),
-            arrayOf(since.toString(), limit.coerceIn(1, 500).toString())
+            arrayOf(
+                now.toString(), now.toString(), since.toString(),
+                now.toString(), since.toString(),
+                now.toString(), now.toString(), since.toString(),
+                limit.coerceIn(1, 500).toString()
+            )
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 result += RadioStationRanking(
@@ -324,4 +367,20 @@ object RadioPlaybackRetryPolicy {
 object RadioPlaylistRefreshPolicy {
     fun shouldRefresh(isCellular: Boolean, blockOnMobileData: Boolean): Boolean =
         !(isCellular && blockOnMobileData)
+}
+
+
+/** Computes the portion of a radio session that overlaps a reporting window. */
+object RadioSessionDuration {
+    fun inPeriod(
+        startedAt: Long,
+        endedAt: Long?,
+        periodStart: Long,
+        periodEnd: Long,
+        now: Long
+    ): Long {
+        val effectiveEnd = minOf(endedAt ?: now, periodEnd, now)
+        val effectiveStart = maxOf(startedAt, periodStart)
+        return (effectiveEnd - effectiveStart).coerceAtLeast(0L)
+    }
 }

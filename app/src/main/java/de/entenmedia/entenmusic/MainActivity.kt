@@ -639,6 +639,7 @@ class MainActivity : ComponentActivity() {
                 sessionId = withContext(Dispatchers.IO) {
                     database.startListeningSession(stationId)
                 }
+                var lastStatisticsRefreshAt = System.currentTimeMillis()
                 while (isActive) {
                     delay(1_000)
                     val currentItem = mediaController?.currentMediaItem
@@ -648,6 +649,14 @@ class MainActivity : ComponentActivity() {
                         mediaController?.isPlaying != true ||
                         currentItem?.mediaId != mediaId
                     ) break
+
+                    val now = System.currentTimeMillis()
+                    if (now - lastStatisticsRefreshAt >= 30_000L) {
+                        if (database === radioDatabase && profileId == activeProfileId) {
+                            refreshRadioStatistics()
+                        }
+                        lastStatisticsRefreshAt = now
+                    }
                 }
             } finally {
                 sessionId?.let { id ->
