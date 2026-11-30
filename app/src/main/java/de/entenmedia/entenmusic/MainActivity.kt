@@ -79,6 +79,7 @@ import de.entenmedia.entenmusic.data.RadioMediaId
 import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
 import de.entenmedia.entenmusic.data.RadioPlaylistRefreshPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
+import de.entenmedia.entenmusic.data.RadioStation
 import de.entenmedia.entenmusic.data.RadioRecentStation
 import de.entenmedia.entenmusic.data.RadioRecentStationTime
 import de.entenmedia.entenmusic.data.RadioSongRanking
