@@ -96,8 +96,10 @@ class RadioStationPagingTest {
     @Test fun revealsNextBatchWithoutExceedingTotal() {
         val next = RadioStationPaging.nextLimit(20, stations.size)
         assertEquals(40, next)
-        assertEquals(5, RadioStationPaging.visible(stations, next).drop(20).size)
-        assertEquals(45, RadioStationPaging.nextLimit(40, stations.size))
+        assertEquals(20, RadioStationPaging.visible(stations, next).drop(20).size)
+        val finalLimit = RadioStationPaging.nextLimit(40, stations.size)
+        assertEquals(45, finalLimit)
+        assertEquals(5, RadioStationPaging.visible(stations, finalLimit).drop(40).size)
     }
 
     @Test fun handlesNegativeAndEmptyLimitsSafely() {
