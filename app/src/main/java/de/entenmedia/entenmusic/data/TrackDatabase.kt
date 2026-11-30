@@ -24,6 +24,20 @@ data class ListeningSummary(val trackId: Long, val uri: String, val title: Strin
 data class GenreListeningSummary(val genre: String, val playCount: Int, val lastPlayedAt: Long)
 data class MetadataListeningSummary(val name: String, val playCount: Int, val lastPlayedAt: Long)
 
+data class AnnualRecap(
+    val year: Int,
+    val createdAt: Long,
+    val totalMusicListeningMs: Long,
+    val mostActiveMonth: Int?,
+    val topTrackTitle: String?,
+    val topArtist: String?,
+    val topAlbum: String?,
+    val topGenre: String?,
+    val topTracksJson: String,
+    val genreTopTracksJson: String,
+    val radioSummaryJson: String
+)
+
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
 class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Boolean) : SQLiteOpenHelper(
     context.applicationContext,
@@ -41,6 +55,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         createPlaylistTables(db)
         createListeningHistoryTable(db)
         createRejectedSuggestionTable(db)
+        createAnnualRecapTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -57,6 +72,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         }
         if (oldVersion < 7) addTrackMetadataColumns(db)
         if (oldVersion < 8) db.execSQL("ALTER TABLE $TABLE_LISTENING_HISTORY ADD COLUMN $COLUMN_LISTENING_DURATION_MS INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 9) createAnnualRecapTable(db)
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
@@ -121,6 +137,24 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         db.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_tracks_order ON $TABLE_PLAYLIST_TRACKS($COLUMN_PLAYLIST_ID, $COLUMN_POSITION)")
     }
 
+    private fun createAnnualRecapTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS $TABLE_ANNUAL_RECAPS (
+                year INTEGER PRIMARY KEY,
+                created_at INTEGER NOT NULL,
+                total_music_listening_ms INTEGER NOT NULL DEFAULT 0,
+                most_active_month INTEGER,
+                top_track_title TEXT,
+                top_artist TEXT,
+                top_album TEXT,
+                top_genre TEXT,
+                top_tracks_json TEXT NOT NULL DEFAULT '[]',
+                genre_top_tracks_json TEXT NOT NULL DEFAULT '{}',
+                radio_summary_json TEXT NOT NULL DEFAULT '{}'
+            )
+        """.trimIndent())
+    }
+
     private fun createRejectedSuggestionTable(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS $TABLE_REJECTED_SUGGESTIONS (
@@ -132,6 +166,70 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             )
         """.trimIndent())
     }
+
+    /** Store a completed calendar-year recap. Existing years are replaced atomically. */
+    fun saveAnnualRecap(recap: AnnualRecap) {
+        require(recap.year in 2000..9999) { "Invalid recap year." }
+        val values = ContentValues().apply {
+            put("year", recap.year)
+            put("created_at", recap.createdAt)
+            put("total_music_listening_ms", recap.totalMusicListeningMs.coerceAtLeast(0L))
+            if (recap.mostActiveMonth == null) putNull("most_active_month")
+            else put("most_active_month", recap.mostActiveMonth.coerceIn(1, 12))
+            put("top_track_title", recap.topTrackTitle)
+            put("top_artist", recap.topArtist)
+            put("top_album", recap.topAlbum)
+            put("top_genre", recap.topGenre)
+            put("top_tracks_json", recap.topTracksJson)
+            put("genre_top_tracks_json", recap.genreTopTracksJson)
+            put("radio_summary_json", recap.radioSummaryJson)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_ANNUAL_RECAPS, null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    /** Newest annual recaps first; radio summary is stored separately from music rankings. */
+    fun getAnnualRecaps(limit: Int = 20): List<AnnualRecap> {
+        val result = mutableListOf<AnnualRecap>()
+        readableDatabase.query(
+            TABLE_ANNUAL_RECAPS,
+            arrayOf(
+                "year", "created_at", "total_music_listening_ms", "most_active_month",
+                "top_track_title", "top_artist", "top_album", "top_genre",
+                "top_tracks_json", "genre_top_tracks_json", "radio_summary_json"
+            ),
+            null, null, null, null, "year DESC", limit.coerceIn(1, 100).toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += cursorToAnnualRecap(cursor)
+        }
+        return result
+    }
+
+    fun getAnnualRecap(year: Int): AnnualRecap? =
+        readableDatabase.query(
+            TABLE_ANNUAL_RECAPS,
+            arrayOf(
+                "year", "created_at", "total_music_listening_ms", "most_active_month",
+                "top_track_title", "top_artist", "top_album", "top_genre",
+                "top_tracks_json", "genre_top_tracks_json", "radio_summary_json"
+            ),
+            "year = ?", arrayOf(year.toString()), null, null, null
+        ).use { cursor -> if (cursor.moveToFirst()) cursorToAnnualRecap(cursor) else null }
+
+    private fun cursorToAnnualRecap(cursor: android.database.Cursor) = AnnualRecap(
+        year = cursor.getInt(0),
+        createdAt = cursor.getLong(1),
+        totalMusicListeningMs = cursor.getLong(2),
+        mostActiveMonth = if (cursor.isNull(3)) null else cursor.getInt(3),
+        topTrackTitle = if (cursor.isNull(4)) null else cursor.getString(4),
+        topArtist = if (cursor.isNull(5)) null else cursor.getString(5),
+        topAlbum = if (cursor.isNull(6)) null else cursor.getString(6),
+        topGenre = if (cursor.isNull(7)) null else cursor.getString(7),
+        topTracksJson = cursor.getString(8),
+        genreTopTracksJson = cursor.getString(9),
+        radioSummaryJson = cursor.getString(10)
+    )
 
     fun addTrack(uri: String, title: String, mimeType: String?): Long {
         val values = ContentValues().apply {
@@ -534,12 +632,13 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
         private const val TABLE_LISTENING_HISTORY = "listening_history"
         private const val TABLE_REJECTED_SUGGESTIONS = "playlist_rejected_suggestions"
+        private const val TABLE_ANNUAL_RECAPS = "annual_recaps"
         private const val COLUMN_HISTORY_ID = "history_id"
         private const val COLUMN_HISTORY_TRACK_ID = "track_id"
         private const val COLUMN_PLAYED_AT = "played_at"
