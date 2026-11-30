@@ -69,6 +69,7 @@ import de.entenmedia.entenmusic.data.MetadataListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
+import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
 import de.entenmedia.entenmusic.profile.LocalProfileStore
@@ -77,6 +78,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 private enum class RepeatSelection(val label: String) {
     PLAYLIST_ONCE("Playlist einmal"),
@@ -117,6 +120,7 @@ class MainActivity : ComponentActivity() {
     private var monthlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var yearlyTopTracks by mutableStateOf<List<ListeningSummary>>(emptyList())
     private var totalListeningDurationMs by mutableStateOf(0L)
+    private var annualRecaps by mutableStateOf<List<AnnualRecap>>(emptyList())
     private var genrePeriod by mutableStateOf(GenrePeriod.YEAR)
     private var genreSummaries by mutableStateOf<List<GenreListeningSummary>>(emptyList())
     private var selectedGenre by mutableStateOf<String?>(null)
@@ -366,6 +370,7 @@ class MainActivity : ComponentActivity() {
                 monthlyTopTracks = monthlyTopTracks,
                 yearlyTopTracks = yearlyTopTracks,
                 totalListeningDurationMs = totalListeningDurationMs,
+                annualRecaps = annualRecaps,
                 genrePeriod = genrePeriod,
                 genreSummaries = genreSummaries,
                 selectedGenre = selectedGenre,
@@ -626,6 +631,10 @@ class MainActivity : ComponentActivity() {
                             recapMusicDatabase,
                             recapRadioDatabase
                         )
+                        val savedRecaps = recapMusicDatabase.getAnnualRecaps()
+                        withContext(Dispatchers.Main) {
+                            if (recapMusicDatabase === trackDatabase) annualRecaps = savedRecaps
+                        }
                     } finally {
                         recapRadioDatabase.close()
                     }
@@ -860,6 +869,7 @@ private fun EntenMusicApp(
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
     totalListeningDurationMs: Long,
+    annualRecaps: List<AnnualRecap>,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
@@ -971,6 +981,7 @@ private fun EntenMusicApp(
                             onSaveProfileName = onSaveProfileName,
                             onAgeRatingSelected = onAgeRatingSelected,
                             totalListeningDurationMs = totalListeningDurationMs,
+                            annualRecaps = annualRecaps,
                             genrePeriod = genrePeriod,
                             genreSummaries = genreSummaries,
                             selectedGenre = selectedGenre,
@@ -1013,6 +1024,8 @@ private fun ProfileContent(
     var editedName by remember(profileName) { mutableStateOf(profileName) }
     var newProfileName by remember { mutableStateOf("") }
     var showClearHistoryConfirmation by remember { mutableStateOf(false) }
+    var selectedRecapYear by remember(annualRecaps) { mutableStateOf<Int?>(annualRecaps.firstOrNull()?.year) }
+    val selectedRecap = annualRecaps.firstOrNull { it.year == selectedRecapYear }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
         Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
@@ -1126,6 +1139,87 @@ private fun ProfileContent(
                 }
             }
             TextButton(onClick = { onGenreSelected("") }) { Text("Genre-Auswahl schließen") }
+        }
+        Divider()
+        Text("Jahresrecap-Archiv", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Automatisch gespeicherte Rückblicke abgeschlossener Kalenderjahre. Musik und Radio bleiben getrennt.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (annualRecaps.isEmpty()) {
+            Text("Noch kein Jahresrecap vorhanden. Der erste Rückblick wird nach Abschluss eines Kalenderjahres erstellt.")
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                annualRecaps.forEach { recap ->
+                    FilterChip(
+                        selected = selectedRecapYear == recap.year,
+                        onClick = { selectedRecapYear = recap.year },
+                        label = { Text(recap.year.toString()) }
+                    )
+                }
+            }
+            selectedRecap?.let { recap ->
+                Card {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Dein Musikjahr ${recap.year}", style = MaterialTheme.typography.titleLarge)
+                        Text("Musik-Hörzeit: ${recap.totalMusicListeningMs / 3_600_000} Std. ${(recap.totalMusicListeningMs % 3_600_000) / 60_000} Min.")
+                        recap.mostActiveMonth?.let { month ->
+                            val monthName = java.text.DateFormatSymbols.getInstance().months.getOrNull(month - 1)
+                            Text("Aktivster Monat: ${monthName ?: month}")
+                        }
+                        recap.topTrackTitle?.let { Text("Top-Song: $it") }
+                        recap.topArtist?.let { Text("Top-Künstler: $it") }
+                        recap.topAlbum?.let { Text("Top-Album: $it") }
+                        recap.topGenre?.let { Text("Top-Genre: $it") }
+                        val recapTracks = remember(recap.year, recap.topTracksJson) {
+                            runCatching { JSONArray(recap.topTracksJson) }.getOrNull()
+                        }
+                        if (recapTracks != null && recapTracks.length() > 0) {
+                            Text("Top 10 Songs", style = MaterialTheme.typography.titleMedium)
+                            (0 until recapTracks.length()).forEach { index ->
+                                val track = recapTracks.optJSONObject(index)
+                                if (track != null) {
+                                    Text("${index + 1}. ${track.optString("title")} · ${track.optInt("playCount")} Wiedergaben")
+                                }
+                            }
+                        }
+                        val radio = remember(recap.year, recap.radioSummaryJson) {
+                            runCatching { JSONObject(recap.radioSummaryJson) }.getOrNull()
+                        }
+                        val radioSongs = radio?.optJSONArray("songs")
+                        val radioStations = radio?.optJSONArray("stations")
+                        Text("Radio-Rückblick", style = MaterialTheme.typography.titleMedium)
+                        if ((radioSongs?.length() ?: 0) == 0 && (radioStations?.length() ?: 0) == 0) {
+                            Text("Für dieses Jahr liegen noch keine Radio-Daten vor.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (radioStations != null && radioStations.length() > 0) {
+                            Text("Meistgehörte Sender", style = MaterialTheme.typography.titleSmall)
+                            (0 until minOf(radioStations.length(), 5)).forEach { index ->
+                                val station = radioStations.optJSONObject(index)
+                                if (station != null) {
+                                    val hours = station.optLong("listeningTimeMs") / 3_600_000.0
+                                    val hoursText = "%.1f".format(java.util.Locale.GERMANY, hours)
+                                    Text("${index + 1}. ${station.optString("name")} · $hoursText Std.")
+                                }
+                            }
+                        }
+                        if (radioSongs != null && radioSongs.length() > 0) {
+                            Text("Häufigste Radio-Airplays", style = MaterialTheme.typography.titleSmall)
+                            (0 until minOf(radioSongs.length(), 5)).forEach { index ->
+                                val song = radioSongs.optJSONObject(index)
+                                if (song != null) {
+                                    val artist = song.optString("artist").takeUnless { it == "null" || it.isBlank() }
+                                    val artistSuffix = artist?.let { " – $it" } ?: ""
+                                    Text("${index + 1}. ${song.optString("title")}$artistSuffix · ${song.optInt("airplayCount")}×")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         Text("Persönliche Daten", style = MaterialTheme.typography.titleMedium)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
