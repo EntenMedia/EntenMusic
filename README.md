@@ -9,7 +9,7 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 - Initial navigation: Start, Bibliothek, Playlists and Profil.
 - Local audio selection through Android's Storage Access Framework, including multi-file selection.
 - Per-device local profiles with independent library databases and listening-history preferences. These are not authenticated or synchronized accounts.
-- Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.
+- Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.\n- Initial web-radio data layer: per-profile station catalogue, favorites, listening sessions, and separately stored radio airplay metadata/rankings. This is groundwork; radio playback and UI are not implemented yet.
 - Android Auto media-library browsing through the Media3 playback service (requires real-device validation).
 - GitHub Actions builds debug APKs and diagnostic-log artifacts; signed release builds are optional.
 - Optional signed release APK build, activated only when all signing secrets are configured.
