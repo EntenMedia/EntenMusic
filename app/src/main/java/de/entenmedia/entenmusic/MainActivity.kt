@@ -79,6 +79,7 @@ import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
 import de.entenmedia.entenmusic.data.RadioPlaylistRefreshPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
 import de.entenmedia.entenmusic.data.RadioSongRanking
+import de.entenmedia.entenmusic.data.RadioPlaylistSource
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
     private var radioStations by mutableStateOf<List<de.entenmedia.entenmusic.data.RadioStation>>(emptyList())
     private var blockM3uRefreshOnMobileData by mutableStateOf(true)
     private var radioPlaylistStatus by mutableStateOf("Noch keine M3U-Playlist importiert.")
+    private var radioPlaylistSources by mutableStateOf<List<RadioPlaylistSource>>(emptyList())
     private var radioPlaylistBusy by mutableStateOf(false)
     private var radioPeriod by mutableStateOf(GenrePeriod.WEEK)
     private var radioStationRankings by mutableStateOf<List<RadioStationRanking>>(emptyList())
@@ -449,6 +451,7 @@ class MainActivity : ComponentActivity() {
                 radioStations = radioStations,
                 blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
                 radioPlaylistStatus = radioPlaylistStatus,
+                radioPlaylistSources = radioPlaylistSources,
                 radioPlaylistBusy = radioPlaylistBusy,
                 onImportM3uPlaylist = ::importM3uPlaylist,
                 onRefreshM3uPlaylists = ::refreshM3uPlaylists,
@@ -582,6 +585,7 @@ class MainActivity : ComponentActivity() {
         radioPlaylistStatus = "M3U-Playlist wird geladen …"
         lifecycleScope.launch {
             val result = runCatching {
+                check(mayRefreshM3uPlaylistsNow()) { "Import pausiert: Über mobile Daten sind M3U-Aktualisierungen deaktiviert." }
                 withContext(Dispatchers.IO) {
                     val text = de.entenmedia.entenmusic.data.RadioM3uDownloader.download(url)
                     val parsed = de.entenmedia.entenmusic.data.RadioM3uParser.parse(text, url, name)
@@ -618,7 +622,13 @@ class MainActivity : ComponentActivity() {
             }
             var processed = 0
             var failures = 0
-            sources.forEach { source ->
+            var pausedForMobileData = false
+            for (source in sources) {
+                // Re-check immediately before every network request in case the active network changed.
+                if (!mayRefreshM3uPlaylistsNow()) {
+                    pausedForMobileData = true
+                    break
+                }
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
                         val text = de.entenmedia.entenmusic.data.RadioM3uDownloader.download(source.url)
@@ -631,7 +641,11 @@ class MainActivity : ComponentActivity() {
                 if (result.isSuccess) processed += result.getOrDefault(0) else failures++
             }
             if (database === radioDatabase) {
-                radioPlaylistStatus = "M3U-Aktualisierung abgeschlossen: $processed Sender verarbeitet, $failures Playlist(en) mit Fehler."
+                radioPlaylistStatus = if (pausedForMobileData) {
+                    "Aktualisierung pausiert: Mobilfunk-Datenschutz aktiv. $processed Sender wurden zuvor verarbeitet."
+                } else {
+                    "M3U-Aktualisierung abgeschlossen: $processed Sender verarbeitet, $failures Playlist(en) mit Fehler."
+                }
                 refreshRadioStations()
             }
             radioPlaylistBusy = false
@@ -642,8 +656,13 @@ class MainActivity : ComponentActivity() {
         if (!::radioDatabase.isInitialized) return
         val database = radioDatabase
         lifecycleScope.launch {
-            val stations = withContext(Dispatchers.IO) { database.getStations() }
-            if (database === radioDatabase) radioStations = stations
+            val result = withContext(Dispatchers.IO) {
+                database.getStations() to database.getPlaylistSources()
+            }
+            if (database === radioDatabase) {
+                radioStations = result.first
+                radioPlaylistSources = result.second
+            }
         }
     }
 
@@ -1299,6 +1318,7 @@ private fun EntenMusicApp(
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
     radioPlaylistStatus: String,
+    radioPlaylistSources: List<RadioPlaylistSource>,
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
@@ -2327,6 +2347,21 @@ private fun RadioContent(
                     TextButton(onClick = onRefreshM3uPlaylists, enabled = !radioPlaylistBusy) { Text("M3U aktualisieren") }
                 }
                 if (radioPlaylistBusy) Text("Bitte warten …", style = MaterialTheme.typography.bodySmall)
+                if (radioPlaylistSources.isNotEmpty()) {
+                    Divider()
+                    Text("Gespeicherte Quellen", style = MaterialTheme.typography.titleSmall)
+                    radioPlaylistSources.forEach { source ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(source.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(source.url, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                source.lastUpdatedAt?.let { "Zuletzt aktualisiert: " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) }
+                                    ?: "Noch nicht aktualisiert",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

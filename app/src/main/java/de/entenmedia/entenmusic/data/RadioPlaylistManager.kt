@@ -56,7 +56,7 @@ object RadioM3uParser {
     }
 
     private fun extractAttribute(info: String, attribute: String): String? {
-        val regex = Regex("""(?:^|\\s)${Regex.escape(attribute)}="([^"]*)"""", RegexOption.IGNORE_CASE)
+        val regex = Regex("""(?:^|\s)${Regex.escape(attribute)}="([^"]*)"""", RegexOption.IGNORE_CASE)
         return regex.find(info)?.groupValues?.getOrNull(1)?.trim()?.takeIf(String::isNotEmpty)
     }
 
