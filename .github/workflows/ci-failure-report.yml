@@ -1,0 +1,63 @@
+name: CI Failure Report
+
+on:
+  workflow_run:
+    workflows: ["Android CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build log
+        uses: actions/download-artifact@v7
+        with:
+          name: EntenMusic-build-log
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: failure-log
+
+      - name: Create diagnostic issue
+        uses: actions/github-script@v8
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'failure-log/build.log';
+            let log = 'The build log artifact was not available. Open the workflow run for details.';
+            if (fs.existsSync(path)) log = fs.readFileSync(path, 'utf8');
+            const limit = 14000;
+            if (log.length > limit) log = '[Earlier output omitted; showing the final section]\n\n' + log.slice(-limit);
+            const runId = process.env.RUN_ID;
+            const title = 'Android CI failed — run ' + runId;
+            const body = [
+              '## Automatic build failure report',
+              '',
+              '- Workflow run: ' + process.env.RUN_URL,
+              '- Branch: `' + process.env.HEAD_BRANCH + '`',
+              '- Commit: `' + process.env.HEAD_SHA + '`',
+              '',
+              'Captured Gradle build output:',
+              '',
+              '```text',
+              log,
+              '```',
+              '',
+              'Automatically created by the CI failure reporter.'
+            ].join('\n');
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body
+            });

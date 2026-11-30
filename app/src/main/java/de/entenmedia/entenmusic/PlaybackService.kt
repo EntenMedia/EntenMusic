@@ -1,0 +1,200 @@
+package de.entenmedia.entenmusic
+
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaSession
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import com.google.common.util.concurrent.SettableFuture
+import de.entenmedia.entenmusic.data.LibraryTrack
+import de.entenmedia.entenmusic.data.TrackDatabase
+import de.entenmedia.entenmusic.profile.LocalProfileStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Media-library session for background playback and Android Auto browsing.
+ * All catalogue reads run on Dispatchers.IO; there is no polling or network scan.
+ */
+class PlaybackService : MediaLibraryService() {
+    private var mediaLibrarySession: MediaLibrarySession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var cachedDatabase: TrackDatabase? = null
+    private var cachedProfileId: String? = null
+    private val databaseMutex = Mutex()
+
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this).build()
+        val callback = object : MediaLibrarySession.Callback {
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> = asyncResult {
+                LibraryResult.ofItem(
+                    MediaItem.Builder()
+                        .setMediaId(ROOT_ID)
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle("EntenMusic")
+                                .setIsBrowsable(true)
+                                .setIsPlayable(false)
+                                .build()
+                        )
+                        .build(),
+                    params
+                )
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = asyncResult {
+                // Keep the database lock for the complete read. A profile switch must
+                // not close this helper between acquiring it and finishing the query.
+                val children = withActiveDatabase { database ->
+                    when (parentId) {
+                        ROOT_ID -> listOf(
+                            folderItem(LIBRARY_ID, "Musikbibliothek"),
+                            folderItem(PLAYLISTS_ID, "Playlists")
+                        )
+                        LIBRARY_ID -> database.getTracks().map(::trackItem)
+                        PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
+                            folderItem(
+                                MediaLibraryIds.playlistParentId(playlist.id),
+                                playlist.name,
+                                playlist.coverUri?.let(Uri::parse)
+                            )
+                        }
+                        else -> MediaLibraryIds.playlistIdFromParent(parentId)
+                            ?.let { id -> database.getTracksForPlaylist(id).map(::trackItem) }
+                            ?: emptyList()
+                    }
+                }
+
+                // Android Auto and Android Automotive OS do not support browse pagination.
+                // Return the complete child list instead of slicing it by page/pageSize.
+                LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
+            }
+        }
+        mediaLibrarySession = MediaLibrarySession.Builder(this, player, callback).build()
+    }
+
+    private suspend fun <T> withActiveDatabase(block: (TrackDatabase) -> T): T =
+        withContext(Dispatchers.IO) {
+            databaseMutex.withLock {
+                val store = LocalProfileStore(this@PlaybackService)
+                val profiles = store.getProfiles()
+                val active = store.getActiveProfile()
+                if (cachedProfileId != active.id) {
+                    cachedDatabase?.close()
+                    cachedDatabase = TrackDatabase(
+                        this@PlaybackService,
+                        active.id,
+                        profiles.firstOrNull()?.id == active.id
+                    )
+                    cachedProfileId = active.id
+                }
+                block(requireNotNull(cachedDatabase))
+            }
+        }
+
+    private fun folderItem(id: String, title: String, artworkUri: Uri? = null): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtworkUri(artworkUri)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .build()
+            )
+            .build()
+
+    private fun trackItem(track: LibraryTrack): MediaItem =
+        MediaItem.Builder()
+            .setMediaId("track:${Uri.encode(track.uri)}")
+            .setUri(Uri.parse(track.uri))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
+
+    private fun <T> asyncResult(block: suspend () -> T): ListenableFuture<T> {
+        val future = SettableFuture.create<T>()
+        val job = serviceScope.launch {
+            try {
+                future.set(block())
+            } catch (cancelled: CancellationException) {
+                future.cancel(false)
+                throw cancelled
+            } catch (error: Exception) {
+                future.setException(error)
+            }
+        }
+        // If a browser/controller no longer needs the result, stop its database work too.
+        future.addListener({
+            if (future.isCancelled) job.cancel()
+        }, MoreExecutors.directExecutor())
+        return future
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        mediaLibrarySession
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        // Wait for any synchronous catalogue read holding the mutex to finish
+        // before closing its SQLiteOpenHelper. The cleanup job is intentionally
+        // independent of serviceScope, which has just been cancelled.
+        val cleanupJob = SupervisorJob()
+        val cleanupScope = CoroutineScope(cleanupJob + Dispatchers.IO)
+        cleanupScope.launch {
+            try {
+                databaseMutex.withLock {
+                    cachedDatabase?.close()
+                    cachedDatabase = null
+                    cachedProfileId = null
+                }
+            } finally {
+                cleanupJob.cancel()
+            }
+        }
+        mediaLibrarySession?.let { session ->
+            session.player.release()
+            session.release()
+        }
+        mediaLibrarySession = null
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val ROOT_ID = "entenmusic-root"
+        const val LIBRARY_ID = "entenmusic-library"
+        const val PLAYLISTS_ID = "entenmusic-playlists"
+    }
+}
