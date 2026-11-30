@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
     private var radioListeningKey: String? = null
     private var lastRecordedRadioAirplayKey: String? = null
     private var radioRetryJob: Job? = null
+    private var radioStablePlaybackJob: Job? = null
     private var radioRetryAttempt = 0
 
     private val playerListener = object : Player.Listener {
@@ -167,7 +168,23 @@ class MainActivity : ComponentActivity() {
                 scheduleCurrentTrackPlaybackRecord()
                 scheduleListeningDurationTracking()
                 updateRadioListeningTracking()
+                val currentItem = mediaController?.currentMediaItem
+                if (currentItem != null && RadioMediaId.isRadio(currentItem.mediaId)) {
+                    val stableMediaId = currentItem.mediaId
+                    radioStablePlaybackJob?.cancel()
+                    radioStablePlaybackJob = lifecycleScope.launch {
+                        delay(30_000)
+                        if (
+                            mediaController?.isPlaying == true &&
+                            mediaController?.currentMediaItem?.mediaId == stableMediaId
+                        ) {
+                            radioRetryAttempt = 0
+                        }
+                    }
+                }
             } else {
+                radioStablePlaybackJob?.cancel()
+                radioStablePlaybackJob = null
                 pendingPlaybackRecordJob?.cancel()
                 pendingPlaybackRecordJob = null
                 pendingPlaybackMediaId = null
@@ -187,7 +204,6 @@ class MainActivity : ComponentActivity() {
                 if (item != null && RadioMediaId.isRadio(item.mediaId)) {
                     radioRetryJob?.cancel()
                     radioRetryJob = null
-                    radioRetryAttempt = 0
                     selectedTitle = item.mediaMetadata.title?.toString() ?: selectedTitle
                 }
             }
@@ -211,6 +227,8 @@ class MainActivity : ComponentActivity() {
             lastRecordedRadioAirplayKey = null
             radioRetryJob?.cancel()
             radioRetryJob = null
+            radioStablePlaybackJob?.cancel()
+            radioStablePlaybackJob = null
             radioRetryAttempt = 0
             listeningDurationJob?.cancel()
             listeningDurationJob = null
@@ -654,6 +672,8 @@ class MainActivity : ComponentActivity() {
         val controller = mediaController ?: return
         radioRetryJob?.cancel()
         radioRetryJob = null
+        radioStablePlaybackJob?.cancel()
+        radioStablePlaybackJob = null
         radioRetryAttempt = 0
         val item = MediaItem.Builder()
             .setMediaId(RadioMediaId.forStation(station.id))
@@ -1138,6 +1158,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         radioRetryJob?.cancel()
         radioRetryJob = null
+        radioStablePlaybackJob?.cancel()
+        radioStablePlaybackJob = null
         val databaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
         val activeRadioJob = radioListeningJob
         stopRadioListeningTracking()
@@ -2136,7 +2158,12 @@ private fun RadioContent(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("RADIO-PLAYER", style = MaterialTheme.typography.labelMedium)
                 Text(
-                    if (isPlaying && selectedTitle.isNotBlank()) selectedTitle else "Kein Radiosender aktiv",
+                    when {
+                        selectedTitle.startsWith("Verbindung unterbrochen") ||
+                            selectedTitle.startsWith("Sender nicht erreichbar") -> selectedTitle
+                        isPlaying && selectedTitle.isNotBlank() -> selectedTitle
+                        else -> "Kein Radiosender aktiv"
+                    },
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text("Radio-Airplays werden separat erfasst und nicht als eigene Musikwiedergaben gezählt.",
