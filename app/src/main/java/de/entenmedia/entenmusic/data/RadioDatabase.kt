@@ -1,0 +1,244 @@
+package de.entenmedia.entenmusic.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.net.URI
+import java.util.Locale
+
+data class RadioStation(
+    val id: Long,
+    val name: String,
+    val streamUrl: String,
+    val genre: String?,
+    val isFavorite: Boolean
+)
+
+data class RadioStationRanking(
+    val stationId: Long,
+    val name: String,
+    val streamUrl: String,
+    val listeningTimeMs: Long,
+    val sessionCount: Int
+)
+
+data class RadioSongRanking(
+    val title: String,
+    val artist: String?,
+    val airplayCount: Int,
+    val lastHeardAt: Long
+)
+
+/** Validation shared by station entry and import flows. Only network stream URLs are accepted. */
+object RadioStreamUrl {
+    fun isSupported(value: String): Boolean {
+        val candidate = value.trim()
+        if (candidate.isEmpty() || candidate.any(Char::isWhitespace)) return false
+        return runCatching {
+            val uri = URI(candidate)
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            scheme in setOf("http", "https") &&
+                !uri.host.isNullOrBlank() &&
+                uri.userInfo == null &&
+                (uri.port == -1 || uri.port in 1..65535)
+        }.getOrDefault(false)
+    }
+}
+
+/**
+ * Per-profile radio catalogue and radio-only statistics.
+ *
+ * Radio airplay is deliberately stored separately from TrackDatabase listening history:
+ * it must never affect personal music charts or generated music playlists.
+ * Call database methods from Dispatchers.IO.
+ */
+class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
+    context.applicationContext,
+    "entenmusic-radio-$profileId.db",
+    null,
+    DATABASE_VERSION
+) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE radio_stations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                stream_url TEXT NOT NULL UNIQUE,
+                genre TEXT,
+                is_favorite INTEGER NOT NULL DEFAULT 0,
+                added_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX index_radio_stations_name ON radio_stations(name COLLATE NOCASE)")
+        db.execSQL("""
+            CREATE TABLE radio_listening_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                station_id INTEGER NOT NULL,
+                started_at INTEGER NOT NULL,
+                ended_at INTEGER,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (station_id) REFERENCES radio_stations(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX index_radio_sessions_started ON radio_listening_sessions(started_at, station_id)")
+        db.execSQL("""
+            CREATE TABLE radio_airplay (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                station_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                artist TEXT,
+                observed_at INTEGER NOT NULL,
+                FOREIGN KEY (station_id) REFERENCES radio_stations(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX index_radio_airplay_observed ON radio_airplay(observed_at, title, artist)")
+    }
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.setForeignKeyConstraintsEnabled(true)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    fun addOrUpdateStation(name: String, streamUrl: String, genre: String? = null): Long {
+        val cleanName = name.trim().take(100)
+        val cleanUrl = streamUrl.trim()
+        require(cleanName.isNotEmpty()) { "Sendername darf nicht leer sein." }
+        require(RadioStreamUrl.isSupported(cleanUrl)) { "Es werden nur gültige HTTP- oder HTTPS-Streamadressen unterstützt." }
+        val values = ContentValues().apply {
+            put("name", cleanName)
+            put("stream_url", cleanUrl)
+            put("genre", genre?.trim()?.take(60)?.takeIf(String::isNotEmpty))
+            put("added_at", System.currentTimeMillis())
+        }
+        val inserted = writableDatabase.insertWithOnConflict(
+            "radio_stations", null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
+        if (inserted != -1L) return inserted
+        writableDatabase.update("radio_stations", values, "stream_url = ?", arrayOf(cleanUrl))
+        return findStationId(cleanUrl)
+    }
+
+    fun getStations(): List<RadioStation> {
+        val result = mutableListOf<RadioStation>()
+        readableDatabase.query(
+            "radio_stations",
+            arrayOf("id", "name", "stream_url", "genre", "is_favorite"),
+            null, null, null, null,
+            "is_favorite DESC, name COLLATE NOCASE ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += RadioStation(
+                    cursor.getLong(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getString(3), cursor.getInt(4) != 0
+                )
+            }
+        }
+        return result
+    }
+
+    fun setFavorite(stationId: Long, favorite: Boolean) {
+        val values = ContentValues().apply { put("is_favorite", if (favorite) 1 else 0) }
+        writableDatabase.update("radio_stations", values, "id = ?", arrayOf(stationId.toString()))
+    }
+
+    fun deleteStation(stationId: Long) {
+        writableDatabase.delete("radio_stations", "id = ?", arrayOf(stationId.toString()))
+    }
+
+    fun startListeningSession(stationId: Long, startedAt: Long = System.currentTimeMillis()): Long {
+        val values = ContentValues().apply {
+            put("station_id", stationId)
+            put("started_at", startedAt)
+        }
+        return writableDatabase.insertOrThrow("radio_listening_sessions", null, values)
+    }
+
+    fun finishListeningSession(sessionId: Long, endedAt: Long = System.currentTimeMillis()) {
+        writableDatabase.execSQL(
+            """
+                UPDATE radio_listening_sessions
+                SET ended_at = ?, duration_ms = MAX(0, ? - started_at)
+                WHERE id = ? AND ended_at IS NULL
+            """.trimIndent(),
+            arrayOf(endedAt, endedAt, sessionId)
+        )
+    }
+
+    fun recordAirplay(
+        stationId: Long,
+        title: String,
+        artist: String?,
+        observedAt: Long = System.currentTimeMillis()
+    ): Boolean {
+        val cleanTitle = title.trim().take(200)
+        if (cleanTitle.isEmpty()) return false
+        val cleanArtist = artist?.trim()?.take(120)?.takeIf(String::isNotEmpty)
+        val values = ContentValues().apply {
+            put("station_id", stationId)
+            put("title", cleanTitle)
+            put("artist", cleanArtist)
+            put("observed_at", observedAt)
+        }
+        writableDatabase.insertOrThrow("radio_airplay", null, values)
+        return true
+    }
+
+    fun getStationRankingsSince(since: Long, limit: Int = 100): List<RadioStationRanking> {
+        val result = mutableListOf<RadioStationRanking>()
+        readableDatabase.rawQuery(
+            """
+                SELECT s.id, s.name, s.stream_url, COALESCE(SUM(r.duration_ms), 0), COUNT(r.id)
+                FROM radio_stations s
+                LEFT JOIN radio_listening_sessions r
+                    ON r.station_id = s.id AND r.started_at >= ?
+                GROUP BY s.id, s.name, s.stream_url
+                ORDER BY COALESCE(SUM(r.duration_ms), 0) DESC, COUNT(r.id) DESC, s.name COLLATE NOCASE
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(since.toString(), limit.coerceIn(1, 500).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += RadioStationRanking(
+                    cursor.getLong(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getLong(3), cursor.getInt(4)
+                )
+            }
+        }
+        return result
+    }
+
+    fun getTopRadioSongsSince(since: Long, limit: Int = 50): List<RadioSongRanking> {
+        val result = mutableListOf<RadioSongRanking>()
+        readableDatabase.rawQuery(
+            """
+                SELECT title, artist, COUNT(*) AS airplays, MAX(observed_at) AS last_heard
+                FROM radio_airplay
+                WHERE observed_at >= ?
+                GROUP BY title COLLATE NOCASE, COALESCE(artist, '') COLLATE NOCASE
+                ORDER BY airplays DESC, last_heard DESC, title COLLATE NOCASE
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(since.toString(), limit.coerceIn(1, 150).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += RadioSongRanking(
+                    cursor.getString(0), cursor.getString(1), cursor.getInt(2), cursor.getLong(3)
+                )
+            }
+        }
+        return result
+    }
+
+    private fun findStationId(streamUrl: String): Long =
+        readableDatabase.query(
+            "radio_stations", arrayOf("id"), "stream_url = ?", arrayOf(streamUrl),
+            null, null, null
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
+
+    companion object {
+        private const val DATABASE_VERSION = 1
+    }
+}
