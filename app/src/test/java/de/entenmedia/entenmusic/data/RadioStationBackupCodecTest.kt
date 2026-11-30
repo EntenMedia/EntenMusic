@@ -46,6 +46,23 @@ class RadioStationBackupCodecTest {
         assertTrue(restored.lists.single().stationUrls.isEmpty())
     }
 
+    @Test fun rejectsDuplicateStationUrlsAndCaseInsensitiveListNames() {
+        val duplicateStations = sample.copy(stations = sample.stations + sample.stations.first())
+        assertThrows(IllegalArgumentException::class.java) { RadioStationBackupCodec.encode(duplicateStations) }
+        val duplicateLists = sample.copy(lists = listOf(
+            RadioStationBackupList("Rock", emptySet()),
+            RadioStationBackupList("rock", emptySet())
+        ))
+        assertThrows(IllegalArgumentException::class.java) { RadioStationBackupCodec.encode(duplicateLists) }
+    }
+
+    @Test fun parserRejectsDuplicateListNamesAndStationUrls() {
+        val duplicateLists = """{"format":"EntenMusicRadioLists","version":1,"stations":[],"lists":[{"name":"Rock","stationUrls":[]},{"name":"rock","stationUrls":[]}]}"""
+        assertThrows(IllegalArgumentException::class.java) { RadioStationBackupCodec.parse(duplicateLists) }
+        val duplicateStations = """{"format":"EntenMusicRadioLists","version":1,"stations":[{"name":"A","streamUrl":"https://radio.example/a"},{"name":"B","streamUrl":"https://radio.example/a"}],"lists":[]}"""
+        assertThrows(IllegalArgumentException::class.java) { RadioStationBackupCodec.parse(duplicateStations) }
+    }
+
     @Test fun boundedReaderAcceptsSmallUtf8Files() {
         val bytes = "Sicherung ä".toByteArray(Charsets.UTF_8)
         assertEquals("Sicherung ä", RadioStationBackupFileReader.read(ByteArrayInputStream(bytes)))

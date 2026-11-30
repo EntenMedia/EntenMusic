@@ -50,6 +50,10 @@ object RadioStationBackupCodec {
     fun encode(backup: RadioStationBackup): String {
         require(backup.stations.size <= MAX_STATIONS) { "Zu viele Radiosender für eine Sicherung." }
         require(backup.lists.size <= MAX_LISTS) { "Zu viele Senderlisten für eine Sicherung." }
+        val stationUrls = backup.stations.map { it.streamUrl.trim() }
+        require(stationUrls.distinct().size == stationUrls.size) { "Die Sicherung enthält dieselbe Streamadresse mehrfach." }
+        val listNames = backup.lists.map { RadioStationListNamePolicy.normalize(it.name).lowercase() }
+        require(listNames.distinct().size == listNames.size) { "Die Sicherung enthält doppelte Senderlistennamen." }
         val stations = JSONArray()
         backup.stations.forEach { station ->
             val name = station.name.trim().take(100)
@@ -102,6 +106,7 @@ object RadioStationBackupCodec {
         require(listArray.length() <= MAX_LISTS) { "Die Sicherung enthält zu viele Senderlisten." }
 
         val stations = buildList {
+            val seenUrls = mutableSetOf<String>()
             for (index in 0 until stationArray.length()) {
                 val item = stationArray.getJSONObject(index)
                 val name = item.getString("name").trim().take(100)
@@ -109,6 +114,7 @@ object RadioStationBackupCodec {
                 require(name.isNotEmpty() && RadioStreamUrl.isSupported(url)) {
                     "Die Sicherung enthält einen ungültigen Sender."
                 }
+                require(seenUrls.add(url)) { "Die Sicherung enthält dieselbe Streamadresse mehrfach." }
                 add(RadioStationBackupStation(
                     name = name,
                     streamUrl = url,
@@ -119,9 +125,11 @@ object RadioStationBackupCodec {
         }
         var membershipCount = 0
         val lists = buildList {
+            val seenNames = mutableSetOf<String>()
             for (index in 0 until listArray.length()) {
                 val item = listArray.getJSONObject(index)
                 val name = RadioStationListNamePolicy.normalize(item.getString("name"))
+                require(seenNames.add(name.lowercase())) { "Die Sicherung enthält doppelte Senderlistennamen." }
                 val urls = item.getJSONArray("stationUrls")
                 val members = linkedSetOf<String>()
                 for (memberIndex in 0 until urls.length()) {
@@ -129,8 +137,7 @@ object RadioStationBackupCodec {
                     require(RadioStreamUrl.isSupported(url)) {
                         "Eine Senderliste enthält eine ungültige Streamadresse."
                     }
-                    members += url
-                    membershipCount++
+                    if (members.add(url)) membershipCount++
                 }
                 add(RadioStationBackupList(name, members))
             }
