@@ -486,6 +486,12 @@ class MainActivity : ComponentActivity() {
 
     private fun clearListeningHistory() {
         val database = trackDatabase
+        // Clearing history starts a fresh listening period, even if the same track
+        // continues playing after the operation has completed.
+        pendingPlaybackRecordJob?.cancel()
+        pendingPlaybackRecordJob = null
+        pendingPlaybackMediaId = null
+        lastRecordedPlaybackMediaId = null
         lifecycleScope.launch {
             val tracks = withContext(Dispatchers.IO) {
                 database.clearListeningHistory()
@@ -496,6 +502,9 @@ class MainActivity : ComponentActivity() {
                 weeklyTopTracks = emptyList()
                 monthlyTopTracks = emptyList()
                 yearlyTopTracks = emptyList()
+                if (recordListeningHistory && mediaController?.isPlaying == true) {
+                    scheduleCurrentTrackPlaybackRecord()
+                }
             }
         }
     }
