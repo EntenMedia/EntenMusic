@@ -68,6 +68,8 @@ import de.entenmedia.entenmusic.data.GenreListeningSummary
 import de.entenmedia.entenmusic.data.MetadataListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
+import de.entenmedia.entenmusic.data.RadioDatabase
+import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
 import de.entenmedia.entenmusic.profile.LocalProfileStore
 import kotlinx.coroutines.Dispatchers
@@ -615,6 +617,20 @@ class MainActivity : ComponentActivity() {
             refreshPlaylists()
             refreshListeningStats()
             refreshGenreStats()
+            val recapMusicDatabase = trackDatabase
+            val recapRadioDatabase = RadioDatabase(this, active.id)
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    try {
+                        AnnualRecapGenerator.generatePreviousYearIfMissing(
+                            recapMusicDatabase,
+                            recapRadioDatabase
+                        )
+                    } finally {
+                        recapRadioDatabase.close()
+                    }
+                }
+            }
         }
         if (profileChanged && mediaController?.isPlaying == true) {
             scheduleCurrentTrackPlaybackRecord()
