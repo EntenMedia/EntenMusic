@@ -27,12 +27,12 @@ object AnnualRecapGenerator {
             set(year + 1, Calendar.JANUARY, 1, 0, 0, 0)
         }.timeInMillis
 
-        val topTracks = music.getTopTracksSince(start, 10)
-        val genres = music.getGenreListeningSummaries(start, 100)
+        val topTracks = music.getTopTracksBetween(start, end, 10)
+        val genres = music.getGenreListeningSummariesBetween(start, end, 100)
         val genreTracks = JSONObject()
         genres.forEach { genre ->
             val songs = JSONArray()
-            music.getTopTracksForGenre(genre.genre, start, 10).forEach { track ->
+            music.getTopTracksForGenreBetween(genre.genre, start, end, 10).forEach { track ->
                 songs.put(JSONObject()
                     .put("title", track.title)
                     .put("playCount", track.playCount)
@@ -51,14 +51,14 @@ object AnnualRecapGenerator {
 
         val radioJson = JSONObject()
         val stations = JSONArray()
-        radio.getStationRankingsSince(start, 100).forEach { station ->
+        radio.getStationRankingsBetween(start, end, 100).forEach { station ->
             stations.put(JSONObject()
                 .put("name", station.name)
                 .put("listeningTimeMs", station.listeningTimeMs)
                 .put("sessionCount", station.sessionCount))
         }
         val radioSongs = JSONArray()
-        radio.getTopRadioSongsSince(start, 100).forEach { song ->
+        radio.getTopRadioSongsBetween(start, end, 100).forEach { song ->
             radioSongs.put(JSONObject()
                 .put("title", song.title)
                 .put("artist", song.artist ?: JSONObject.NULL)
@@ -71,11 +71,11 @@ object AnnualRecapGenerator {
         val recap = AnnualRecap(
             year = year,
             createdAt = nowMillis,
-            totalMusicListeningMs = music.getTotalListeningDurationSince(start),
+            totalMusicListeningMs = music.getTotalListeningDurationBetween(start, end),
             mostActiveMonth = music.getMostActiveMonthSince(start, end),
             topTrackTitle = topTracks.firstOrNull()?.title,
-            topArtist = music.getTopArtistsSince(start, 1).firstOrNull()?.name,
-            topAlbum = music.getTopAlbumsSince(start, 1).firstOrNull()?.name,
+            topArtist = music.getTopArtistsBetween(start, end, 1).firstOrNull()?.name,
+            topAlbum = music.getTopAlbumsBetween(start, end, 1).firstOrNull()?.name,
             topGenre = genres.firstOrNull()?.genre,
             topTracksJson = trackJson.toString(),
             genreTopTracksJson = genreTracks.toString(),
