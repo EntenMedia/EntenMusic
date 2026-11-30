@@ -166,6 +166,7 @@ class MainActivity : ComponentActivity() {
             val currentMediaId = currentItem?.mediaId
                 ?.ifBlank { currentItem.localConfiguration?.uri?.toString().orEmpty() }
             if (
+                recordListeningHistory &&
                 currentController?.isPlaying == true &&
                 currentMediaId == mediaId &&
                 pendingPlaybackMediaId == mediaId
@@ -461,6 +462,13 @@ class MainActivity : ComponentActivity() {
     private fun saveListeningHistory(enabled: Boolean) {
         profileStore.updateActiveProfile(recordListeningHistory = enabled)
         refreshActiveProfile()
+        if (enabled) {
+            scheduleCurrentTrackPlaybackRecord()
+        } else {
+            pendingPlaybackRecordJob?.cancel()
+            pendingPlaybackRecordJob = null
+            pendingPlaybackMediaId = null
+        }
     }
 
     private fun clearListeningHistory() {
