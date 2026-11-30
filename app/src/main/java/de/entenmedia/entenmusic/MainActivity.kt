@@ -934,6 +934,12 @@ private fun EntenMusicApp(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     libraryTracks: List<LibraryTrack>,
+    radioStations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    onRefreshRadio: () -> Unit,
+    onAddRadioStation: (String, String, String?) -> Unit,
+    onToggleRadioFavorite: (Long, Boolean) -> Unit,
+    onDeleteRadioStation: (Long) -> Unit,
+    onPlayRadioStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
@@ -1036,6 +1042,16 @@ private fun EntenMusicApp(
                             onRenamePlaylist = onRenamePlaylist,
                             onDeletePlaylist = onDeletePlaylist,
                             onPlayPlaylist = onPlayPlaylist
+                        )
+                        AppTab.RADIO -> RadioContent(
+                            stations = radioStations,
+                            onRefresh = onRefreshRadio,
+                            onAddStation = onAddRadioStation,
+                            onToggleFavorite = onToggleRadioFavorite,
+                            onDeleteStation = onDeleteRadioStation,
+                            onPlayStation = onPlayRadioStation,
+                            isPlaying = isPlaying,
+                            selectedTitle = selectedTitle
                         )
                         AppTab.PROFILE -> ProfileContent(
                             profiles = profiles,
@@ -1808,6 +1824,124 @@ private fun PlaylistsContent(
             dismissButton = {
                 TextButton(onClick = { deletingPlaylist = null }) { Text("Abbrechen") }
             }
+        )
+    }
+}
+
+
+@Composable
+private fun RadioContent(
+    stations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    onRefresh: () -> Unit,
+    onAddStation: (String, String, String?) -> Unit,
+    onToggleFavorite: (Long, Boolean) -> Unit,
+    onDeleteStation: (Long) -> Unit,
+    onPlayStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
+    isPlaying: Boolean,
+    selectedTitle: String
+) {
+    var search by remember { mutableStateOf("") }
+    var selectedGenre by remember { mutableStateOf("Alle") }
+    var showAddDialog by remember { mutableStateOf(false) }
+    val genres = listOf("Alle", "Pop", "Rock", "Schlager", "Oldies", "Dance", "Klassik", "News", "Sonstiges")
+    val visibleStations = stations.filter { station ->
+        val matchesSearch = search.isBlank() ||
+            station.name.contains(search, ignoreCase = true) ||
+            station.genre.orEmpty().contains(search, ignoreCase = true)
+        val matchesGenre = selectedGenre == "Alle" ||
+            (selectedGenre == "Sonstiges" && station.genre.isNullOrBlank()) ||
+            station.genre.equals(selectedGenre, ignoreCase = true)
+        matchesSearch && matchesGenre
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Webradio", style = MaterialTheme.typography.headlineMedium)
+        Text("Deine Internetradiosender – getrennt von deiner persönlichen Musikstatistik.")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("RADIO-PLAYER", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (isPlaying && selectedTitle.isNotBlank()) selectedTitle else "Kein Radiosender aktiv",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text("Radio-Airplays werden separat erfasst und nicht als eigene Musikwiedergaben gezählt.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            label = { Text("Sender suchen") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showAddDialog = true }) { Text("Sender hinzufügen") }
+            TextButton(onClick = onRefresh) { Text("Aktualisieren") }
+        }
+        Text("Genres", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            genres.forEach { genre ->
+                FilterChip(
+                    selected = selectedGenre == genre,
+                    onClick = { selectedGenre = genre },
+                    label = { Text(genre) }
+                )
+            }
+        }
+        Text("Sender (" + visibleStations.size + ")", style = MaterialTheme.typography.titleLarge)
+        if (visibleStations.isEmpty()) {
+            Text(
+                if (stations.isEmpty()) "Noch keine Sender gespeichert. Füge eine Streamadresse hinzu, um loszulegen."
+                else "Keine Sender für diese Suche oder dieses Genre gefunden."
+            )
+        } else {
+            visibleStations.forEach { station ->
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(station.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(station.genre ?: "Genre nicht festgelegt", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { onToggleFavorite(station.id, !station.isFavorite) }) {
+                                Text(if (station.isFavorite) "★ Favorit" else "☆ Favorit")
+                            }
+                        }
+                        Text(station.streamUrl, style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onPlayStation(station) }) { Text("Abspielen") }
+                            TextButton(onClick = { onDeleteStation(station.id) }) { Text("Entfernen") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showAddDialog) {
+        var name by remember { mutableStateOf("") }
+        var url by remember { mutableStateOf("") }
+        var genre by remember { mutableStateOf("Pop") }
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Webradiosender hinzufügen") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it.take(100) }, label = { Text("Sendername") }, singleLine = true)
+                    OutlinedTextField(value = url, onValueChange = { url = it.take(500) }, label = { Text("Stream-URL (HTTP/HTTPS)") }, singleLine = true)
+                    OutlinedTextField(value = genre, onValueChange = { genre = it.take(60) }, label = { Text("Genre") }, singleLine = true)
+                    Text("Es werden nur gültige HTTP- oder HTTPS-Streamadressen akzeptiert.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onAddStation(name, url, genre)
+                        showAddDialog = false
+                    },
+                    enabled = name.trim().isNotEmpty() && de.entenmedia.entenmusic.data.RadioStreamUrl.isSupported(url)
+                ) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Abbrechen") } }
         )
     }
 }
