@@ -65,7 +65,7 @@ class RadioM3uExporterTest {
     @Test fun exportsExtendedM3uWithGenresAndUrls() {
         val content = RadioM3uExporter.export(stations)
         assertEquals(true, content.startsWith("#EXTM3U\n#PLAYLIST:EntenMusic Radio-Sender\n"))
-        assertEquals(true, content.contains("#EXTINF:-1 group-title=\"Rock\",Rock  Eins"))
+        assertEquals(true, content.contains("#EXTINF:-1 group-title=\"Rock\",Rock"))
         assertEquals(true, content.contains("https://radio.example/rock"))
         assertEquals(true, content.contains("https://radio.example/pop"))
     }

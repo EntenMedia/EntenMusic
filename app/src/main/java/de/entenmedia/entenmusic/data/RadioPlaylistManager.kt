@@ -129,8 +129,8 @@ object RadioM3uExporter {
             append(if (favoritesOnly) "EntenMusic Radio-Favoriten" else "EntenMusic Radio-Sender")
             append('\n')
             selected.forEach { station ->
-                val safeName = station.name.replace(Regex("""[\\r\\n]+"""), " ").replace(",", " ").trim()
-                val safeGenre = station.genre?.replace(Regex("""[\\r\\n"]+"""), " ")?.trim()
+                val safeName = station.name.replace(Regex("""[\r\n]+"""), " ").replace(",", " ").trim()
+                val safeGenre = station.genre?.replace(Regex("""[\r\n"]+"""), " ")?.trim()
                 append("#EXTINF:-1")
                 if (!safeGenre.isNullOrBlank()) append(" group-title=\"").append(safeGenre).append('"')
                 append(',').append(safeName).append('\n')
