@@ -1027,6 +1027,9 @@ private fun ProfileContent(
     var newProfileName by remember { mutableStateOf("") }
     var showClearHistoryConfirmation by remember { mutableStateOf(false) }
     var selectedRecapYear by remember(annualRecaps) { mutableStateOf<Int?>(annualRecaps.firstOrNull()?.year) }
+    var selectedRecapGenre by remember(selectedRecapYear) { mutableStateOf<String?>(null) }
+    var showRecapStory by remember(selectedRecapYear) { mutableStateOf(false) }
+    var recapStoryPage by remember(selectedRecapYear) { mutableStateOf(0) }
     val selectedRecap = annualRecaps.firstOrNull { it.year == selectedRecapYear }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
@@ -1176,6 +1179,37 @@ private fun ProfileContent(
                         recap.topArtist?.let { Text("Top-Künstler: $it") }
                         recap.topAlbum?.let { Text("Top-Album: $it") }
                         recap.topGenre?.let { Text("Top-Genre: $it") }
+                        val recapGenres = remember(recap.year, recap.genreTopTracksJson) {
+                            runCatching { JSONObject(recap.genreTopTracksJson) }.getOrNull()
+                        }
+                        val recapGenreNames = remember(recap.year, recap.genreTopTracksJson) {
+                            recapGenres?.keys()?.asSequence()?.toList().orEmpty().sorted()
+                        }
+                        if (recapGenreNames.isNotEmpty()) {
+                            Text("Genre-Rückblicke", style = MaterialTheme.typography.titleMedium)
+                            Text("Wähle ein Genre, um dessen persönliche Top 10 des Jahres zu sehen.", style = MaterialTheme.typography.bodySmall)
+                            recapGenreNames.forEach { genreName ->
+                                FilterChip(
+                                    selected = selectedRecapGenre == genreName,
+                                    onClick = { selectedRecapGenre = if (selectedRecapGenre == genreName) null else genreName },
+                                    label = { Text(genreName) }
+                                )
+                            }
+                            selectedRecapGenre?.let { genreName ->
+                                val genreTracks = recapGenres?.optJSONArray(genreName)
+                                Text("Jahres-Top-10: $genreName", style = MaterialTheme.typography.titleSmall)
+                                if (genreTracks == null || genreTracks.length() == 0) {
+                                    Text("Für dieses Genre wurden keine Titel gespeichert.", style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    (0 until genreTracks.length()).forEach { index ->
+                                        val track = genreTracks.optJSONObject(index)
+                                        if (track != null) {
+                                            Text("${index + 1}. ${track.optString("title")} · ${track.optInt("playCount")} Wiedergaben")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         val recapTracks = remember(recap.year, recap.topTracksJson) {
                             runCatching { JSONArray(recap.topTracksJson) }.getOrNull()
                         }
@@ -1185,6 +1219,73 @@ private fun ProfileContent(
                                 val track = recapTracks.optJSONObject(index)
                                 if (track != null) {
                                     Text("${index + 1}. ${track.optString("title")} · ${track.optInt("playCount")} Wiedergaben")
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showRecapStory = !showRecapStory
+                                recapStoryPage = 0
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (showRecapStory) "Story schließen" else "Jahresrecap als Story ansehen") }
+                        if (showRecapStory) {
+                            val storyPages = listOf("Dein Jahr", "Deine Top-Songs", "Deine Genres", "Dein Radiojahr")
+                            Card {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("Jahresstory ${recap.year}", style = MaterialTheme.typography.titleLarge)
+                                    Text("${recapStoryPage + 1} / ${storyPages.size} · ${storyPages[recapStoryPage]}", style = MaterialTheme.typography.titleMedium)
+                                    when (recapStoryPage) {
+                                        0 -> {
+                                            Text("Du hast ${recap.totalMusicListeningMs / 3_600_000} Stunden und ${(recap.totalMusicListeningMs % 3_600_000) / 60_000} Minuten Musik gehört.")
+                                            recap.mostActiveMonth?.let { Text("Dein aktivster Monat war ${java.text.DateFormatSymbols.getInstance().months.getOrNull(it - 1) ?: it}.") }
+                                            recap.topGenre?.let { Text("Dein meistgehörtes Genre: $it") }
+                                        }
+                                        1 -> {
+                                            if (recapTracks == null || recapTracks.length() == 0) Text("Für dieses Jahr gibt es noch keine Song-Rangliste.")
+                                            else (0 until minOf(recapTracks.length(), 10)).forEach { index ->
+                                                val track = recapTracks.optJSONObject(index)
+                                                if (track != null) Text("${index + 1}. ${track.optString("title")} · ${track.optInt("playCount")}×")
+                                            }
+                                        }
+                                        2 -> {
+                                            if (recapGenreNames.isEmpty()) Text("Es wurden keine Genre-Metadaten erfasst.")
+                                            else recapGenreNames.forEach { genreName ->
+                                                val songs = recapGenres?.optJSONArray(genreName)
+                                                Text("$genreName · ${songs?.length() ?: 0} Titel in der Genre-Top-10")
+                                            }
+                                        }
+                                        else -> {
+                                            val storyRadio = runCatching { JSONObject(recap.radioSummaryJson) }.getOrNull()
+                                            val stations = storyRadio?.optJSONArray("stations")
+                                            val songs = storyRadio?.optJSONArray("songs")
+                                            Text("Radio-Sender: ${stations?.length() ?: 0} · erfasste Radio-Songs: ${songs?.length() ?: 0}")
+                                            if (stations != null && stations.length() > 0) {
+                                                val first = stations.optJSONObject(0)
+                                                if (first != null) Text("Dein meistgehörter Sender: ${first.optString("name")}")
+                                            }
+                                            if (songs != null && songs.length() > 0) {
+                                                val first = songs.optJSONObject(0)
+                                                if (first != null) Text("Häufigster Airplay-Titel: ${first.optString("title")}")
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        TextButton(
+                                            onClick = { recapStoryPage = (recapStoryPage - 1).coerceAtLeast(0) },
+                                            enabled = recapStoryPage > 0
+                                        ) { Text("Zurück") }
+                                        TextButton(
+                                            onClick = { recapStoryPage = (recapStoryPage + 1).coerceAtMost(storyPages.lastIndex) },
+                                            enabled = recapStoryPage < storyPages.lastIndex
+                                        ) { Text("Weiter") }
+                                    }
                                 }
                             }
                         }
