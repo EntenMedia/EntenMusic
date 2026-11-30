@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -574,8 +575,17 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val (queuedItems, tracks) = withContext(Dispatchers.IO) {
                 val items = uris.map { uri ->
-                    val title = queryDisplayName(uri)
+                    val fallbackTitle = queryDisplayName(uri)
+                    val metadata = readAudioMetadata(uri)
+                    val title = metadata.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
                     database.addTrack(uri.toString(), title, contentResolver.getType(uri))
+                    database.updateTrackMetadata(
+                        uri = uri.toString(),
+                        artist = metadata.artist,
+                        album = metadata.album,
+                        genre = metadata.genre,
+                        durationMs = metadata.durationMs
+                    )
                     uri to title
                 }
                 items to database.getTracks()
@@ -636,6 +646,33 @@ class MainActivity : ComponentActivity() {
             controller.setMediaItems(mediaItems, 0, 0L)
             controller.prepare()
             controller.play()
+        }
+    }
+
+    private data class AudioMetadata(
+        val title: String?,
+        val artist: String?,
+        val album: String?,
+        val genre: String?,
+        val durationMs: Long?
+    )
+
+    private fun readAudioMetadata(uri: Uri): AudioMetadata {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, uri)
+            AudioMetadata(
+                title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE),
+                durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull()?.takeIf { it > 0L }
+            )
+        } catch (_: RuntimeException) {
+            AudioMetadata(null, null, null, null, null)
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 
