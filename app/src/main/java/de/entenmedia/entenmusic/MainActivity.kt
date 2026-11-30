@@ -617,6 +617,7 @@ class MainActivity : ComponentActivity() {
         recordListeningHistory = active.recordListeningHistory
         if (!::trackDatabase.isInitialized || activeProfileId != databaseProfileId) {
             databaseProfileId = active.id
+            annualRecaps = emptyList()
             trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
             refreshLibrary()
             refreshPlaylists()
@@ -1012,6 +1013,7 @@ private fun ProfileContent(
     onSaveProfileName: (String) -> Unit,
     onAgeRatingSelected: (Int) -> Unit,
     totalListeningDurationMs: Long,
+    annualRecaps: List<AnnualRecap>,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
