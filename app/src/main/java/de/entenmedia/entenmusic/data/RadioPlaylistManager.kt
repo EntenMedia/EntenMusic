@@ -1,0 +1,101 @@
+package de.entenmedia.entenmusic.data
+
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.nio.charset.StandardCharsets
+
+data class ParsedM3uPlaylist(
+    val name: String,
+    val stations: List<ImportedRadioStation>
+)
+
+/** Parses extended M3U radio directories and resolves relative stream URLs safely. */
+object RadioM3uParser {
+    fun parse(content: String, playlistUrl: String, fallbackName: String = "Radio-Playlist"): ParsedM3uPlaylist {
+        require(content.toByteArray(StandardCharsets.UTF_8).size <= MAX_PLAYLIST_BYTES) {
+            "Die M3U-Datei ist größer als 5 MB."
+        }
+        val lines = content.removePrefix("\uFEFF").lineSequence().map(String::trim).toList()
+        require(lines.any { it.equals("#EXTM3U", ignoreCase = true) }) {
+            "Die Datei enthält keinen gültigen M3U-Playlist-Kopf."
+        }
+        require(lines.none { it.startsWith("#EXT-X-", ignoreCase = true) }) {
+            "HLS-Videostream-Playlists werden nicht als Radiolisten importiert."
+        }
+        var pendingName: String? = null
+        var pendingGenre: String? = null
+        var playlistName = fallbackName.trim().ifBlank { "Radio-Playlist" }
+        val stations = linkedMapOf<String, ImportedRadioStation>()
+        lines.forEach { line ->
+            when {
+                line.startsWith("#PLAYLIST:", ignoreCase = true) ->
+                    playlistName = line.substringAfter(':').trim().take(100).ifBlank { playlistName }
+                line.startsWith("#EXTINF:", ignoreCase = true) -> {
+                    val info = line.substringAfter(':')
+                    pendingName = info.substringAfter(',', "").trim()
+                        .ifBlank { extractAttribute(info, "tvg-name") ?: "Unbenannter Sender" }.take(100)
+                    pendingGenre = extractAttribute(info, "group-title")
+                }
+                line.isNotEmpty() && !line.startsWith("#") -> {
+                    val resolved = runCatching { URI(playlistUrl).resolve(line).toString() }.getOrNull()
+                    if (resolved != null && RadioStreamUrl.isSupported(resolved)) {
+                        val name = pendingName?.takeIf(String::isNotBlank)
+                            ?: resolved.substringAfterLast('/').substringBefore('?').take(100).ifBlank { "Radiosender" }
+                        stations[resolved] = ImportedRadioStation(name, resolved, pendingGenre)
+                    }
+                    pendingName = null
+                    pendingGenre = null
+                }
+            }
+        }
+        require(stations.isNotEmpty()) { "In der M3U-Datei wurden keine gültigen HTTP-/HTTPS-Radiosender gefunden." }
+        return ParsedM3uPlaylist(playlistName, stations.values.toList())
+    }
+
+    private fun extractAttribute(info: String, attribute: String): String? {
+        val regex = Regex("""(?:^|\\s)${Regex.escape(attribute)}="([^"]*)"""", RegexOption.IGNORE_CASE)
+        return regex.find(info)?.groupValues?.getOrNull(1)?.trim()?.takeIf(String::isNotEmpty)
+    }
+
+    const val MAX_PLAYLIST_BYTES = 5 * 1024 * 1024
+}
+
+/** Small bounded HTTP client; caller must enforce the current network/data policy before calling. */
+object RadioM3uDownloader {
+    fun download(url: String): String {
+        require(RadioStreamUrl.isSupported(url)) { "Ungültige M3U-Playlist-Adresse." }
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = true
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Accept", "audio/x-mpegurl, application/vnd.apple.mpegurl, text/plain, */*")
+            connection.setRequestProperty("User-Agent", "EntenMusic/0.2")
+            connection.connect()
+            val status = connection.responseCode
+            require(status in 200..299) { "Playlist-Server antwortet mit HTTP $status." }
+            val length = connection.contentLengthLong
+            require(length <= RadioM3uParser.MAX_PLAYLIST_BYTES || length < 0L) {
+                "Die M3U-Datei ist größer als 5 MB."
+            }
+            val output = StringBuilder()
+            connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
+                val buffer = CharArray(8192)
+                var total = 0
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= RadioM3uParser.MAX_PLAYLIST_BYTES) { "Die M3U-Datei ist größer als 5 MB." }
+                    output.append(buffer, 0, count)
+                }
+            }
+            return output.toString()
+        } finally {
+            connection.disconnect()
+        }
+    }
+}

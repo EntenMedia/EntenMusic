@@ -30,6 +30,19 @@ data class RadioSongRanking(
     val lastHeardAt: Long
 )
 
+data class RadioPlaylistSource(
+    val id: Long,
+    val name: String,
+    val url: String,
+    val lastUpdatedAt: Long?
+)
+
+data class ImportedRadioStation(
+    val name: String,
+    val streamUrl: String,
+    val genre: String?
+)
+
 /** Stable media-id namespace used to keep radio streams out of music history. */
 object RadioMediaId {
     private const val PREFIX = "radio:"
@@ -103,6 +116,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX index_radio_airplay_observed ON radio_airplay(observed_at, title, artist)")
+        createPlaylistSourceTable(db)
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -114,6 +128,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE radio_stations ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 3) createPlaylistSourceTable(db)
     }
 
     fun addOrUpdateStation(name: String, streamUrl: String, genre: String? = null): Long {
@@ -152,6 +167,74 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             }
         }
         return result
+    }
+
+    fun getPlaylistSources(): List<RadioPlaylistSource> {
+        val result = mutableListOf<RadioPlaylistSource>()
+        readableDatabase.query(
+            "radio_playlist_sources", arrayOf("id", "name", "url", "last_updated_at"),
+            null, null, null, null, "name COLLATE NOCASE"
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += RadioPlaylistSource(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2),
+                if (cursor.isNull(3)) null else cursor.getLong(3)
+            )
+        }
+        return result
+    }
+
+    fun savePlaylistSource(name: String, url: String, updatedAt: Long = System.currentTimeMillis()): Long {
+        val cleanName = name.trim().take(100).ifBlank { "Radio-Playlist" }
+        val cleanUrl = url.trim()
+        require(RadioStreamUrl.isSupported(cleanUrl)) { "Ungültige M3U-Playlist-Adresse." }
+        val values = ContentValues().apply {
+            put("name", cleanName)
+            put("url", cleanUrl)
+            put("last_updated_at", updatedAt)
+        }
+        val inserted = writableDatabase.insertWithOnConflict(
+            "radio_playlist_sources", null, values, SQLiteDatabase.CONFLICT_IGNORE
+        )
+        if (inserted != -1L) return inserted
+        writableDatabase.update("radio_playlist_sources", values, "url = ?", arrayOf(cleanUrl))
+        return readableDatabase.query(
+            "radio_playlist_sources", arrayOf("id"), "url = ?", arrayOf(cleanUrl),
+            null, null, null
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
+    }
+
+    fun markPlaylistSourceUpdated(url: String, updatedAt: Long = System.currentTimeMillis()) {
+        val values = ContentValues().apply { put("last_updated_at", updatedAt) }
+        writableDatabase.update("radio_playlist_sources", values, "url = ?", arrayOf(url))
+    }
+
+    fun importStations(stations: List<ImportedRadioStation>): Int {
+        val db = writableDatabase
+        var imported = 0
+        db.beginTransaction()
+        try {
+            stations.forEach { station ->
+                val name = station.name.trim().take(100)
+                val url = station.streamUrl.trim()
+                if (name.isEmpty() || !RadioStreamUrl.isSupported(url)) return@forEach
+                val values = ContentValues().apply {
+                    put("name", name)
+                    put("stream_url", url)
+                    put("genre", station.genre?.trim()?.take(60)?.takeIf(String::isNotEmpty))
+                    put("added_at", System.currentTimeMillis())
+                    put("is_hidden", 0)
+                }
+                val inserted = db.insertWithOnConflict(
+                    "radio_stations", null, values, SQLiteDatabase.CONFLICT_IGNORE
+                )
+                if (inserted != -1L) imported++
+                else db.update("radio_stations", values, "stream_url = ?", arrayOf(url))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return imported
     }
 
     fun setFavorite(stationId: Long, favorite: Boolean) {
@@ -341,8 +424,19 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             null, null, null
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
 
+    private fun createPlaylistSourceTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS radio_playlist_sources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL UNIQUE,
+                last_updated_at INTEGER
+            )
+        """.trimIndent())
+    }
+
     companion object {
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
     }
 }
 

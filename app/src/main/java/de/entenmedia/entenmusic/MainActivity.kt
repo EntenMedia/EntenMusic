@@ -124,6 +124,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var radioDatabase: RadioDatabase
     private var radioStations by mutableStateOf<List<de.entenmedia.entenmusic.data.RadioStation>>(emptyList())
     private var blockM3uRefreshOnMobileData by mutableStateOf(true)
+    private var radioPlaylistStatus by mutableStateOf("Noch keine M3U-Playlist importiert.")
+    private var radioPlaylistBusy by mutableStateOf(false)
     private var radioPeriod by mutableStateOf(GenrePeriod.WEEK)
     private var radioStationRankings by mutableStateOf<List<RadioStationRanking>>(emptyList())
     private var radioSongRankings by mutableStateOf<List<RadioSongRanking>>(emptyList())
@@ -446,6 +448,10 @@ class MainActivity : ComponentActivity() {
                 libraryTracks = libraryTracks,
                 radioStations = radioStations,
                 blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
+                radioPlaylistStatus = radioPlaylistStatus,
+                radioPlaylistBusy = radioPlaylistBusy,
+                onImportM3uPlaylist = ::importM3uPlaylist,
+                onRefreshM3uPlaylists = ::refreshM3uPlaylists,
                 onBlockM3uRefreshOnMobileDataChanged = ::updateM3uRefreshMobileDataSetting,
                 onRefreshRadio = ::refreshRadioStations,
                 onAddRadioStation = ::addRadioStation,
@@ -563,6 +569,73 @@ class MainActivity : ComponentActivity() {
         val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
         val isCellular = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         return RadioPlaylistRefreshPolicy.shouldRefresh(isCellular, blockM3uRefreshOnMobileData)
+    }
+
+    private fun importM3uPlaylist(name: String, url: String) {
+        if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
+        if (!mayRefreshM3uPlaylistsNow()) {
+            radioPlaylistStatus = "Import pausiert: Über mobile Daten sind M3U-Aktualisierungen deaktiviert."
+            return
+        }
+        val database = radioDatabase
+        radioPlaylistBusy = true
+        radioPlaylistStatus = "M3U-Playlist wird geladen …"
+        lifecycleScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = de.entenmedia.entenmusic.data.RadioM3uDownloader.download(url)
+                    val parsed = de.entenmedia.entenmusic.data.RadioM3uParser.parse(text, url, name)
+                    database.importStations(parsed.stations)
+                    database.savePlaylistSource(name.ifBlank { parsed.name }, url)
+                    parsed.stations.size
+                }
+            }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = result.fold(
+                    { "Playlist importiert: ${it} Sender verarbeitet." },
+                    { "M3U-Import fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}" }
+                )
+                refreshRadioStations()
+            }
+            radioPlaylistBusy = false
+        }
+    }
+
+    private fun refreshM3uPlaylists() {
+        if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
+        if (!mayRefreshM3uPlaylistsNow()) {
+            radioPlaylistStatus = "Aktualisierung gesperrt: M3U-Listen werden über mobile Daten nicht geladen."
+            return
+        }
+        val database = radioDatabase
+        radioPlaylistBusy = true
+        lifecycleScope.launch {
+            val sources = withContext(Dispatchers.IO) { database.getPlaylistSources() }
+            if (sources.isEmpty()) {
+                radioPlaylistStatus = "Noch keine M3U-Playlist gespeichert. Bitte zuerst eine Playlist importieren."
+                radioPlaylistBusy = false
+                return@launch
+            }
+            var processed = 0
+            var failures = 0
+            sources.forEach { source ->
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val text = de.entenmedia.entenmusic.data.RadioM3uDownloader.download(source.url)
+                        val parsed = de.entenmedia.entenmusic.data.RadioM3uParser.parse(text, source.url, source.name)
+                        database.importStations(parsed.stations)
+                        database.markPlaylistSourceUpdated(source.url)
+                        parsed.stations.size
+                    }
+                }
+                if (result.isSuccess) processed += result.getOrDefault(0) else failures++
+            }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = "M3U-Aktualisierung abgeschlossen: $processed Sender verarbeitet, $failures Playlist(en) mit Fehler."
+                refreshRadioStations()
+            }
+            radioPlaylistBusy = false
+        }
     }
 
     private fun refreshRadioStations() {
@@ -1225,6 +1298,10 @@ private fun EntenMusicApp(
     radioStations: List<de.entenmedia.entenmusic.data.RadioStation>,
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
+    radioPlaylistStatus: String,
+    radioPlaylistBusy: Boolean,
+    onImportM3uPlaylist: (String, String) -> Unit,
+    onRefreshM3uPlaylists: () -> Unit,
     onRefreshRadio: () -> Unit,
     onAddRadioStation: (String, String, String?) -> Unit,
     onToggleRadioFavorite: (Long, Boolean) -> Unit,
@@ -1341,6 +1418,10 @@ private fun EntenMusicApp(
                         AppTab.RADIO -> RadioContent(
                             stations = radioStations,
                             blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
+                            radioPlaylistStatus = radioPlaylistStatus,
+                            radioPlaylistBusy = radioPlaylistBusy,
+                            onImportM3uPlaylist = onImportM3uPlaylist,
+                            onRefreshM3uPlaylists = onRefreshM3uPlaylists,
                             onBlockM3uRefreshOnMobileDataChanged = onBlockM3uRefreshOnMobileDataChanged,
                             onRefresh = onRefreshRadio,
                             onAddStation = onAddRadioStation,
@@ -2166,6 +2247,10 @@ private fun RadioContent(
     stations: List<de.entenmedia.entenmusic.data.RadioStation>,
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
+    radioPlaylistStatus: String,
+    radioPlaylistBusy: Boolean,
+    onImportM3uPlaylist: (String, String) -> Unit,
+    onRefreshM3uPlaylists: () -> Unit,
     onRefresh: () -> Unit,
     onAddStation: (String, String, String?) -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
@@ -2181,6 +2266,7 @@ private fun RadioContent(
     var search by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Alle") }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showM3uDialog by remember { mutableStateOf(false) }
     val genres = listOf("Alle", "Pop", "Rock", "Schlager", "Oldies", "Dance", "Klassik", "News", "Sonstiges")
     val visibleStations = stations.filter { station ->
         val matchesSearch = search.isBlank() ||
@@ -2232,9 +2318,20 @@ private fun RadioContent(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("M3U-Playlist-Verwaltung", style = MaterialTheme.typography.titleMedium)
+                Text(radioPlaylistStatus, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { showM3uDialog = true }, enabled = !radioPlaylistBusy) { Text("M3U importieren") }
+                    TextButton(onClick = onRefreshM3uPlaylists, enabled = !radioPlaylistBusy) { Text("M3U aktualisieren") }
+                }
+                if (radioPlaylistBusy) Text("Bitte warten …", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { showAddDialog = true }) { Text("Sender hinzufügen") }
-            TextButton(onClick = onRefresh) { Text("Aktualisieren") }
+            TextButton(onClick = onRefresh) { Text("Senderliste aktualisieren") }
         }
         Text("Genres", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2313,6 +2410,32 @@ private fun RadioContent(
                 }
             }
         }
+    }
+    if (showM3uDialog) {
+        var name by remember { mutableStateOf("") }
+        var url by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showM3uDialog = false },
+            title = { Text("M3U-Radioliste importieren") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it.take(100) }, label = { Text("Listenname (optional)") }, singleLine = true)
+                    OutlinedTextField(value = url, onValueChange = { url = it.take(500) }, label = { Text("M3U-URL (HTTP/HTTPS)") }, singleLine = true)
+                    Text("Unterstützt werden Extended-M3U-Radiolisten bis 5 MB. HLS-Videoplaylists werden nicht importiert.", style = MaterialTheme.typography.bodySmall)
+                    Text("Der Mobilfunk-Datenschutz wird vor jedem Download geprüft.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onImportM3uPlaylist(name, url)
+                        showM3uDialog = false
+                    },
+                    enabled = de.entenmedia.entenmusic.data.RadioStreamUrl.isSupported(url) && !radioPlaylistBusy
+                ) { Text("Importieren") }
+            },
+            dismissButton = { TextButton(onClick = { showM3uDialog = false }) { Text("Abbrechen") } }
+        )
     }
     if (showAddDialog) {
         var name by remember { mutableStateOf("") }
