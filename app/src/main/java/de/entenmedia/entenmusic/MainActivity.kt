@@ -65,6 +65,8 @@ import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.profile.LocalProfile
 import de.entenmedia.entenmusic.profile.LocalProfileStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -109,11 +111,19 @@ class MainActivity : ComponentActivity() {
     private var selectedTab by mutableStateOf(AppTab.HOME)
 
     private var lastRecordedPlaybackMediaId: String? = null
+    private var pendingPlaybackMediaId: String? = null
+    private var pendingPlaybackRecordJob: Job? = null
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
-            if (playing) recordCurrentTrackPlayback()
+            if (playing) {
+                scheduleCurrentTrackPlaybackRecord()
+            } else {
+                pendingPlaybackRecordJob?.cancel()
+                pendingPlaybackRecordJob = null
+                pendingPlaybackMediaId = null
+            }
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -123,6 +133,9 @@ class MainActivity : ComponentActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             selectedTitle = mediaItem?.mediaMetadata?.title?.toString()
                 ?: "Unbekannter Titel"
+            pendingPlaybackRecordJob?.cancel()
+            pendingPlaybackRecordJob = null
+            pendingPlaybackMediaId = null
             lastRecordedPlaybackMediaId = null
             if (
                 repeatSelection == RepeatSelection.TRACK_ONCE &&
@@ -132,19 +145,40 @@ class MainActivity : ComponentActivity() {
                 oneTimeRepeatPending = false
                 mediaController?.repeatMode = Player.REPEAT_MODE_OFF
             }
-            recordCurrentTrackPlayback()
+            scheduleCurrentTrackPlaybackRecord()
         }
     }
 
-    private fun recordCurrentTrackPlayback() {
+    private fun scheduleCurrentTrackPlaybackRecord() {
         val controller = mediaController ?: return
         if (!controller.isPlaying) return
         val mediaItem = controller.currentMediaItem ?: return
         val uri = mediaItem.localConfiguration?.uri ?: return
         val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
-        if (lastRecordedPlaybackMediaId == mediaId) return
-        lastRecordedPlaybackMediaId = mediaId
-        recordTrackPlayback(uri.toString())
+        if (lastRecordedPlaybackMediaId == mediaId || pendingPlaybackMediaId == mediaId) return
+
+        pendingPlaybackMediaId = mediaId
+        pendingPlaybackRecordJob?.cancel()
+        pendingPlaybackRecordJob = lifecycleScope.launch {
+            delay(5_000)
+            val currentController = mediaController
+            val currentItem = currentController?.currentMediaItem
+            val currentMediaId = currentItem?.mediaId
+                ?.ifBlank { currentItem.localConfiguration?.uri?.toString().orEmpty() }
+            if (
+                currentController?.isPlaying == true &&
+                currentMediaId == mediaId &&
+                pendingPlaybackMediaId == mediaId
+            ) {
+                lastRecordedPlaybackMediaId = mediaId
+                val currentUri = currentItem?.localConfiguration?.uri
+                if (currentUri != null) recordTrackPlayback(currentUri.toString())
+            }
+            if (pendingPlaybackMediaId == mediaId) {
+                pendingPlaybackMediaId = null
+                pendingPlaybackRecordJob = null
+            }
+        }
     }
 
     private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
