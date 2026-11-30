@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
         val mediaItem = controller.currentMediaItem ?: return
         val uri = mediaItem.localConfiguration?.uri ?: return
         val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
+        val recordingProfileId = activeProfileId
         if (lastRecordedPlaybackMediaId == mediaId || pendingPlaybackMediaId == mediaId) return
 
         pendingPlaybackMediaId = mediaId
@@ -167,6 +168,7 @@ class MainActivity : ComponentActivity() {
                 ?.ifBlank { currentItem.localConfiguration?.uri?.toString().orEmpty() }
             if (
                 recordListeningHistory &&
+                activeProfileId == recordingProfileId &&
                 currentController?.isPlaying == true &&
                 currentMediaId == mediaId &&
                 pendingPlaybackMediaId == mediaId
@@ -423,6 +425,14 @@ class MainActivity : ComponentActivity() {
     private fun refreshActiveProfile() {
         profiles = profileStore.getProfiles()
         val active = profileStore.getActiveProfile()
+        val profileChanged = databaseProfileId != null && databaseProfileId != active.id
+        if (profileChanged) {
+            // A five-second playback threshold must belong entirely to one profile.
+            pendingPlaybackRecordJob?.cancel()
+            pendingPlaybackRecordJob = null
+            pendingPlaybackMediaId = null
+            lastRecordedPlaybackMediaId = null
+        }
         activeProfileId = active.id
         profileName = active.name
         maxAgeRating = active.maxAgeRating
@@ -433,6 +443,9 @@ class MainActivity : ComponentActivity() {
             refreshLibrary()
             refreshPlaylists()
             refreshListeningStats()
+        }
+        if (profileChanged && mediaController?.isPlaying == true) {
+            scheduleCurrentTrackPlaybackRecord()
         }
     }
 
