@@ -588,6 +588,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun exportRadioStationListBackup(listId: Long, listName: String) {
+        if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
+        val database = radioDatabase
+        radioPlaylistBusy = true
+        radioPlaylistStatus = "Sicherung der Liste wird vorbereitet …"
+        lifecycleScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    RadioStationBackupCodec.encode(database.createStationListBackup(listId))
+                }
+            }
+            if (database === radioDatabase) {
+                result.fold(
+                    onSuccess = { content ->
+                        pendingRadioStationListsBackupContent = content
+                        radioPlaylistStatus = "Speicherort für „$listName“ auswählen."
+                        val safeName = listName.lowercase()
+                            .replace(Regex("[^a-z0-9äöüß]+"), "-")
+                            .trim('-')
+                            .take(40)
+                            .ifBlank { "senderliste" }
+                        createRadioStationListsBackup.launch("entenmusic-$safeName.json")
+                    },
+                    onFailure = {
+                        radioPlaylistStatus = "Sicherung fehlgeschlagen: ${RadioM3uErrorMessage.format(it)}"
+                    }
+                )
+            }
+            radioPlaylistBusy = false
+        }
+    }
+
     private fun exportRadioStations(favoritesOnly: Boolean) {
         if (radioStations.isEmpty()) {
             radioPlaylistStatus = "Es sind keine Radiosender zum Exportieren vorhanden."
@@ -679,6 +711,7 @@ class MainActivity : ComponentActivity() {
                 onExportRadioStations = ::exportRadioStations,
                 onImportRadioM3uBackup = ::chooseRadioM3uBackup,
                 onExportRadioStationListsBackup = ::exportRadioStationListsBackup,
+                onExportRadioStationListBackup = ::exportRadioStationListBackup,
                 onImportRadioStationListsBackup = ::chooseRadioStationListsBackup,
                 radioStationListsBackupPreview = pendingRadioStationListsBackupPreview,
                 onConfirmRadioStationListsBackupRestore = ::confirmRadioStationListsBackupRestore,
@@ -1735,6 +1768,7 @@ private fun EntenMusicApp(
     onExportRadioStations: (Boolean) -> Unit,
     onImportRadioM3uBackup: () -> Unit,
     onExportRadioStationListsBackup: () -> Unit,
+    onExportRadioStationListBackup: (Long, String) -> Unit,
     onImportRadioStationListsBackup: () -> Unit,
     radioStationListsBackupPreview: RadioStationBackupRestorePlan?,
     onConfirmRadioStationListsBackupRestore: () -> Unit,
@@ -1873,6 +1907,7 @@ private fun EntenMusicApp(
                             onExportRadioStations = onExportRadioStations,
                             onImportRadioM3uBackup = onImportRadioM3uBackup,
                             onExportRadioStationListsBackup = onExportRadioStationListsBackup,
+                            onExportRadioStationListBackup = onExportRadioStationListBackup,
                             onImportRadioStationListsBackup = onImportRadioStationListsBackup,
                             radioStationListsBackupPreview = radioStationListsBackupPreview,
                             onConfirmRadioStationListsBackupRestore = onConfirmRadioStationListsBackupRestore,
@@ -2720,6 +2755,7 @@ private fun RadioContent(
     onExportRadioStations: (Boolean) -> Unit,
     onImportRadioM3uBackup: () -> Unit,
     onExportRadioStationListsBackup: () -> Unit,
+    onExportRadioStationListBackup: (Long, String) -> Unit,
     onImportRadioStationListsBackup: () -> Unit,
     radioStationListsBackupPreview: RadioStationBackupRestorePlan?,
     onConfirmRadioStationListsBackupRestore: () -> Unit,
@@ -2803,6 +2839,10 @@ private fun RadioContent(
                 stationLists.forEach { list ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(list.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(
+                            onClick = { onExportRadioStationListBackup(list.id, list.name) },
+                            enabled = !radioPlaylistBusy
+                        ) { Text("Sichern") }
                         TextButton(onClick = { stationListToRename = list; editedStationListName = list.name }) { Text("Umbenennen") }
                         TextButton(onClick = { stationListToDelete = list }) { Text("Löschen") }
                     }

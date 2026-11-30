@@ -236,6 +236,12 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         )
     }
 
+    fun createStationListBackup(listId: Long): RadioStationBackup {
+        val list = getStationLists().firstOrNull { it.id == listId }
+            ?: error("Die Senderliste wurde nicht gefunden.")
+        return RadioStationBackupSelection.singleList(createStationBackup(), list.name)
+    }
+
     fun previewStationBackup(backup: RadioStationBackup): RadioStationBackupPreview {
         val existingStationIdsByUrl = linkedMapOf<String, Long>()
         readableDatabase.query(

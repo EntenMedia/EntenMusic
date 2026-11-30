@@ -23,6 +23,19 @@ data class RadioStationBackup(
     val lists: List<RadioStationBackupList>
 )
 
+object RadioStationBackupSelection {
+    fun singleList(backup: RadioStationBackup, listName: String): RadioStationBackup {
+        val selected = backup.lists.firstOrNull { it.name.equals(listName, ignoreCase = true) }
+            ?: error("Die Senderliste wurde nicht gefunden.")
+        val selectedStations = backup.stations.filter { it.streamUrl in selected.stationUrls }
+        val availableUrls = selectedStations.map { it.streamUrl }.toSet()
+        return RadioStationBackup(
+            stations = selectedStations,
+            lists = listOf(selected.copy(stationUrls = selected.stationUrls.intersect(availableUrls)))
+        )
+    }
+}
+
 data class RadioStationBackupImportReport(
     val stationsAdded: Int,
     val stationsUpdated: Int,

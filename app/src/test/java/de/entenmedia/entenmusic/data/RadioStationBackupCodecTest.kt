@@ -63,6 +63,32 @@ class RadioStationBackupCodecTest {
         assertThrows(IllegalArgumentException::class.java) { RadioStationBackupCodec.parse(duplicateStations) }
     }
 
+    @Test fun singleListBackupContainsOnlySelectedListAndItsStations() {
+        val source = RadioStationBackup(
+            stations = listOf(
+                RadioStationBackupStation("Rock", "https://radio.example/rock", "Rock", true),
+                RadioStationBackupStation("Pop", "https://radio.example/pop", "Pop", false),
+                RadioStationBackupStation("Jazz", "https://radio.example/jazz", "Jazz", false)
+            ),
+            lists = listOf(
+                RadioStationBackupList("Rock Mix", setOf("https://radio.example/rock", "https://radio.example/pop")),
+                RadioStationBackupList("Jazz Mix", setOf("https://radio.example/jazz"))
+            )
+        )
+        val selected = RadioStationBackupSelection.singleList(source, "rock mix")
+        assertEquals(listOf("Rock", "Pop"), selected.stations.map { it.name })
+        assertEquals(listOf("Rock Mix"), selected.lists.map { it.name })
+        assertEquals(setOf("https://radio.example/rock", "https://radio.example/pop"), selected.lists.single().stationUrls)
+        assertEquals(selected, RadioStationBackupCodec.parse(RadioStationBackupCodec.encode(selected)))
+    }
+
+    @Test fun singleListBackupSupportsAnEmptyList() {
+        val source = RadioStationBackup(sample.stations, listOf(RadioStationBackupList("Leer", emptySet())))
+        val selected = RadioStationBackupSelection.singleList(source, "Leer")
+        assertTrue(selected.stations.isEmpty())
+        assertTrue(selected.lists.single().stationUrls.isEmpty())
+    }
+
     @Test fun restorePreviewCountsAddsUpdatesAndListMembershipMerges() {
         val backup = RadioStationBackup(
             stations = listOf(
