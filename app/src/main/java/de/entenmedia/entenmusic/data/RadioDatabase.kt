@@ -57,6 +57,25 @@ object RadioMediaId {
     fun isRadio(mediaId: String): Boolean = mediaId.startsWith(PREFIX)
 }
 
+data class RadioStationInput(val name: String, val streamUrl: String, val genre: String?)
+
+/** Normalizes and validates editable station details before they reach the database. */
+object RadioStationInputValidator {
+    fun normalize(name: String, streamUrl: String, genre: String?): RadioStationInput {
+        val cleanName = name.trim().take(100)
+        val cleanUrl = streamUrl.trim()
+        require(cleanName.isNotEmpty()) { "Sendername darf nicht leer sein." }
+        require(RadioStreamUrl.isSupported(cleanUrl)) {
+            "Es werden nur gültige HTTP- oder HTTPS-Streamadressen unterstützt."
+        }
+        return RadioStationInput(
+            name = cleanName,
+            streamUrl = cleanUrl,
+            genre = genre?.trim()?.take(60)?.takeIf(String::isNotEmpty)
+        )
+    }
+}
+
 /** Validation shared by station entry and import flows. Only network stream URLs are accepted. */
 object RadioStreamUrl {
     fun isSupported(value: String): Boolean {
@@ -252,6 +271,29 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             db.endTransaction()
         }
         return imported
+    }
+
+    /**
+     * Updates only editable catalogue fields. Favorite state and all listening/airplay rows
+     * remain attached to the station id, even when its stream URL changes.
+     */
+    fun updateStation(stationId: Long, name: String, streamUrl: String, genre: String?) {
+        val input = RadioStationInputValidator.normalize(name, streamUrl, genre)
+        val duplicateExists = readableDatabase.query(
+            "radio_stations", arrayOf("id"), "stream_url = ? AND id != ?",
+            arrayOf(input.streamUrl, stationId.toString()), null, null, null
+        ).use { it.moveToFirst() }
+        require(!duplicateExists) { "Diese Streamadresse ist bereits bei einem anderen Sender gespeichert." }
+
+        val values = ContentValues().apply {
+            put("name", input.name)
+            put("stream_url", input.streamUrl)
+            if (input.genre == null) putNull("genre") else put("genre", input.genre)
+        }
+        val updated = writableDatabase.update(
+            "radio_stations", values, "id = ? AND is_hidden = 0", arrayOf(stationId.toString())
+        )
+        check(updated == 1) { "Der Sender wurde nicht gefunden oder ist nicht mehr verfügbar." }
     }
 
     fun setFavorite(stationId: Long, favorite: Boolean) {

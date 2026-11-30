@@ -468,6 +468,7 @@ class MainActivity : ComponentActivity() {
                 onBlockM3uRefreshOnMobileDataChanged = ::updateM3uRefreshMobileDataSetting,
                 onRefreshRadio = ::refreshRadioStations,
                 onAddRadioStation = ::addRadioStation,
+                onEditRadioStation = ::editRadioStation,
                 onToggleRadioFavorite = ::toggleRadioFavorite,
                 onDeleteRadioStation = ::deleteRadioStation,
                 onPlayRadioStation = ::playRadioStation,
@@ -749,6 +750,23 @@ class MainActivity : ComponentActivity() {
                 withContext(Dispatchers.IO) { database.addOrUpdateStation(name, url, genre) }
             }
             if (result.isSuccess && database === radioDatabase) refreshRadioStations()
+        }
+    }
+
+    private fun editRadioStation(stationId: Long, name: String, url: String, genre: String?) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { database.updateStation(stationId, name, url, genre) }
+            }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = result.fold(
+                    { "Senderdaten gespeichert. Favoriten und Hörstatistiken bleiben erhalten." },
+                    { "Sender konnte nicht gespeichert werden: ${it.message ?: "Unbekannter Fehler"}" }
+                )
+                refreshRadioStations()
+            }
         }
     }
 
@@ -1409,6 +1427,7 @@ private fun EntenMusicApp(
     onDeleteM3uPlaylistSource: (Long) -> Unit,
     onRefreshRadio: () -> Unit,
     onAddRadioStation: (String, String, String?) -> Unit,
+    onEditRadioStation: (Long, String, String, String?) -> Unit,
     onToggleRadioFavorite: (Long, Boolean) -> Unit,
     onDeleteRadioStation: (Long) -> Unit,
     onPlayRadioStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
@@ -1534,6 +1553,7 @@ private fun EntenMusicApp(
                             onBlockM3uRefreshOnMobileDataChanged = onBlockM3uRefreshOnMobileDataChanged,
                             onRefresh = onRefreshRadio,
                             onAddStation = onAddRadioStation,
+                            onEditStation = onEditRadioStation,
                             onToggleFavorite = onToggleRadioFavorite,
                             onDeleteStation = onDeleteRadioStation,
                             onPlayStation = onPlayRadioStation,
@@ -2366,6 +2386,7 @@ private fun RadioContent(
     onDeleteM3uPlaylistSource: (Long) -> Unit,
     onRefresh: () -> Unit,
     onAddStation: (String, String, String?) -> Unit,
+    onEditStation: (Long, String, String, String?) -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
     onDeleteStation: (Long) -> Unit,
     onPlayStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
@@ -2381,6 +2402,7 @@ private fun RadioContent(
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf(RadioStationSortOrder.NAME) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var stationToEdit by remember { mutableStateOf<RadioStation?>(null) }
     var showM3uDialog by remember { mutableStateOf(false) }
     var sourceToRename by remember { mutableStateOf<RadioPlaylistSource?>(null) }
     var sourceToDelete by remember { mutableStateOf<RadioPlaylistSource?>(null) }
@@ -2593,12 +2615,62 @@ private fun RadioContent(
                         Text(station.streamUrl, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { onPlayStation(station) }) { Text("Abspielen") }
+                            TextButton(onClick = { stationToEdit = station }) { Text("Bearbeiten") }
                             TextButton(onClick = { onDeleteStation(station.id) }) { Text("Entfernen") }
                         }
                     }
                 }
             }
         }
+    }
+    stationToEdit?.let { station ->
+        var editedName by remember(station.id) { mutableStateOf(station.name) }
+        var editedUrl by remember(station.id) { mutableStateOf(station.streamUrl) }
+        var editedGenre by remember(station.id) { mutableStateOf(station.genre.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { stationToEdit = null },
+            title = { Text("Webradiosender bearbeiten") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editedName,
+                        onValueChange = { editedName = it.take(100) },
+                        label = { Text("Sendername") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editedGenre,
+                        onValueChange = { editedGenre = it.take(60) },
+                        label = { Text("Genre (optional)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = editedUrl,
+                        onValueChange = { editedUrl = it.take(500) },
+                        label = { Text("Stream-URL (HTTP/HTTPS)") },
+                        singleLine = true
+                    )
+                    Text(
+                        "Beim Ändern bleiben Favorit und bisherige Hörstatistiken erhalten.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEditStation(station.id, editedName, editedUrl, editedGenre)
+                        stationToEdit = null
+                    },
+                    enabled = editedName.trim().isNotEmpty() &&
+                        de.entenmedia.entenmusic.data.RadioStreamUrl.isSupported(editedUrl) &&
+                        (editedName.trim() != station.name ||
+                            editedUrl.trim() != station.streamUrl ||
+                            editedGenre.trim() != station.genre.orEmpty())
+                ) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(onClick = { stationToEdit = null }) { Text("Abbrechen") } }
+        )
     }
     sourceToRename?.let { source ->
         var editedName by remember(source.id) { mutableStateOf(source.name) }

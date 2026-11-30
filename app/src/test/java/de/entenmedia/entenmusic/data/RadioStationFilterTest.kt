@@ -54,3 +54,31 @@ class RadioStationSorterTest {
         assertEquals(listOf(1L, 2L, 3L), RadioStationSorter.sort(stations, RadioStationSortOrder.RECENTLY_HEARD, recent).map { it.id })
     }
 }
+
+
+class RadioStationInputValidatorTest {
+    @Test fun trimsAndLimitsEditableStationDetails() {
+        val input = RadioStationInputValidator.normalize(
+            "  Rock Radio  ", " https://radio.example/live ", "  Classic Rock  "
+        )
+        assertEquals("Rock Radio", input.name)
+        assertEquals("https://radio.example/live", input.streamUrl)
+        assertEquals("Classic Rock", input.genre)
+    }
+
+    @Test fun blankGenreBecomesNull() {
+        val input = RadioStationInputValidator.normalize(
+            "Radio", "https://radio.example/live", "   "
+        )
+        assertEquals(null, input.genre)
+    }
+
+    @Test fun rejectsBlankNameAndUnsupportedStreamUrl() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            RadioStationInputValidator.normalize(" ", "https://radio.example/live", "Rock")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            RadioStationInputValidator.normalize("Radio", "file:///tmp/radio", "Rock")
+        }
+    }
+}
