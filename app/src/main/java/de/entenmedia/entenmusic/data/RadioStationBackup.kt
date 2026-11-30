@@ -54,10 +54,24 @@ data class RadioStationBackupPreview(
     val membershipsWithoutStation: Int
 )
 
-data class RadioStationBackupRestorePlan(
-    val backup: RadioStationBackup,
+data class RadioStationBackupTargetOption(
+    val name: String,
     val preview: RadioStationBackupPreview
 )
+
+data class RadioStationBackupRestorePlan(
+    val backup: RadioStationBackup,
+    val preview: RadioStationBackupPreview,
+    val targetOptions: List<RadioStationBackupTargetOption> = emptyList()
+)
+
+object RadioStationBackupRetargeting {
+    fun singleList(backup: RadioStationBackup, targetName: String): RadioStationBackup {
+        require(backup.lists.size == 1) { "Nur einzelne Senderlisten können einem anderen Ziel zugeordnet werden." }
+        val cleanName = RadioStationListNamePolicy.normalize(targetName)
+        return backup.copy(lists = listOf(backup.lists.single().copy(name = cleanName)))
+    }
+}
 
 object RadioStationBackupPreviewSummary {
     fun format(preview: RadioStationBackupPreview): String =
@@ -72,16 +86,20 @@ object RadioStationBackupPreviewPlanner {
     fun create(
         backup: RadioStationBackup,
         existingStationIdsByUrl: Map<String, Long>,
-        existingLists: List<RadioStationList>
+        existingLists: List<RadioStationList>,
+        targetListName: String? = null
     ): RadioStationBackupPreview {
-        val backupUrls = backup.stations.map { it.streamUrl.trim() }.toSet()
+        val plannedBackup = if (targetListName != null && backup.lists.size == 1) {
+            RadioStationBackupRetargeting.singleList(backup, targetListName)
+        } else backup
+        val backupUrls = plannedBackup.stations.map { it.streamUrl.trim() }.toSet()
         val existingListsByName = existingLists.associateBy { it.name.lowercase(java.util.Locale.ROOT) }
         var membershipsToAdd = 0
         var membershipsAlreadyPresent = 0
         var membershipsWithoutStation = 0
         var listsToAdd = 0
 
-        backup.lists.forEach { list ->
+        plannedBackup.lists.forEach { list ->
             val existingList = existingListsByName[list.name.trim().lowercase(java.util.Locale.ROOT)]
             if (existingList == null) listsToAdd++
             list.stationUrls.forEach { rawUrl ->
@@ -103,7 +121,7 @@ object RadioStationBackupPreviewPlanner {
 
         val existingCount = backupUrls.count { it in existingStationIdsByUrl }
         return RadioStationBackupPreview(
-            stationsToAdd = (backup.stations.size - existingCount).coerceAtLeast(0),
+            stationsToAdd = (plannedBackup.stations.size - existingCount).coerceAtLeast(0),
             stationsToUpdate = existingCount,
             listsToAdd = listsToAdd,
             listsAlreadyPresent = backup.lists.size - listsToAdd,

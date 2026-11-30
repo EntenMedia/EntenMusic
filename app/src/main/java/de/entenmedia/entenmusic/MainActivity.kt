@@ -516,7 +516,7 @@ class MainActivity : ComponentActivity() {
                         RadioStationBackupFileReader.read(it)
                     } ?: error("Die ausgewählte Datei konnte nicht geöffnet werden.")
                     val backup = RadioStationBackupCodec.parse(text)
-                    RadioStationBackupRestorePlan(backup, database.previewStationBackup(backup))
+                    database.previewStationBackup(backup)
                 }
             }
             if (database === radioDatabase) {
@@ -534,7 +534,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun confirmRadioStationListsBackupRestore() {
+    private fun confirmRadioStationListsBackupRestore(targetListName: String?) {
         val plan = pendingRadioStationListsBackupPreview ?: return
         if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
         val database = radioDatabase
@@ -543,7 +543,7 @@ class MainActivity : ComponentActivity() {
         radioPlaylistStatus = "Senderlisten werden wiederhergestellt …"
         lifecycleScope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) { database.importStationBackup(plan.backup) }
+                withContext(Dispatchers.IO) { database.importStationBackup(plan.backup, targetListName) }
             }
             if (database === radioDatabase) {
                 radioPlaylistStatus = result.fold(
@@ -1771,7 +1771,7 @@ private fun EntenMusicApp(
     onExportRadioStationListBackup: (Long, String) -> Unit,
     onImportRadioStationListsBackup: () -> Unit,
     radioStationListsBackupPreview: RadioStationBackupRestorePlan?,
-    onConfirmRadioStationListsBackupRestore: () -> Unit,
+    onConfirmRadioStationListsBackupRestore: (String?) -> Unit,
     onCancelRadioStationListsBackupRestore: () -> Unit,
     onRefreshM3uPlaylistSource: (RadioPlaylistSource) -> Unit,
     onRenameM3uPlaylistSource: (Long, String) -> Unit,
@@ -2758,7 +2758,7 @@ private fun RadioContent(
     onExportRadioStationListBackup: (Long, String) -> Unit,
     onImportRadioStationListsBackup: () -> Unit,
     radioStationListsBackupPreview: RadioStationBackupRestorePlan?,
-    onConfirmRadioStationListsBackupRestore: () -> Unit,
+    onConfirmRadioStationListsBackupRestore: (String?) -> Unit,
     onCancelRadioStationListsBackupRestore: () -> Unit,
     onRefreshM3uPlaylistSource: (RadioPlaylistSource) -> Unit,
     onRenameM3uPlaylistSource: (Long, String) -> Unit,
@@ -3217,12 +3217,32 @@ private fun RadioContent(
         )
     }
     radioStationListsBackupPreview?.let { restorePlan ->
-        val preview = restorePlan.preview
+        var selectedRestoreTarget by remember(restorePlan) {
+            mutableStateOf(restorePlan.backup.lists.singleOrNull()?.name)
+        }
+        val preview = restorePlan.targetOptions.firstOrNull {
+            it.name.equals(selectedRestoreTarget, ignoreCase = true)
+        }?.preview ?: restorePlan.preview
         AlertDialog(
             onDismissRequest = onCancelRadioStationListsBackupRestore,
             title = { Text("Senderlisten-Sicherung übernehmen?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (restorePlan.targetOptions.isNotEmpty()) {
+                        Text("Ziel der wiederhergestellten Senderliste:")
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            restorePlan.targetOptions.forEach { option ->
+                                FilterChip(
+                                    selected = selectedRestoreTarget.equals(option.name, ignoreCase = true),
+                                    onClick = { selectedRestoreTarget = option.name },
+                                    label = { Text(option.name) }
+                                )
+                            }
+                        }
+                    }
                     Text("Vorschau: ${RadioStationBackupPreviewSummary.format(preview)}")
                     Text(
                         "Vorhandene Sender werden mit Name, Genre und Favoritenstatus aus der Sicherung aktualisiert. " +
@@ -3243,7 +3263,7 @@ private fun RadioContent(
             },
             confirmButton = {
                 TextButton(
-                    onClick = onConfirmRadioStationListsBackupRestore,
+                    onClick = { onConfirmRadioStationListsBackupRestore(selectedRestoreTarget) },
                     enabled = !radioPlaylistBusy
                 ) { Text("Jetzt übernehmen") }
             },

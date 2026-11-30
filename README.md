@@ -72,3 +72,5 @@ Google Home and Amazon Alexa are planned integrations, not implemented features 
 
 - Keep personal listening data local by default and make sync/backup behavior explicit.
 - User age profiles may filter app-displayed content, but must never bypass provider age restrictions or age verification.
+
+- Einzelne JSON-Senderlisten können bei der Wiederherstellung wahlweise unter ihrem ursprünglichen Namen oder in eine bereits vorhandene eigene Senderliste übernommen werden. Die Vorschau wird passend zum gewählten Ziel berechnet; die Übernahme bleibt ausdrücklich bestätigungspflichtig.

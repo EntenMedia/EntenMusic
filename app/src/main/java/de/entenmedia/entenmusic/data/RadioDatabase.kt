@@ -242,7 +242,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         return RadioStationBackupSelection.singleList(createStationBackup(), list.name)
     }
 
-    fun previewStationBackup(backup: RadioStationBackup): RadioStationBackupPreview {
+    fun previewStationBackup(backup: RadioStationBackup): RadioStationBackupRestorePlan {
         val existingStationIdsByUrl = linkedMapOf<String, Long>()
         readableDatabase.query(
             "radio_stations", arrayOf("id", "stream_url"), null, null, null, null, null
@@ -251,14 +251,29 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
                 existingStationIdsByUrl[cursor.getString(1)] = cursor.getLong(0)
             }
         }
-        return RadioStationBackupPreviewPlanner.create(
-            backup = backup,
-            existingStationIdsByUrl = existingStationIdsByUrl,
-            existingLists = getStationLists()
+        val existingLists = getStationLists()
+        val defaultPreview = RadioStationBackupPreviewPlanner.create(
+            backup, existingStationIdsByUrl, existingLists
         )
+        val targetOptions = if (backup.lists.size == 1) {
+            (listOf(backup.lists.single().name) + existingLists.map { it.name })
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .map { name ->
+                    RadioStationBackupTargetOption(
+                        name,
+                        RadioStationBackupPreviewPlanner.create(
+                            backup, existingStationIdsByUrl, existingLists, name
+                        )
+                    )
+                }
+        } else emptyList()
+        return RadioStationBackupRestorePlan(backup, defaultPreview, targetOptions)
     }
 
-    fun importStationBackup(backup: RadioStationBackup): RadioStationBackupImportReport {
+    fun importStationBackup(backup: RadioStationBackup, targetListName: String? = null): RadioStationBackupImportReport {
+        val importBackup = if (targetListName != null && backup.lists.size == 1) {
+            RadioStationBackupRetargeting.singleList(backup, targetListName)
+        } else backup
         val db = writableDatabase
         var added = 0
         var updated = 0
@@ -268,7 +283,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         val stationIdsByUrl = linkedMapOf<String, Long>()
         db.beginTransaction()
         try {
-            backup.stations.forEach { station ->
+            importBackup.stations.forEach { station ->
                 val name = station.name.trim().take(100)
                 val url = station.streamUrl.trim()
                 if (name.isEmpty() || !RadioStreamUrl.isSupported(url)) {
@@ -298,7 +313,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
                 }
                 stationIdsByUrl[url] = id
             }
-            backup.lists.forEach { list ->
+            importBackup.lists.forEach { list ->
                 val name = RadioStationListNamePolicy.normalize(list.name)
                 val existingListId = db.query(
                     "radio_station_lists", arrayOf("id"), "name = ? COLLATE NOCASE",

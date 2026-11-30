@@ -132,6 +132,37 @@ class RadioStationBackupCodecTest {
         )
     }
 
+
+    @Test fun singleListRestoreCanTargetAnotherExistingListAndPreviewChanges() {
+        val backup = RadioStationBackup(
+            stations = listOf(
+                RadioStationBackupStation("Rock", "https://radio.example/rock", "Rock", true),
+                RadioStationBackupStation("Pop", "https://radio.example/pop", "Pop", false)
+            ),
+            lists = listOf(RadioStationBackupList("Alte Liste", setOf("https://radio.example/rock")))
+        )
+        val existing = listOf(RadioStationList(1L, "Ziel Liste", setOf(10L)))
+        val ids = mapOf("https://radio.example/rock" to 10L, "https://radio.example/pop" to 20L)
+        val originalPreview = RadioStationBackupPreviewPlanner.create(backup, ids, existing, "Alte Liste")
+        val targetPreview = RadioStationBackupPreviewPlanner.create(backup, ids, existing, "Ziel Liste")
+        assertEquals(1, originalPreview.listsToAdd)
+        assertEquals(0, targetPreview.listsToAdd)
+        assertEquals(1, targetPreview.listsAlreadyPresent)
+        val retargeted = RadioStationBackupRetargeting.singleList(backup, "Ziel Liste")
+        assertEquals("Ziel Liste", retargeted.lists.single().name)
+        assertEquals(backup.lists.single().stationUrls, retargeted.lists.single().stationUrls)
+    }
+
+    @Test fun singleListRetargetRejectsMultipleListsAndBlankNames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RadioStationBackupRetargeting.singleList(sample, "Ziel")
+        }
+        val one = RadioStationBackup(emptyList(), listOf(RadioStationBackupList("Quelle", emptySet())))
+        assertThrows(IllegalArgumentException::class.java) {
+            RadioStationBackupRetargeting.singleList(one, "   ")
+        }
+    }
+
     @Test fun boundedReaderAcceptsSmallUtf8Files() {
         val bytes = "Sicherung ä".toByteArray(Charsets.UTF_8)
         assertEquals("Sicherung ä", RadioStationBackupFileReader.read(ByteArrayInputStream(bytes)))
