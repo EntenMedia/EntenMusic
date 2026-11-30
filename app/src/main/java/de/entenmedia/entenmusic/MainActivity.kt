@@ -2252,12 +2252,31 @@ private fun ProfileContent(
                                             val songs = storyRadio?.optJSONArray("songs")
                                             Text("Radio-Sender: ${stations?.length() ?: 0} · erfasste Radio-Songs: ${songs?.length() ?: 0}")
                                             if (stations != null && stations.length() > 0) {
-                                                val first = stations.optJSONObject(0)
-                                                if (first != null) Text("Dein meistgehörter Sender: ${first.optString("name")}")
+                                                Text("Deine meistgehörten Sender", style = MaterialTheme.typography.titleSmall)
+                                                (0 until minOf(stations.length(), 5)).forEach { index ->
+                                                    val station = stations.optJSONObject(index)
+                                                    if (station != null) {
+                                                        val duration = station.optLong("listeningTimeMs").coerceAtLeast(0L)
+                                                        val hours = duration / 3_600_000
+                                                        val minutes = (duration % 3_600_000) / 60_000
+                                                        Text("${index + 1}. ${station.optString("name")} · ${hours} Std. ${minutes} Min.")
+                                                    }
+                                                }
+                                            } else {
+                                                Text("Für dieses Jahr wurden keine Radio-Hörzeiten erfasst.")
                                             }
                                             if (songs != null && songs.length() > 0) {
-                                                val first = songs.optJSONObject(0)
-                                                if (first != null) Text("Häufigster Airplay-Titel: ${first.optString("title")}")
+                                                Text("Radio-Songs nach Airplays", style = MaterialTheme.typography.titleSmall)
+                                                (0 until minOf(songs.length(), 5)).forEach { index ->
+                                                    val song = songs.optJSONObject(index)
+                                                    if (song != null) {
+                                                        val artist = song.optString("artist").takeUnless { it.isBlank() || it == "null" }
+                                                        val label = listOfNotNull(song.optString("title"), artist).joinToString(" · ")
+                                                        Text("${index + 1}. $label · ${song.optInt("airplayCount")} Airplays")
+                                                    }
+                                                }
+                                            } else {
+                                                Text("Es wurden keine auswertbaren Radio-Song-Metadaten empfangen.")
                                             }
                                         }
                                     }
