@@ -302,3 +302,16 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         private const val DATABASE_VERSION = 2
     }
 }
+
+
+/** Bounded retry schedule for transient web-radio stream failures. */
+object RadioPlaybackRetryPolicy {
+    const val MAX_ATTEMPTS = 3
+
+    fun delayMillis(attempt: Int): Long? = when (attempt) {
+        1 -> 2_000L
+        2 -> 4_000L
+        3 -> 8_000L
+        else -> null
+    }
+}
