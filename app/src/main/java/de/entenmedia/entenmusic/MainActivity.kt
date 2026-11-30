@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun selectGenre(genre: String) {
-        selectedGenre = genre
+        selectedGenre = genre.takeIf { it.isNotBlank() }
         refreshGenreStats()
     }
 
