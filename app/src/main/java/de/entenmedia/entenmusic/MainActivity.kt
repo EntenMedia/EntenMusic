@@ -130,16 +130,20 @@ class MainActivity : ComponentActivity() {
     private var lastRecordedPlaybackMediaId: String? = null
     private var pendingPlaybackMediaId: String? = null
     private var pendingPlaybackRecordJob: Job? = null
+    private var listeningDurationJob: Job? = null
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
             if (playing) {
                 scheduleCurrentTrackPlaybackRecord()
+                scheduleListeningDurationTracking()
             } else {
                 pendingPlaybackRecordJob?.cancel()
                 pendingPlaybackRecordJob = null
                 pendingPlaybackMediaId = null
+                listeningDurationJob?.cancel()
+                listeningDurationJob = null
             }
         }
 
@@ -154,6 +158,8 @@ class MainActivity : ComponentActivity() {
             pendingPlaybackRecordJob = null
             pendingPlaybackMediaId = null
             lastRecordedPlaybackMediaId = null
+            listeningDurationJob?.cancel()
+            listeningDurationJob = null
             if (
                 repeatSelection == RepeatSelection.TRACK_ONCE &&
                 oneTimeRepeatPending &&
@@ -163,6 +169,7 @@ class MainActivity : ComponentActivity() {
                 mediaController?.repeatMode = Player.REPEAT_MODE_OFF
             }
             scheduleCurrentTrackPlaybackRecord()
+            if (mediaController?.isPlaying == true) scheduleListeningDurationTracking()
         }
     }
 
@@ -238,6 +245,44 @@ class MainActivity : ComponentActivity() {
                 pendingPlaybackMediaId = null
                 pendingPlaybackRecordJob = null
             }
+        }
+    }
+
+    /**
+     * Adds playback time in short intervals, only while the same local music item
+     * is actively playing for the same profile. Radio streams are not in this queue.
+     */
+    private fun scheduleListeningDurationTracking() {
+        val controller = mediaController ?: return
+        if (!controller.isPlaying || !recordListeningHistory || !::trackDatabase.isInitialized) return
+        val mediaItem = controller.currentMediaItem ?: return
+        val uri = mediaItem.localConfiguration?.uri ?: return
+        val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
+        val recordingProfileId = activeProfileId
+        listeningDurationJob?.cancel()
+        listeningDurationJob = lifecycleScope.launch {
+            while (true) {
+                delay(10_000)
+                val currentController = mediaController
+                val currentItem = currentController?.currentMediaItem
+                val currentUri = currentItem?.localConfiguration?.uri
+                val currentMediaId = currentItem?.mediaId
+                    ?.ifBlank { currentUri?.toString().orEmpty() }
+                if (
+                    !recordListeningHistory ||
+                    activeProfileId != recordingProfileId ||
+                    currentController?.isPlaying != true ||
+                    currentMediaId != mediaId ||
+                    currentUri?.toString() != uri.toString()
+                ) break
+
+                val database = trackDatabase
+                withContext(Dispatchers.IO) {
+                    database.addListeningDuration(uri.toString(), 10_000L)
+                }
+                if (database !== trackDatabase) break
+            }
+            listeningDurationJob = null
         }
     }
 
