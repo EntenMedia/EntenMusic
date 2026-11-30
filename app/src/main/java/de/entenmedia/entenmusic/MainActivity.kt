@@ -447,12 +447,12 @@ class MainActivity : ComponentActivity() {
                         "Lokale Sicherung",
                         allowRelativeUrls = false
                     )
-                    database.importStations(parsed.stations)
+                    database.importStationsWithReport(parsed.stations)
                 }
             }
             if (database === radioDatabase) {
                 radioPlaylistStatus = result.fold(
-                    { "Lokale Sicherung importiert: $it neue Sender verarbeitet. Vorhandene Favoriten und Hörstatistiken bleiben erhalten." },
+                    { "Wiederherstellung abgeschlossen: ${de.entenmedia.entenmusic.data.RadioStationImportSummary.format(it)}. Favoriten und Hörstatistiken bleiben erhalten." },
                     { "Wiederherstellung fehlgeschlagen: ${de.entenmedia.entenmusic.data.RadioM3uErrorMessage.format(it)}" }
                 )
                 refreshRadioStations()

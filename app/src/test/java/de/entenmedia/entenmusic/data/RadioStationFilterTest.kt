@@ -107,3 +107,20 @@ class RadioStationPagingTest {
         assertEquals(0, RadioStationPaging.nextLimit(-5, 0))
     }
 }
+
+
+class RadioStationImportSummaryTest {
+    @Test fun formatsAddedUpdatedAndSkippedCounts() {
+        assertEquals(
+            "3 neu, 2 aktualisiert, 1 übersprungen",
+            RadioStationImportSummary.format(RadioStationImportReport(3, 2, 1))
+        )
+    }
+
+    @Test fun reportsZeroCountsClearly() {
+        assertEquals(
+            "0 neu, 0 aktualisiert, 0 übersprungen",
+            RadioStationImportSummary.format(RadioStationImportReport(0, 0, 0))
+        )
+    }
+}

@@ -59,6 +59,19 @@ object RadioMediaId {
 
 data class RadioStationInput(val name: String, val streamUrl: String, val genre: String?)
 
+data class RadioStationImportReport(
+    val added: Int,
+    val updated: Int,
+    val skipped: Int
+) {
+    val processed: Int get() = added + updated
+}
+
+object RadioStationImportSummary {
+    fun format(report: RadioStationImportReport): String =
+        "${report.added} neu, ${report.updated} aktualisiert, ${report.skipped} übersprungen"
+}
+
 /** Normalizes and validates editable station details before they reach the database. */
 object RadioStationInputValidator {
     fun normalize(name: String, streamUrl: String, genre: String?): RadioStationInput {
@@ -244,15 +257,23 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         writableDatabase.update("radio_playlist_sources", values, "url = ?", arrayOf(url))
     }
 
-    fun importStations(stations: List<ImportedRadioStation>): Int {
+    fun importStations(stations: List<ImportedRadioStation>): Int =
+        importStationsWithReport(stations).added
+
+    fun importStationsWithReport(stations: List<ImportedRadioStation>): RadioStationImportReport {
         val db = writableDatabase
-        var imported = 0
+        var added = 0
+        var updated = 0
+        var skipped = 0
         db.beginTransaction()
         try {
             stations.forEach { station ->
                 val name = station.name.trim().take(100)
                 val url = station.streamUrl.trim()
-                if (name.isEmpty() || !RadioStreamUrl.isSupported(url)) return@forEach
+                if (name.isEmpty() || !RadioStreamUrl.isSupported(url)) {
+                    skipped++
+                    return@forEach
+                }
                 val values = ContentValues().apply {
                     put("name", name)
                     put("stream_url", url)
@@ -263,14 +284,18 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
                 val inserted = db.insertWithOnConflict(
                     "radio_stations", null, values, SQLiteDatabase.CONFLICT_IGNORE
                 )
-                if (inserted != -1L) imported++
-                else db.update("radio_stations", values, "stream_url = ?", arrayOf(url))
+                if (inserted != -1L) {
+                    added++
+                } else {
+                    val changed = db.update("radio_stations", values, "stream_url = ?", arrayOf(url))
+                    if (changed > 0) updated++ else skipped++
+                }
             }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
-        return imported
+        return RadioStationImportReport(added, updated, skipped)
     }
 
     /**
