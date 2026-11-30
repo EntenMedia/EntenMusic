@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,6 +80,7 @@ import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
 import de.entenmedia.entenmusic.data.RadioPlaylistRefreshPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
 import de.entenmedia.entenmusic.data.RadioSongRanking
+import de.entenmedia.entenmusic.data.RadioStationFilter
 import de.entenmedia.entenmusic.data.RadioPlaylistSource
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
@@ -2354,20 +2356,18 @@ private fun RadioContent(
 ) {
     var search by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Alle") }
+    var favoritesOnly by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showM3uDialog by remember { mutableStateOf(false) }
     var sourceToRename by remember { mutableStateOf<RadioPlaylistSource?>(null) }
     var sourceToDelete by remember { mutableStateOf<RadioPlaylistSource?>(null) }
-    val genres = listOf("Alle", "Pop", "Rock", "Schlager", "Oldies", "Dance", "Klassik", "News", "Sonstiges")
-    val visibleStations = stations.filter { station ->
-        val matchesSearch = search.isBlank() ||
-            station.name.contains(search, ignoreCase = true) ||
-            station.genre.orEmpty().contains(search, ignoreCase = true)
-        val matchesGenre = selectedGenre == "Alle" ||
-            (selectedGenre == "Sonstiges" && station.genre.isNullOrBlank()) ||
-            station.genre.equals(selectedGenre, ignoreCase = true)
-        matchesSearch && matchesGenre
-    }
+    val builtInGenres = listOf("Pop", "Rock", "Schlager", "Oldies", "Dance", "Klassik", "News")
+    val customGenres = stations.mapNotNull { it.genre?.trim()?.takeIf(String::isNotEmpty) }
+        .distinctBy { it.lowercase() }
+        .filterNot { custom -> builtInGenres.any { it.equals(custom, ignoreCase = true) } }
+        .sortedBy { it.lowercase() }
+    val genres = listOf("Alle") + builtInGenres + customGenres + "Sonstiges"
+    val visibleStations = RadioStationFilter.filter(stations, search, selectedGenre, favoritesOnly)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Webradio", style = MaterialTheme.typography.headlineMedium)
         Text("Deine Internetradiosender – getrennt von deiner persönlichen Musikstatistik.")
@@ -2405,7 +2405,7 @@ private fun RadioContent(
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            label = { Text("Sender suchen") },
+            label = { Text("Sender, Genre oder Streamadresse suchen") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -2447,8 +2447,18 @@ private fun RadioContent(
             Button(onClick = { showAddDialog = true }) { Text("Sender hinzufügen") }
             TextButton(onClick = onRefresh) { Text("Senderliste aktualisieren") }
         }
-        Text("Genres", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = favoritesOnly,
+                onClick = { favoritesOnly = !favoritesOnly },
+                label = { Text("★ Nur Favoriten") }
+            )
+            Text("Genres", style = MaterialTheme.typography.titleMedium)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             genres.forEach { genre ->
                 FilterChip(
                     selected = selectedGenre == genre,
