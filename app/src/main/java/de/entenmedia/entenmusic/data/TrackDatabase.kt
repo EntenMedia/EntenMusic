@@ -22,6 +22,7 @@ data class PlaylistSummary(
 data class ListeningSummary(val trackId: Long, val uri: String, val title: String, val playCount: Int, val lastPlayedAt: Long)
 
 data class GenreListeningSummary(val genre: String, val playCount: Int, val lastPlayedAt: Long)
+data class MetadataListeningSummary(val name: String, val playCount: Int, val lastPlayedAt: Long)
 
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
 class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Boolean) : SQLiteOpenHelper(
@@ -206,6 +207,34 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             arrayOf(since.toString(), limit.coerceIn(1, 100).toString())
         ).use { cursor ->
             while (cursor.moveToNext()) result += GenreListeningSummary(cursor.getString(0), cursor.getInt(1), cursor.getLong(2))
+        }
+        return result
+    }
+
+    fun getTopArtistsSince(since: Long, limit: Int = 10): List<MetadataListeningSummary> =
+        getMetadataRankings(COLUMN_ARTIST, since, limit)
+
+    fun getTopAlbumsSince(since: Long, limit: Int = 10): List<MetadataListeningSummary> =
+        getMetadataRankings(COLUMN_ALBUM, since, limit)
+
+    private fun getMetadataRankings(column: String, since: Long, limit: Int): List<MetadataListeningSummary> {
+        require(column == COLUMN_ARTIST || column == COLUMN_ALBUM)
+        val result = mutableListOf<MetadataListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$column, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND t.$column IS NOT NULL AND TRIM(t.$column) != ''
+                GROUP BY t.$column COLLATE NOCASE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(since.toString(), limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += MetadataListeningSummary(cursor.getString(0), cursor.getInt(1), cursor.getLong(2))
+            }
         }
         return result
     }
