@@ -79,6 +79,8 @@ import de.entenmedia.entenmusic.data.RadioMediaId
 import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
 import de.entenmedia.entenmusic.data.RadioPlaylistRefreshPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
+import de.entenmedia.entenmusic.data.RadioRecentStation
+import de.entenmedia.entenmusic.data.RadioRecentStationTime
 import de.entenmedia.entenmusic.data.RadioSongRanking
 import de.entenmedia.entenmusic.data.RadioStationFilter
 import de.entenmedia.entenmusic.data.RadioPlaylistSource
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
     private var radioPlaylistBusy by mutableStateOf(false)
     private var radioPeriod by mutableStateOf(GenrePeriod.WEEK)
     private var radioStationRankings by mutableStateOf<List<RadioStationRanking>>(emptyList())
+    private var recentlyHeardRadioStations by mutableStateOf<List<RadioRecentStation>>(emptyList())
     private var radioSongRankings by mutableStateOf<List<RadioSongRanking>>(emptyList())
     private var databaseProfileId: String? = null
     private lateinit var profileStore: LocalProfileStore
@@ -451,6 +454,7 @@ class MainActivity : ComponentActivity() {
                 },
                 libraryTracks = libraryTracks,
                 radioStations = radioStations,
+                recentlyHeardRadioStations = recentlyHeardRadioStations,
                 blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
                 radioPlaylistStatus = radioPlaylistStatus,
                 radioPlaylistSources = radioPlaylistSources,
@@ -548,11 +552,16 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                database.getStationRankingsSince(since, 20) to database.getTopRadioSongsSince(since, 20)
+                Triple(
+                    database.getStationRankingsSince(since, 20),
+                    database.getTopRadioSongsSince(since, 20),
+                    database.getRecentlyHeardStations(5)
+                )
             }
             if (database === radioDatabase && radioPeriod == period) {
                 radioStationRankings = result.first
                 radioSongRankings = result.second
+                recentlyHeardRadioStations = result.third
             }
         }
     }
@@ -720,11 +729,12 @@ class MainActivity : ComponentActivity() {
         val database = radioDatabase
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                database.getStations() to database.getPlaylistSources()
+                Triple(database.getStations(), database.getPlaylistSources(), database.getRecentlyHeardStations())
             }
             if (database === radioDatabase) {
                 radioStations = result.first
                 radioPlaylistSources = result.second
+                recentlyHeardRadioStations = result.third
             }
         }
     }
@@ -793,6 +803,9 @@ class MainActivity : ComponentActivity() {
             try {
                 sessionId = withContext(Dispatchers.IO) {
                     database.startListeningSession(stationId)
+                }
+                if (database === radioDatabase && profileId == activeProfileId) {
+                    refreshRadioStatistics()
                 }
                 var lastStatisticsRefreshAt = System.currentTimeMillis()
                 while (isActive) {
@@ -1117,6 +1130,7 @@ class MainActivity : ComponentActivity() {
         if (!::trackDatabase.isInitialized || activeProfileId != databaseProfileId) {
             databaseProfileId = active.id
             annualRecaps = emptyList()
+            recentlyHeardRadioStations = emptyList()
             trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
             radioDatabase = RadioDatabase(this, active.id)
             refreshRadioStations()
@@ -1381,6 +1395,7 @@ private fun EntenMusicApp(
     onCycleRepeat: () -> Unit,
     libraryTracks: List<LibraryTrack>,
     radioStations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    recentlyHeardRadioStations: List<RadioRecentStation>,
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
     radioPlaylistStatus: String,
@@ -1505,6 +1520,7 @@ private fun EntenMusicApp(
                         )
                         AppTab.RADIO -> RadioContent(
                             stations = radioStations,
+                            recentlyHeardRadioStations = recentlyHeardRadioStations,
                             blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
                             radioPlaylistStatus = radioPlaylistStatus,
                             radioPlaylistSources = radioPlaylistSources,
@@ -2336,6 +2352,7 @@ private fun formatRadioDuration(durationMs: Long): String {
 @Composable
 private fun RadioContent(
     stations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    recentlyHeardRadioStations: List<RadioRecentStation>,
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
     radioPlaylistStatus: String,
@@ -2506,6 +2523,34 @@ private fun RadioContent(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${index + 1}. ${song.title}", style = MaterialTheme.typography.bodyMedium)
                     Text("${song.artist ?: "Künstler unbekannt"} · ${song.airplayCount} Airplays", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (recentlyHeardRadioStations.isNotEmpty()) {
+            Card {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Zuletzt gehört", style = MaterialTheme.typography.titleLarge)
+                    recentlyHeardRadioStations.forEach { recent ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(recent.station.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${recent.station.genre ?: "Genre nicht festgelegt"} · ${RadioRecentStationTime.label(recent.lastHeardAt, System.currentTimeMillis())}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            OutlinedButton(onClick = { onPlayStation(recent.station) }) {
+                                Text("Abspielen")
+                            }
+                        }
+                    }
                 }
             }
         }

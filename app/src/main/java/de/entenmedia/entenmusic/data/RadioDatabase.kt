@@ -23,6 +23,11 @@ data class RadioStationRanking(
     val sessionCount: Int
 )
 
+data class RadioRecentStation(
+    val station: RadioStation,
+    val lastHeardAt: Long
+)
+
 data class RadioSongRanking(
     val title: String,
     val artist: String?,
@@ -281,6 +286,40 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         )
     }
 
+    fun getRecentlyHeardStations(
+        limit: Int = 5,
+        now: Long = System.currentTimeMillis()
+    ): List<RadioRecentStation> {
+        val result = mutableListOf<RadioRecentStation>()
+        readableDatabase.rawQuery(
+            """
+                SELECT s.id, s.name, s.stream_url, s.genre, s.is_favorite,
+                    MAX(COALESCE(r.ended_at, ?)) AS last_heard
+                FROM radio_stations s
+                INNER JOIN radio_listening_sessions r ON r.station_id = s.id
+                WHERE s.is_hidden = 0
+                GROUP BY s.id, s.name, s.stream_url, s.genre, s.is_favorite
+                ORDER BY last_heard DESC, s.name COLLATE NOCASE
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(now.toString(), limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += RadioRecentStation(
+                    station = RadioStation(
+                        id = cursor.getLong(0),
+                        name = cursor.getString(1),
+                        streamUrl = cursor.getString(2),
+                        genre = cursor.getString(3),
+                        isFavorite = cursor.getInt(4) == 1
+                    ),
+                    lastHeardAt = cursor.getLong(5)
+                )
+            }
+        }
+        return result
+    }
+
     fun recordAirplay(
         stationId: Long,
         title: String,
@@ -491,6 +530,19 @@ object RadioSessionDuration {
     }
 }
 
+
+/** Produces concise relative labels for the radio listening history. */
+object RadioRecentStationTime {
+    fun label(lastHeardAt: Long, now: Long): String {
+        val elapsed = (now - lastHeardAt).coerceAtLeast(0L)
+        return when {
+            elapsed < 60_000L -> "Gerade eben"
+            elapsed < 3_600_000L -> "Vor ${elapsed / 60_000L} Min."
+            elapsed < 86_400_000L -> "Vor ${elapsed / 3_600_000L} Std."
+            else -> "Vor ${elapsed / 86_400_000L} Tagen"
+        }
+    }
+}
 
 /** Formats live radio metadata for display without mistaking the station name for a song. */
 object RadioNowPlaying {
