@@ -35,6 +35,16 @@ data class RadioSongRanking(
     val lastHeardAt: Long
 )
 
+data class RadioStationList(val id: Long, val name: String, val stationIds: Set<Long>)
+
+object RadioStationListNamePolicy {
+    fun normalize(name: String): String {
+        val clean = name.trim().take(60)
+        require(clean.isNotEmpty()) { "Der Listenname darf nicht leer sein." }
+        return clean
+    }
+}
+
 data class RadioPlaylistSource(
     val id: Long,
     val name: String,
@@ -154,6 +164,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         """.trimIndent())
         db.execSQL("CREATE INDEX index_radio_airplay_observed ON radio_airplay(observed_at, title, artist)")
         createPlaylistSourceTable(db)
+        createStationListsTables(db)
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -166,6 +177,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE radio_stations ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 3) createPlaylistSourceTable(db)
+        if (oldVersion < 4) createStationListsTables(db)
     }
 
     fun addOrUpdateStation(name: String, streamUrl: String, genre: String? = null): Long {
@@ -204,6 +216,45 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             }
         }
         return result
+    }
+
+    fun getStationLists(): List<RadioStationList> {
+        val result = mutableListOf<RadioStationList>()
+        readableDatabase.query("radio_station_lists", arrayOf("id", "name"), null, null, null, null, "name COLLATE NOCASE").use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                val ids = linkedSetOf<Long>()
+                readableDatabase.query("radio_station_list_members", arrayOf("station_id"), "list_id = ?", arrayOf(id.toString()), null, null, "station_id").use { members ->
+                    while (members.moveToNext()) ids += members.getLong(0)
+                }
+                result += RadioStationList(id, cursor.getString(1), ids)
+            }
+        }
+        return result
+    }
+
+    fun createStationList(name: String): Long {
+        val values = ContentValues().apply { put("name", RadioStationListNamePolicy.normalize(name)) }
+        return writableDatabase.insertOrThrow("radio_station_lists", null, values)
+    }
+
+    fun renameStationList(listId: Long, name: String) {
+        val values = ContentValues().apply { put("name", RadioStationListNamePolicy.normalize(name)) }
+        val count = writableDatabase.update("radio_station_lists", values, "id = ?", arrayOf(listId.toString()))
+        check(count == 1) { "Die Senderliste wurde nicht gefunden." }
+    }
+
+    fun deleteStationList(listId: Long) {
+        writableDatabase.delete("radio_station_lists", "id = ?", arrayOf(listId.toString()))
+    }
+
+    fun setStationInList(listId: Long, stationId: Long, included: Boolean) {
+        if (included) {
+            val values = ContentValues().apply { put("list_id", listId); put("station_id", stationId) }
+            writableDatabase.insertWithOnConflict("radio_station_list_members", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+        } else {
+            writableDatabase.delete("radio_station_list_members", "list_id = ? AND station_id = ?", arrayOf(listId.toString(), stationId.toString()))
+        }
     }
 
     fun getPlaylistSources(): List<RadioPlaylistSource> {
@@ -542,6 +593,25 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             null, null, null
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
 
+    private fun createStationListsTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS radio_station_lists (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS radio_station_list_members (
+                list_id INTEGER NOT NULL,
+                station_id INTEGER NOT NULL,
+                PRIMARY KEY (list_id, station_id),
+                FOREIGN KEY (list_id) REFERENCES radio_station_lists(id) ON DELETE CASCADE,
+                FOREIGN KEY (station_id) REFERENCES radio_stations(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_radio_station_list_members_station ON radio_station_list_members(station_id)")
+    }
+
     private fun createPlaylistSourceTable(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS radio_playlist_sources (
@@ -554,7 +624,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
     }
 
     companion object {
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
     }
 }
 

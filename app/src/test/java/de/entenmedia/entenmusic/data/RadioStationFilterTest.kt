@@ -124,3 +124,17 @@ class RadioStationImportSummaryTest {
         )
     }
 }
+
+
+class RadioStationListNamePolicyTest {
+    @Test fun trimsAndLimitsListNames() {
+        assertEquals("Meine Radios", RadioStationListNamePolicy.normalize("  Meine Radios  "))
+        assertEquals(60, RadioStationListNamePolicy.normalize("x".repeat(80)).length)
+    }
+
+    @Test fun rejectsBlankListNames() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            RadioStationListNamePolicy.normalize("   ")
+        }
+    }
+}

@@ -88,6 +88,7 @@ import de.entenmedia.entenmusic.data.RadioStationSortOrder
 import de.entenmedia.entenmusic.data.RadioStationSorter
 import de.entenmedia.entenmusic.data.RadioStationPaging
 import de.entenmedia.entenmusic.data.RadioPlaylistSource
+import de.entenmedia.entenmusic.data.RadioStationList
 import de.entenmedia.entenmusic.data.RadioM3uExporter
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
@@ -133,6 +134,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var trackDatabase: TrackDatabase
     private lateinit var radioDatabase: RadioDatabase
     private var radioStations by mutableStateOf<List<de.entenmedia.entenmusic.data.RadioStation>>(emptyList())
+    private var radioStationLists by mutableStateOf<List<RadioStationList>>(emptyList())
     private var blockM3uRefreshOnMobileData by mutableStateOf(true)
     private var radioPlaylistStatus by mutableStateOf("Noch keine M3U-Playlist importiert.")
     private var radioPlaylistSources by mutableStateOf<List<RadioPlaylistSource>>(emptyList())
@@ -541,6 +543,7 @@ class MainActivity : ComponentActivity() {
                 },
                 libraryTracks = libraryTracks,
                 radioStations = radioStations,
+                radioStationLists = radioStationLists,
                 recentlyHeardRadioStations = recentlyHeardRadioStations,
                 blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
                 radioPlaylistStatus = radioPlaylistStatus,
@@ -559,6 +562,10 @@ class MainActivity : ComponentActivity() {
                 onEditRadioStation = ::editRadioStation,
                 onToggleRadioFavorite = ::toggleRadioFavorite,
                 onDeleteRadioStation = ::deleteRadioStation,
+                onCreateRadioStationList = ::createRadioStationList,
+                onRenameRadioStationList = ::renameRadioStationList,
+                onDeleteRadioStationList = ::deleteRadioStationList,
+                onSetRadioStationListMembership = ::setRadioStationListMembership,
                 onPlayRadioStation = ::playRadioStation,
                 radioPeriod = radioPeriod,
                 radioStationRankings = radioStationRankings,
@@ -652,7 +659,8 @@ class MainActivity : ComponentActivity() {
             if (database === radioDatabase && radioPeriod == period) {
                 radioStationRankings = result.first
                 radioSongRankings = result.second
-                recentlyHeardRadioStations = result.third
+                recentlyHeardRadioStations = result[2] as List<RadioRecentStation>
+                radioStationLists = result[3] as List<RadioStationList>
             }
         }
     }
@@ -855,7 +863,7 @@ class MainActivity : ComponentActivity() {
         val database = radioDatabase
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                Triple(database.getStations(), database.getPlaylistSources(), database.getRecentlyHeardStations())
+                listOf(database.getStations(), database.getPlaylistSources(), database.getRecentlyHeardStations(), database.getStationLists())
             }
             if (database === radioDatabase) {
                 radioStations = result.first
@@ -907,6 +915,48 @@ class MainActivity : ComponentActivity() {
         val database = radioDatabase
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { database.deleteStation(stationId) }
+            if (database === radioDatabase) refreshRadioStations()
+        }
+    }
+
+    private fun createRadioStationList(name: String) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { database.createStationList(name) } }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = result.fold({ "Eigene Senderliste angelegt." }, { "Senderliste konnte nicht angelegt werden: ${it.message ?: "Unbekannter Fehler"}" })
+                refreshRadioStations()
+            }
+        }
+    }
+
+    private fun renameRadioStationList(listId: Long, name: String) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { database.renameStationList(listId, name) } }
+            if (database === radioDatabase) {
+                radioPlaylistStatus = result.fold({ "Senderliste umbenannt." }, { "Senderliste konnte nicht umbenannt werden: ${it.message ?: "Unbekannter Fehler"}" })
+                refreshRadioStations()
+            }
+        }
+    }
+
+    private fun deleteRadioStationList(listId: Long) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.deleteStationList(listId) }
+            if (database === radioDatabase) refreshRadioStations()
+        }
+    }
+
+    private fun setRadioStationListMembership(listId: Long, stationId: Long, included: Boolean) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.setStationInList(listId, stationId, included) }
             if (database === radioDatabase) refreshRadioStations()
         }
     }
@@ -1538,6 +1588,7 @@ private fun EntenMusicApp(
     onCycleRepeat: () -> Unit,
     libraryTracks: List<LibraryTrack>,
     radioStations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    radioStationLists: List<RadioStationList>,
     recentlyHeardRadioStations: List<RadioRecentStation>,
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
@@ -1556,6 +1607,10 @@ private fun EntenMusicApp(
     onEditRadioStation: (Long, String, String, String?) -> Unit,
     onToggleRadioFavorite: (Long, Boolean) -> Unit,
     onDeleteRadioStation: (Long) -> Unit,
+    onCreateRadioStationList: (String) -> Unit,
+    onRenameRadioStationList: (Long, String) -> Unit,
+    onDeleteRadioStationList: (Long) -> Unit,
+    onSetRadioStationListMembership: (Long, Long, Boolean) -> Unit,
     onPlayRadioStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
     radioPeriod: GenrePeriod,
     radioStationRankings: List<RadioStationRanking>,
@@ -1667,6 +1722,7 @@ private fun EntenMusicApp(
                         )
                         AppTab.RADIO -> RadioContent(
                             stations = radioStations,
+                            stationLists = radioStationLists,
                             recentlyHeardRadioStations = recentlyHeardRadioStations,
                             blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
                             radioPlaylistStatus = radioPlaylistStatus,
@@ -1685,6 +1741,10 @@ private fun EntenMusicApp(
                             onEditStation = onEditRadioStation,
                             onToggleFavorite = onToggleRadioFavorite,
                             onDeleteStation = onDeleteRadioStation,
+                            onCreateStationList = onCreateRadioStationList,
+                            onRenameStationList = onRenameRadioStationList,
+                            onDeleteStationList = onDeleteRadioStationList,
+                            onSetStationListMembership = onSetRadioStationListMembership,
                             onPlayStation = onPlayRadioStation,
                             period = radioPeriod,
                             stationRankings = radioStationRankings,
@@ -2503,6 +2563,7 @@ private fun formatRadioDuration(durationMs: Long): String {
 @Composable
 private fun RadioContent(
     stations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    stationLists: List<RadioStationList>,
     recentlyHeardRadioStations: List<RadioRecentStation>,
     blockM3uRefreshOnMobileData: Boolean,
     onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
@@ -2521,6 +2582,10 @@ private fun RadioContent(
     onEditStation: (Long, String, String, String?) -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
     onDeleteStation: (Long) -> Unit,
+    onCreateStationList: (String) -> Unit,
+    onRenameStationList: (Long, String) -> Unit,
+    onDeleteStationList: (Long) -> Unit,
+    onSetStationListMembership: (Long, Long, Boolean) -> Unit,
     onPlayStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
     period: GenrePeriod,
     stationRankings: List<RadioStationRanking>,
@@ -2534,6 +2599,13 @@ private fun RadioContent(
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf(RadioStationSortOrder.NAME) }
     var stationDisplayLimit by remember { mutableStateOf(RadioStationPaging.DEFAULT_PAGE_SIZE) }
+    var selectedStationListId by remember { mutableStateOf<Long?>(null) }
+    var showCreateStationList by remember { mutableStateOf(false) }
+    var stationToOrganize by remember { mutableStateOf<RadioStation?>(null) }
+    var stationListToRename by remember { mutableStateOf<RadioStationList?>(null) }
+    var stationListToDelete by remember { mutableStateOf<RadioStationList?>(null) }
+    var newStationListName by remember { mutableStateOf("") }
+    var editedStationListName by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var stationToEdit by remember { mutableStateOf<RadioStation?>(null) }
     var stationToDelete by remember { mutableStateOf<RadioStation?>(null) }
@@ -2546,12 +2618,37 @@ private fun RadioContent(
         .filterNot { custom -> builtInGenres.any { it.equals(custom, ignoreCase = true) } }
         .sortedBy { it.lowercase() }
     val genres = listOf("Alle") + builtInGenres + customGenres + "Sonstiges"
-    val filteredStations = RadioStationFilter.filter(stations, search, selectedGenre, favoritesOnly)
+    val listFilteredStations = selectedStationListId?.let { listId ->
+        val ids = stationLists.firstOrNull { it.id == listId }?.stationIds.orEmpty()
+        stations.filter { it.id in ids }
+    } ?: stations
+    val filteredStations = RadioStationFilter.filter(listFilteredStations, search, selectedGenre, favoritesOnly)
     val visibleStations = RadioStationSorter.sort(filteredStations, sortOrder, recentlyHeardRadioStations)
     val pagedStations = RadioStationPaging.visible(visibleStations, stationDisplayLimit)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Webradio", style = MaterialTheme.typography.headlineMedium)
         Text("Deine Internetradiosender – getrennt von deiner persönlichen Musikstatistik.")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Meine Senderlisten", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showCreateStationList = true }) { Text("+ Neue Liste") }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = selectedStationListId == null, onClick = { selectedStationListId = null; stationDisplayLimit = RadioStationPaging.DEFAULT_PAGE_SIZE }, label = { Text("Alle Sender") })
+                    stationLists.forEach { list ->
+                        FilterChip(selected = selectedStationListId == list.id, onClick = { selectedStationListId = list.id; stationDisplayLimit = RadioStationPaging.DEFAULT_PAGE_SIZE }, label = { Text("${list.name} (${list.stationIds.size})") })
+                    }
+                }
+                stationLists.forEach { list ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(list.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { stationListToRename = list; editedStationListName = list.name }) { Text("Umbenennen") }
+                        TextButton(onClick = { stationListToDelete = list }) { Text("Löschen") }
+                    }
+                }
+            }
+        }
         Card {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Datenvolumen sparen", style = MaterialTheme.typography.titleMedium)
@@ -2782,6 +2879,7 @@ private fun RadioContent(
                         Text(station.streamUrl, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { onPlayStation(station) }) { Text("Abspielen") }
+                            TextButton(onClick = { stationToOrganize = station }) { Text("Zu Liste") }
                             TextButton(onClick = { stationToEdit = station }) { Text("Bearbeiten") }
                             TextButton(onClick = { stationToDelete = station }) { Text("Entfernen") }
                         }
@@ -2801,6 +2899,51 @@ private fun RadioContent(
                 }
             }
         }
+    }
+    if (showCreateStationList) {
+        AlertDialog(
+            onDismissRequest = { showCreateStationList = false; newStationListName = "" },
+            title = { Text("Eigene Senderliste erstellen") },
+            text = { OutlinedTextField(value = newStationListName, onValueChange = { newStationListName = it }, label = { Text("Listenname") }, singleLine = true) },
+            confirmButton = { TextButton(enabled = newStationListName.isNotBlank(), onClick = { onCreateStationList(newStationListName); showCreateStationList = false; newStationListName = "" }) { Text("Erstellen") } },
+            dismissButton = { TextButton(onClick = { showCreateStationList = false }) { Text("Abbrechen") } }
+        )
+    }
+    stationListToRename?.let { list ->
+        AlertDialog(
+            onDismissRequest = { stationListToRename = null },
+            title = { Text("Senderliste umbenennen") },
+            text = { OutlinedTextField(value = editedStationListName, onValueChange = { editedStationListName = it }, label = { Text("Listenname") }, singleLine = true) },
+            confirmButton = { TextButton(enabled = editedStationListName.isNotBlank(), onClick = { onRenameStationList(list.id, editedStationListName); stationListToRename = null }) { Text("Speichern") } },
+            dismissButton = { TextButton(onClick = { stationListToRename = null }) { Text("Abbrechen") } }
+        )
+    }
+    stationListToDelete?.let { list ->
+        AlertDialog(
+            onDismissRequest = { stationListToDelete = null },
+            title = { Text("Senderliste löschen?") },
+            text = { Text("Die Liste „${list.name}“ wird gelöscht. Radiosender, Favoriten und Hörstatistiken bleiben erhalten.") },
+            confirmButton = { TextButton(onClick = { onDeleteStationList(list.id); if (selectedStationListId == list.id) selectedStationListId = null; stationListToDelete = null }) { Text("Löschen") } },
+            dismissButton = { TextButton(onClick = { stationListToDelete = null }) { Text("Abbrechen") } }
+        )
+    }
+    stationToOrganize?.let { station ->
+        AlertDialog(
+            onDismissRequest = { stationToOrganize = null },
+            title = { Text("„${station.name}“ zu Senderlisten hinzufügen") },
+            text = {
+                if (stationLists.isEmpty()) Text("Lege zuerst eine eigene Senderliste an.")
+                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    stationLists.forEach { list ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(list.name, modifier = Modifier.weight(1f))
+                            FilterChip(selected = station.id in list.stationIds, onClick = { onSetStationListMembership(list.id, station.id, station.id !in list.stationIds) }, label = { Text(if (station.id in list.stationIds) "Enthalten" else "Hinzufügen") })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { stationToOrganize = null }) { Text("Fertig") } }
+        )
     }
     stationToDelete?.let { station ->
         AlertDialog(
