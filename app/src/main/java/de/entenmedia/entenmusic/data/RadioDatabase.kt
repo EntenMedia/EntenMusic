@@ -286,8 +286,8 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
                     "radio_station_lists", null,
                     ContentValues().apply { put("name", name) }
                 ).also { listsAdded++ }
-                list.stationUrls.forEach { url ->
-                    val stationId = stationIdsByUrl[url] ?: return@forEach
+                list.stationUrls.forEach memberLoop@ { url ->
+                    val stationId = stationIdsByUrl[url] ?: return@memberLoop
                     val inserted = db.insertWithOnConflict(
                         "radio_station_list_members", null,
                         ContentValues().apply {
