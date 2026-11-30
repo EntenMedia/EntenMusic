@@ -1,6 +1,8 @@
 package de.entenmedia.entenmusic
 
+import android.app.SearchManager
 import android.content.ComponentName
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.graphics.Bitmap
@@ -88,6 +90,7 @@ class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var pendingAudioItems: List<Pair<Uri, String>> = emptyList()
+    private var pendingSearchQuery: String? = null
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
     private var databaseProfileId: String? = null
@@ -149,6 +152,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMediaSearchIntent(intent)
+    }
+
+    private fun handleMediaSearchIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val query = intent.getStringExtra(SearchManager.QUERY)?.trim().orEmpty()
+        if (query.isBlank()) return
+        val controller = mediaController
+        if (controller == null) {
+            pendingSearchQuery = query
+        } else {
+            playLibrarySearch(query, controller)
+        }
+    }
+
+    private fun playLibrarySearch(query: String, controller: MediaController) {
+        if (!::trackDatabase.isInitialized) return
+        val database = trackDatabase
+        lifecycleScope.launch {
+            val matches = withContext(Dispatchers.IO) {
+                database.getTracks().filter { it.title.contains(query, ignoreCase = true) }
+            }
+            if (database !== trackDatabase || matches.isEmpty()) return@launch
+            val mediaItems = matches.map { track ->
+                MediaItem.Builder()
+                    .setMediaId("track:${Uri.encode(track.uri)}")
+                    .setUri(Uri.parse(track.uri))
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).build())
+                    .build()
+            }
+            selectedTitle = matches.first().title
+            controller.setMediaItems(mediaItems, 0, 0L)
+            controller.prepare()
+            controller.play()
+        }
+    }
+
     private fun scheduleCurrentTrackPlaybackRecord() {
         val controller = mediaController ?: return
         if (!controller.isPlaying) return
@@ -198,6 +241,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         profileStore = LocalProfileStore(this)
         refreshActiveProfile()
+        handleMediaSearchIntent(intent)
 
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(this, token).buildAsync()
@@ -218,6 +262,10 @@ class MainActivity : ComponentActivity() {
                 if (queuedItems.isNotEmpty()) {
                     pendingAudioItems = emptyList()
                     startPlaybackQueue(queuedItems, controller)
+                }
+                pendingSearchQuery?.let { query ->
+                    pendingSearchQuery = null
+                    playLibrarySearch(query, controller)
                 }
             }
         }, ContextCompat.getMainExecutor(this))
