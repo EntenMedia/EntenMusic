@@ -30,6 +30,15 @@ data class RadioSongRanking(
     val lastHeardAt: Long
 )
 
+/** Stable media-id namespace used to keep radio streams out of music history. */
+object RadioMediaId {
+    private const val PREFIX = "radio:"
+
+    fun forStation(stationId: Long): String = "$PREFIX$stationId"
+
+    fun isRadio(mediaId: String): Boolean = mediaId.startsWith(PREFIX)
+}
+
 /** Validation shared by station entry and import flows. Only network stream URLs are accepted. */
 object RadioStreamUrl {
     fun isSupported(value: String): Boolean {
