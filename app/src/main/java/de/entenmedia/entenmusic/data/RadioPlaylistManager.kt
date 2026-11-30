@@ -63,6 +63,17 @@ object RadioM3uParser {
     const val MAX_PLAYLIST_BYTES = 5 * 1024 * 1024
 }
 
+/** Converts network/parser exceptions into short user-facing messages without exposing playlist URLs. */
+object RadioM3uErrorMessage {
+    fun format(error: Throwable): String {
+        val raw = error.message?.replace(Regex("""https?://\\S+""", RegexOption.IGNORE_CASE), "Playlist-Adresse")
+            ?.replace(Regex("""[\\r\\n\\t]+"""), " ")
+            ?.trim()
+            .orEmpty()
+        return raw.takeIf(String::isNotBlank)?.take(140) ?: "Unbekannter Fehler"
+    }
+}
+
 /** Small bounded HTTP client; caller must enforce the current network/data policy before calling. */
 object RadioM3uDownloader {
     fun download(url: String): String {

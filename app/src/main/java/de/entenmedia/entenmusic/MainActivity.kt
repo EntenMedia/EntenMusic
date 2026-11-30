@@ -599,7 +599,7 @@ class MainActivity : ComponentActivity() {
             if (database === radioDatabase) {
                 radioPlaylistStatus = result.fold(
                     { "Playlist importiert: ${it} Sender verarbeitet." },
-                    { "M3U-Import fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}" }
+                    { "M3U-Import fehlgeschlagen: ${de.entenmedia.entenmusic.data.RadioM3uErrorMessage.format(it)}" }
                 )
                 refreshRadioStations()
             }
@@ -623,8 +623,10 @@ class MainActivity : ComponentActivity() {
                 return@launch
             }
             var processed = 0
+            var successfulSources = 0
             var failures = 0
             var pausedForMobileData = false
+            val details = mutableListOf<String>()
             for (source in sources) {
                 // Re-check immediately before every network request in case the active network changed.
                 if (!mayRefreshM3uPlaylistsNow()) {
@@ -640,13 +642,36 @@ class MainActivity : ComponentActivity() {
                         parsed.stations.size
                     }
                 }
-                if (result.isSuccess) processed += result.getOrDefault(0) else failures++
+                val safeName = source.name.replace(Regex("""[\\r\\n\\t]+"""), " ").take(60)
+                    .ifBlank { "Unbenannte Quelle" }
+                result.fold(
+                    onSuccess = { count ->
+                        processed += count
+                        successfulSources++
+                        details += "✓ $safeName – $count Sender"
+                    },
+                    onFailure = { error ->
+                        failures++
+                        details += "✕ $safeName – ${de.entenmedia.entenmusic.data.RadioM3uErrorMessage.format(error)}"
+                    }
+                )
             }
             if (database === radioDatabase) {
-                radioPlaylistStatus = if (pausedForMobileData) {
-                    "Aktualisierung pausiert: Mobilfunk-Datenschutz aktiv. $processed Sender wurden zuvor verarbeitet."
+                val summary = if (pausedForMobileData) {
+                    "Aktualisierung pausiert: Mobilfunk-Datenschutz aktiv. $processed Sender aus $successfulSources Quelle(n) verarbeitet."
                 } else {
-                    "M3U-Aktualisierung abgeschlossen: $processed Sender verarbeitet, $failures Playlist(en) mit Fehler."
+                    "Aktualisierung abgeschlossen: $processed Sender aus $successfulSources Quelle(n), $failures Fehler."
+                }
+                val visibleDetails = details.take(8)
+                val remaining = details.size - visibleDetails.size
+                radioPlaylistStatus = buildString {
+                    append(summary)
+                    if (visibleDetails.isNotEmpty()) {
+                        append("\\n")
+                        append(visibleDetails.joinToString("\\n"))
+                    }
+                    if (remaining > 0) append("\\n… und $remaining weitere Quelle(n)")
+                    if (pausedForMobileData) append("\\nNicht gestartete Quellen wurden wegen der Mobilfunk-Einstellung übersprungen.")
                 }
                 refreshRadioStations()
             }

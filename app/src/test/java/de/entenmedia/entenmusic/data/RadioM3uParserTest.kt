@@ -36,6 +36,17 @@ https://example.org/pop
         }
     }
 
+    @Test fun formatsRefreshErrorsWithoutExposingPlaylistUrls() {
+        val message = RadioM3uErrorMessage.format(
+            IllegalStateException("Serverfehler bei https://radio.example/private/list.m3u")
+        )
+        assertEquals("Serverfehler bei Playlist-Adresse", message)
+    }
+
+    @Test fun suppliesFallbackForEmptyRefreshErrors() {
+        assertEquals("Unbekannter Fehler", RadioM3uErrorMessage.format(IllegalStateException()))
+    }
+
     @Test fun rejectsPlaylistWithoutValidStations() {
         assertThrows(IllegalArgumentException::class.java) {
             RadioM3uParser.parse("#EXTM3U\n#EXTINF:-1,Invalid\nfile:///etc/passwd", "https://example.org/list.m3u")
