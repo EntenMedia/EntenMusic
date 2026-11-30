@@ -315,3 +315,13 @@ object RadioPlaybackRetryPolicy {
         else -> null
     }
 }
+
+
+/**
+ * Prevents M3U playlist downloads over cellular data when the user enables
+ * data-saving protection. Wi-Fi and other non-cellular connections remain allowed.
+ */
+object RadioPlaylistRefreshPolicy {
+    fun shouldRefresh(isCellular: Boolean, blockOnMobileData: Boolean): Boolean =
+        !(isCellular && blockOnMobileData)
+}

@@ -2,6 +2,9 @@ package de.entenmedia.entenmusic
 
 import android.app.SearchManager
 import android.content.ComponentName
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -73,6 +76,7 @@ import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
 import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
+import de.entenmedia.entenmusic.data.RadioPlaylistRefreshPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
 import de.entenmedia.entenmusic.data.RadioSongRanking
 import de.entenmedia.entenmusic.data.AnnualRecap
@@ -119,6 +123,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var trackDatabase: TrackDatabase
     private lateinit var radioDatabase: RadioDatabase
     private var radioStations by mutableStateOf<List<de.entenmedia.entenmusic.data.RadioStation>>(emptyList())
+    private var blockM3uRefreshOnMobileData by mutableStateOf(true)
     private var radioPeriod by mutableStateOf(GenrePeriod.WEEK)
     private var radioStationRankings by mutableStateOf<List<RadioStationRanking>>(emptyList())
     private var radioSongRankings by mutableStateOf<List<RadioSongRanking>>(emptyList())
@@ -378,6 +383,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         profileStore = LocalProfileStore(this)
+        blockM3uRefreshOnMobileData = getSharedPreferences("radio_settings", MODE_PRIVATE)
+            .getBoolean("block_m3u_refresh_on_mobile_data", true)
         refreshActiveProfile()
         handleMediaSearchIntent(intent)
 
@@ -438,6 +445,8 @@ class MainActivity : ComponentActivity() {
                 },
                 libraryTracks = libraryTracks,
                 radioStations = radioStations,
+                blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
+                onBlockM3uRefreshOnMobileDataChanged = ::setBlockM3uRefreshOnMobileData,
                 onRefreshRadio = ::refreshRadioStations,
                 onAddRadioStation = ::addRadioStation,
                 onToggleRadioFavorite = ::toggleRadioFavorite,
@@ -538,6 +547,22 @@ class MainActivity : ComponentActivity() {
     private fun selectRadioPeriod(period: GenrePeriod) {
         radioPeriod = period
         refreshRadioStatistics()
+    }
+
+    private fun setBlockM3uRefreshOnMobileData(block: Boolean) {
+        blockM3uRefreshOnMobileData = block
+        getSharedPreferences("radio_settings", MODE_PRIVATE).edit()
+            .putBoolean("block_m3u_refresh_on_mobile_data", block)
+            .apply()
+    }
+
+    /** Returns false for M3U network refreshes on cellular data when the user enabled protection. */
+    private fun mayRefreshM3uPlaylistsNow(): Boolean {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+        val isCellular = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        return RadioPlaylistRefreshPolicy.shouldRefresh(isCellular, blockM3uRefreshOnMobileData)
     }
 
     private fun refreshRadioStations() {
@@ -1189,6 +1214,8 @@ private fun EntenMusicApp(
     onCycleRepeat: () -> Unit,
     libraryTracks: List<LibraryTrack>,
     radioStations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    blockM3uRefreshOnMobileData: Boolean,
+    onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
     onRefreshRadio: () -> Unit,
     onAddRadioStation: (String, String, String?) -> Unit,
     onToggleRadioFavorite: (Long, Boolean) -> Unit,
@@ -1304,6 +1331,8 @@ private fun EntenMusicApp(
                         )
                         AppTab.RADIO -> RadioContent(
                             stations = radioStations,
+                            blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
+                            onBlockM3uRefreshOnMobileDataChanged = onBlockM3uRefreshOnMobileDataChanged,
                             onRefresh = onRefreshRadio,
                             onAddStation = onAddRadioStation,
                             onToggleFavorite = onToggleRadioFavorite,
@@ -2126,6 +2155,8 @@ private fun formatRadioDuration(durationMs: Long): String {
 @Composable
 private fun RadioContent(
     stations: List<de.entenmedia.entenmusic.data.RadioStation>,
+    blockM3uRefreshOnMobileData: Boolean,
+    onBlockM3uRefreshOnMobileDataChanged: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     onAddStation: (String, String, String?) -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
@@ -2154,6 +2185,21 @@ private fun RadioContent(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Webradio", style = MaterialTheme.typography.headlineMedium)
         Text("Deine Internetradiosender – getrennt von deiner persönlichen Musikstatistik.")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Datenvolumen sparen", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("M3U-Listen über mobile Daten nicht aktualisieren")
+                        Text("Bei WLAN bleiben Aktualisierungen möglich. Die Einstellung gilt auch für automatische Aktualisierungen.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = blockM3uRefreshOnMobileData,
+                        onCheckedChange = onBlockM3uRefreshOnMobileDataChanged
+                    )
+                }
+            }
+        }
         Card {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("RADIO-PLAYER", style = MaterialTheme.typography.labelMedium)
