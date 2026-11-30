@@ -12,6 +12,15 @@ data class LocalProfile(
     val recordListeningHistory: Boolean = true
 )
 
+internal fun ensureUniqueProfileIds(profiles: List<LocalProfile>): List<LocalProfile> {
+    val usedIds = mutableSetOf<String>()
+    return profiles.map { profile ->
+        val uniqueId = profile.id.takeIf { it.isNotBlank() && usedIds.add(it) }
+            ?: UUID.randomUUID().toString().also(usedIds::add)
+        if (uniqueId == profile.id) profile else profile.copy(id = uniqueId)
+    }
+}
+
 /**
  * Lightweight, device-local profiles. No background work, network access or polling.
  * These profiles are not authenticated accounts and must not be treated as secure identities.
@@ -28,20 +37,27 @@ class LocalProfileStore(context: Context) {
         if (raw.isNullOrBlank()) return migrateLegacyProfile()
         return runCatching {
             val json = JSONArray(raw)
-            buildList {
+            val parsed = buildList {
                 for (index in 0 until json.length()) {
                     val item = json.optJSONObject(index) ?: continue
                     val rating = item.optInt("maxAgeRating", 18)
                     add(
                         LocalProfile(
-                            id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                            id = item.optString("id"),
                             name = item.optString("name").ifBlank { "Profil " + (index + 1) }.take(40),
                             maxAgeRating = rating.takeIf { it in VALID_RATINGS } ?: 18,
                             recordListeningHistory = item.optBoolean("recordListeningHistory", true)
                         )
                     )
                 }
-            }.ifEmpty { listOf(defaultProfile()).also(::persistProfiles) }
+            }
+            if (parsed.isEmpty()) {
+                listOf(defaultProfile()).also(::persistProfiles)
+            } else {
+                val normalized = ensureUniqueProfileIds(parsed)
+                if (normalized != parsed) persistProfiles(normalized)
+                normalized
+            }
         }.getOrElse {
             listOf(defaultProfile()).also(::persistProfiles)
         }
