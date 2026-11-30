@@ -983,6 +983,7 @@ private fun ProfileContent(
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
     onAgeRatingSelected: (Int) -> Unit,
+    totalListeningDurationMs: Long,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
