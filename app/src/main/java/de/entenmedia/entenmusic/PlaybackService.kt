@@ -168,9 +168,22 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         serviceScope.cancel()
-        cachedDatabase?.close()
-        cachedDatabase = null
-        cachedProfileId = null
+        // Wait for any synchronous catalogue read holding the mutex to finish
+        // before closing its SQLiteOpenHelper. The cleanup job is intentionally
+        // independent of serviceScope, which has just been cancelled.
+        val cleanupJob = SupervisorJob()
+        val cleanupScope = CoroutineScope(cleanupJob + Dispatchers.IO)
+        cleanupScope.launch {
+            try {
+                databaseMutex.withLock {
+                    cachedDatabase?.close()
+                    cachedDatabase = null
+                    cachedProfileId = null
+                }
+            } finally {
+                cleanupJob.cancel()
+            }
+        }
         mediaLibrarySession?.let { session ->
             session.player.release()
             session.release()
