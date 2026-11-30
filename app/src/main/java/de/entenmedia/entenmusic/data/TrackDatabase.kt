@@ -393,6 +393,104 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return result
     }
 
+    /** Year-bounded listening queries keep archived recaps independent of later years. */
+    fun getTotalListeningDurationBetween(start: Long, end: Long): Long =
+        readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM($COLUMN_LISTENING_DURATION_MS), 0) FROM $TABLE_LISTENING_HISTORY WHERE $COLUMN_PLAYED_AT >= ? AND $COLUMN_PLAYED_AT < ?",
+            arrayOf(start.toString(), end.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+
+    fun getTopTracksBetween(start: Long, end: Long, limit: Int = 10): List<ListeningSummary> {
+        val result = mutableListOf<ListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND h.$COLUMN_PLAYED_AT < ?
+                GROUP BY t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(start.toString(), end.toString(), limit.coerceIn(1, 150).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ListeningSummary(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3), cursor.getLong(4)
+            )
+        }
+        return result
+    }
+
+    fun getGenreListeningSummariesBetween(start: Long, end: Long, limit: Int = 100): List<GenreListeningSummary> {
+        val result = mutableListOf<GenreListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_GENRE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND h.$COLUMN_PLAYED_AT < ?
+                    AND t.$COLUMN_GENRE IS NOT NULL AND TRIM(t.$COLUMN_GENRE) != ''
+                GROUP BY t.$COLUMN_GENRE COLLATE NOCASE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(start.toString(), end.toString(), limit.coerceIn(1, 100).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += GenreListeningSummary(cursor.getString(0), cursor.getInt(1), cursor.getLong(2))
+        }
+        return result
+    }
+
+    fun getTopTracksForGenreBetween(genre: String, start: Long, end: Long, limit: Int = 10): List<ListeningSummary> {
+        val cleanGenre = genre.trim()
+        if (cleanGenre.isEmpty()) return emptyList()
+        val result = mutableListOf<ListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND h.$COLUMN_PLAYED_AT < ? AND t.$COLUMN_GENRE = ? COLLATE NOCASE
+                GROUP BY t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(start.toString(), end.toString(), cleanGenre, limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ListeningSummary(
+                cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3), cursor.getLong(4)
+            )
+        }
+        return result
+    }
+
+    fun getTopArtistsBetween(start: Long, end: Long, limit: Int = 10): List<MetadataListeningSummary> =
+        getMetadataRankingsBetween(COLUMN_ARTIST, start, end, limit)
+
+    fun getTopAlbumsBetween(start: Long, end: Long, limit: Int = 10): List<MetadataListeningSummary> =
+        getMetadataRankingsBetween(COLUMN_ALBUM, start, end, limit)
+
+    private fun getMetadataRankingsBetween(column: String, start: Long, end: Long, limit: Int): List<MetadataListeningSummary> {
+        require(column == COLUMN_ARTIST || column == COLUMN_ALBUM)
+        val result = mutableListOf<MetadataListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$column, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND h.$COLUMN_PLAYED_AT < ?
+                    AND t.$column IS NOT NULL AND TRIM(t.$column) != ''
+                GROUP BY t.$column COLLATE NOCASE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(start.toString(), end.toString(), limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += MetadataListeningSummary(cursor.getString(0), cursor.getInt(1), cursor.getLong(2))
+        }
+        return result
+    }
+
     /** Month (1-12) with the most music play events in the supplied calendar-year range. */
     fun getMostActiveMonthSince(since: Long, until: Long): Int? {
         readableDatabase.rawQuery(
