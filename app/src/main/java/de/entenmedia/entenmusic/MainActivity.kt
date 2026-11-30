@@ -465,6 +465,7 @@ class MainActivity : ComponentActivity() {
                 radioPlaylistBusy = radioPlaylistBusy,
                 onImportM3uPlaylist = ::importM3uPlaylist,
                 onRefreshM3uPlaylists = ::refreshM3uPlaylists,
+                onRefreshM3uPlaylistSource = ::refreshM3uPlaylistSource,
                 onRenameM3uPlaylistSource = ::renameM3uPlaylistSource,
                 onDeleteM3uPlaylistSource = ::deleteM3uPlaylistSource,
                 onBlockM3uRefreshOnMobileDataChanged = ::updateM3uRefreshMobileDataSetting,
@@ -616,6 +617,41 @@ class MainActivity : ComponentActivity() {
                 radioPlaylistStatus = result.fold(
                     { "Playlist importiert: ${it} Sender verarbeitet." },
                     { "M3U-Import fehlgeschlagen: ${de.entenmedia.entenmusic.data.RadioM3uErrorMessage.format(it)}" }
+                )
+                refreshRadioStations()
+            }
+            radioPlaylistBusy = false
+        }
+    }
+
+    private fun refreshM3uPlaylistSource(source: RadioPlaylistSource) {
+        if (!::radioDatabase.isInitialized || radioPlaylistBusy) return
+        if (!mayRefreshM3uPlaylistsNow()) {
+            radioPlaylistStatus = "Aktualisierung gesperrt: M3U-Listen werden über mobile Daten nicht geladen."
+            return
+        }
+        val database = radioDatabase
+        radioPlaylistBusy = true
+        radioPlaylistStatus = "Quelle „${source.name}“ wird aktualisiert …"
+        lifecycleScope.launch {
+            val result = runCatching {
+                check(mayRefreshM3uPlaylistsNow()) {
+                    "Aktualisierung pausiert: Über mobile Daten sind M3U-Aktualisierungen deaktiviert."
+                }
+                withContext(Dispatchers.IO) {
+                    val text = de.entenmedia.entenmusic.data.RadioM3uDownloader.download(source.url)
+                    val parsed = de.entenmedia.entenmusic.data.RadioM3uParser.parse(text, source.url, source.name)
+                    val count = database.importStations(parsed.stations)
+                    database.markPlaylistSourceUpdated(source.url)
+                    count
+                }
+            }
+            if (database === radioDatabase) {
+                val safeName = source.name.replace(Regex("""[\r\n\t]+"""), " ").take(60)
+                    .ifBlank { "Unbenannte Quelle" }
+                radioPlaylistStatus = result.fold(
+                    { "Quelle „$safeName“ aktualisiert: $it Sender verarbeitet." },
+                    { "Quelle „$safeName“ fehlgeschlagen: ${de.entenmedia.entenmusic.data.RadioM3uErrorMessage.format(it)}" }
                 )
                 refreshRadioStations()
             }
@@ -1425,6 +1461,7 @@ private fun EntenMusicApp(
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
+    onRefreshM3uPlaylistSource: (RadioPlaylistSource) -> Unit,
     onRenameM3uPlaylistSource: (Long, String) -> Unit,
     onDeleteM3uPlaylistSource: (Long) -> Unit,
     onRefreshRadio: () -> Unit,
@@ -1550,6 +1587,7 @@ private fun EntenMusicApp(
                             radioPlaylistBusy = radioPlaylistBusy,
                             onImportM3uPlaylist = onImportM3uPlaylist,
                             onRefreshM3uPlaylists = onRefreshM3uPlaylists,
+                            onRefreshM3uPlaylistSource = onRefreshM3uPlaylistSource,
                             onRenameM3uPlaylistSource = onRenameM3uPlaylistSource,
                             onDeleteM3uPlaylistSource = onDeleteM3uPlaylistSource,
                             onBlockM3uRefreshOnMobileDataChanged = onBlockM3uRefreshOnMobileDataChanged,
@@ -2384,6 +2422,7 @@ private fun RadioContent(
     radioPlaylistBusy: Boolean,
     onImportM3uPlaylist: (String, String) -> Unit,
     onRefreshM3uPlaylists: () -> Unit,
+    onRefreshM3uPlaylistSource: (RadioPlaylistSource) -> Unit,
     onRenameM3uPlaylistSource: (Long, String) -> Unit,
     onDeleteM3uPlaylistSource: (Long) -> Unit,
     onRefresh: () -> Unit,
@@ -2485,6 +2524,10 @@ private fun RadioContent(
                                 style = MaterialTheme.typography.labelSmall
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    onClick = { onRefreshM3uPlaylistSource(source) },
+                                    enabled = !radioPlaylistBusy
+                                ) { Text("Jetzt aktualisieren") }
                                 TextButton(onClick = { sourceToRename = source }, enabled = !radioPlaylistBusy) {
                                     Text("Umbenennen")
                                 }
