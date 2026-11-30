@@ -642,7 +642,7 @@ class MainActivity : ComponentActivity() {
                         parsed.stations.size
                     }
                 }
-                val safeName = source.name.replace(Regex("""[\\r\\n\\t]+"""), " ").take(60)
+                val safeName = source.name.replace(Regex("""[\r\n\t]+"""), " ").take(60)
                     .ifBlank { "Unbenannte Quelle" }
                 result.fold(
                     onSuccess = { count ->
@@ -667,11 +667,11 @@ class MainActivity : ComponentActivity() {
                 radioPlaylistStatus = buildString {
                     append(summary)
                     if (visibleDetails.isNotEmpty()) {
-                        append("\\n")
-                        append(visibleDetails.joinToString("\\n"))
+                        append("\n")
+                        append(visibleDetails.joinToString("\n"))
                     }
-                    if (remaining > 0) append("\\n… und $remaining weitere Quelle(n)")
-                    if (pausedForMobileData) append("\\nNicht gestartete Quellen wurden wegen der Mobilfunk-Einstellung übersprungen.")
+                    if (remaining > 0) append("\n… und $remaining weitere Quelle(n)")
+                    if (pausedForMobileData) append("\nNicht gestartete Quellen wurden wegen der Mobilfunk-Einstellung übersprungen.")
                 }
                 refreshRadioStations()
             }
