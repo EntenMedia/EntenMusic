@@ -7,8 +7,11 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 - Kotlin with AGP built-in Kotlin support, Jetpack Compose and Material 3.
 - AndroidX Media3 / ExoPlayer playback foundation.
 - Initial navigation: Start, Bibliothek, Playlists and Profil.
-- Local audio selection through Android's Storage Access Framework.
-- GitHub Actions builds debug APKs and diagnostic-log artifacts.
+- Local audio selection through Android's Storage Access Framework, including multi-file selection.
+- Per-device local profiles with independent library databases and listening-history preferences. These are not authenticated or synchronized accounts.
+- Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.
+- Android Auto media-library browsing through the Media3 playback service (requires real-device validation).
+- GitHub Actions builds debug APKs and diagnostic-log artifacts; signed release builds are optional.
 - Optional signed release APK build, activated only when all signing secrets are configured.
 
 ## Technical identifiers
@@ -38,13 +41,17 @@ Create and back up the release keystore securely before configuring these secret
 
 ## Roadmap
 
-1. Playback service and Android Auto media session.
-2. Persistent library, playlists and user profiles.
-3. Listening history, preferences and backup.
-4. YouTube/provider integration that respects provider terms, account restrictions and age gates.
-5. AI discovery and generated playlists.
-6. Crossfade, gapless playback, loudness normalization, sleep timer, widgets and alarm.
-7. Form-factor adaptation for phones, tablets, Android TV and Google TV.
+1. Validate playback, profile switching, library persistence and Android Auto browsing on physical devices.
+2. Improve reliability, accessibility, error handling and automated test coverage.
+3. Adapt the interface for phones, tablets, Android TV and Google TV; keep TV navigation remote-friendly.
+4. Add optional, clearly explained synchronization over the home network or VPN. Do not silently enable public-cloud synchronization.
+5. Add Google Home and Amazon Alexa integration through a shared assistant-control layer. Scope is limited to EntenMusic itself: music search and playback, playlists, compatible speakers and playback destinations, and supported in-app navigation/actions. No general smart-home device control (lights, plugs, blinds, heating, etc.). Any cloud connection required by an assistant must be separately disclosed and opt-in; it must not silently broaden the local/VPN sync policy.
+6. Evaluate provider integrations, AI discovery and generated playlists while respecting provider terms, account restrictions and age gates.
+7. Evaluate crossfade, gapless playback, loudness normalization, sleep timer, widgets and alarm features.
+
+## Smart assistant integration scope
+
+Google Home and Amazon Alexa are planned integrations, not implemented features yet. A shared internal control interface should keep assistant-specific adapters separate from the player and app navigation logic. Only explicitly supported EntenMusic commands should be exposed. Assistant availability and speaker-transfer capabilities depend on each platform's supported APIs, device compatibility and account setup; they must be validated before promising individual commands.
 
 ## Privacy and content rules
 
