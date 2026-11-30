@@ -842,7 +842,6 @@ private fun EntenMusicApp(
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
-    totalListeningDurationMs: Long,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
     selectedGenre: String?,
