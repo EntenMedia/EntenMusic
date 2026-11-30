@@ -2404,6 +2404,7 @@ private fun RadioContent(
     var sortOrder by remember { mutableStateOf(RadioStationSortOrder.NAME) }
     var showAddDialog by remember { mutableStateOf(false) }
     var stationToEdit by remember { mutableStateOf<RadioStation?>(null) }
+    var stationToDelete by remember { mutableStateOf<RadioStation?>(null) }
     var showM3uDialog by remember { mutableStateOf(false) }
     var sourceToRename by remember { mutableStateOf<RadioPlaylistSource?>(null) }
     var sourceToDelete by remember { mutableStateOf<RadioPlaylistSource?>(null) }
@@ -2617,12 +2618,34 @@ private fun RadioContent(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { onPlayStation(station) }) { Text("Abspielen") }
                             TextButton(onClick = { stationToEdit = station }) { Text("Bearbeiten") }
-                            TextButton(onClick = { onDeleteStation(station.id) }) { Text("Entfernen") }
+                            TextButton(onClick = { stationToDelete = station }) { Text("Entfernen") }
                         }
                     }
                 }
             }
         }
+    }
+    stationToDelete?.let { station ->
+        AlertDialog(
+            onDismissRequest = { stationToDelete = null },
+            title = { Text("Sender aus der Liste entfernen?") },
+            text = {
+                Text(
+                    "${station.name} wird aus deiner Senderliste ausgeblendet. " +
+                        "Favorit und Sender-Eintrag werden nicht mehr angezeigt; bisherige Hörstatistiken bleiben erhalten. " +
+                        "Ein späterer Import derselben Stream-Adresse kann den Sender wiederherstellen."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteStation(station.id)
+                        stationToDelete = null
+                    }
+                ) { Text("Entfernen") }
+            },
+            dismissButton = { TextButton(onClick = { stationToDelete = null }) { Text("Abbrechen") } }
+        )
     }
     stationToEdit?.let { station ->
         var editedName by remember(station.id) { mutableStateOf(station.name) }
