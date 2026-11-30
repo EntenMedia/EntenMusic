@@ -70,6 +70,7 @@ import de.entenmedia.entenmusic.data.MetadataListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
+import de.entenmedia.entenmusic.data.RadioMediaId
 import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
@@ -227,6 +228,7 @@ class MainActivity : ComponentActivity() {
         val mediaItem = controller.currentMediaItem ?: return
         val uri = mediaItem.localConfiguration?.uri ?: return
         val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
+        if (RadioMediaId.isRadio(mediaId)) return
         val recordingProfileId = activeProfileId
         if (lastRecordedPlaybackMediaId == mediaId || pendingPlaybackMediaId == mediaId) return
 
@@ -266,6 +268,7 @@ class MainActivity : ComponentActivity() {
         val mediaItem = controller.currentMediaItem ?: return
         val uri = mediaItem.localConfiguration?.uri ?: return
         val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
+        if (RadioMediaId.isRadio(mediaId)) return
         val recordingProfileId = activeProfileId
         listeningDurationJob?.cancel()
         listeningDurationJob = lifecycleScope.launch {
