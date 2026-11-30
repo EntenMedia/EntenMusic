@@ -393,6 +393,23 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return result
     }
 
+    /** Month (1-12) with the most music play events in the supplied calendar-year range. */
+    fun getMostActiveMonthSince(since: Long, until: Long): Int? {
+        readableDatabase.rawQuery(
+            """
+                SELECT CAST(strftime('%m', played_at / 1000, 'unixepoch', 'localtime') AS INTEGER) AS month
+                FROM $TABLE_LISTENING_HISTORY
+                WHERE played_at >= ? AND played_at < ?
+                GROUP BY month
+                ORDER BY COUNT(*) DESC, month ASC
+                LIMIT 1
+            """.trimIndent(),
+            arrayOf(since.toString(), until.toString())
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getInt(0).takeIf { it in 1..12 } else null
+        }
+    }
+
     fun getTopTracksSince(since: Long, limit: Int = 5): List<ListeningSummary> {
         return queryTopTracksSince(readableDatabase, since, limit)
     }
