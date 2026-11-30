@@ -426,17 +426,18 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val now = System.currentTimeMillis()
             val stats = withContext(Dispatchers.IO) {
-                database.getListeningSummaries(
+                val rankings = database.getListeningSummaries(
                     weekSince = now - 7L * 24 * 60 * 60 * 1000,
                     monthSince = now - 30L * 24 * 60 * 60 * 1000,
                     yearSince = now - 365L * 24 * 60 * 60 * 1000
                 )
+                rankings to database.getTotalListeningDurationSince(0L)
             }
             if (database === trackDatabase) {
-                weeklyTopTracks = stats.first
-                monthlyTopTracks = stats.second
-                yearlyTopTracks = stats.third
-                totalListeningDurationMs = database.getTotalListeningDurationSince(0L)
+                weeklyTopTracks = stats.first.first
+                monthlyTopTracks = stats.first.second
+                yearlyTopTracks = stats.first.third
+                totalListeningDurationMs = stats.second
             }
         }
     }
