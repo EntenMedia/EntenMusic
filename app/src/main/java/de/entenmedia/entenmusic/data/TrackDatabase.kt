@@ -21,6 +21,8 @@ data class PlaylistSummary(
 
 data class ListeningSummary(val trackId: Long, val uri: String, val title: String, val playCount: Int, val lastPlayedAt: Long)
 
+data class GenreListeningSummary(val genre: String, val playCount: Int, val lastPlayedAt: Long)
+
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
 class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Boolean) : SQLiteOpenHelper(
     context.applicationContext,
@@ -52,6 +54,15 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                     "ON $TABLE_LISTENING_HISTORY($COLUMN_PLAYED_AT, $COLUMN_HISTORY_TRACK_ID)"
             )
         }
+        if (oldVersion < 7) addTrackMetadataColumns(db)
+    }
+
+    private fun addTrackMetadataColumns(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE $TABLE_TRACKS ADD COLUMN $COLUMN_ARTIST TEXT")
+        db.execSQL("ALTER TABLE $TABLE_TRACKS ADD COLUMN $COLUMN_ALBUM TEXT")
+        db.execSQL("ALTER TABLE $TABLE_TRACKS ADD COLUMN $COLUMN_GENRE TEXT")
+        db.execSQL("ALTER TABLE $TABLE_TRACKS ADD COLUMN $COLUMN_DURATION_MS INTEGER")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_tracks_genre ON $TABLE_TRACKS($COLUMN_GENRE COLLATE NOCASE)")
     }
 
     private fun createTrackTable(db: SQLiteDatabase) {
@@ -63,7 +74,11 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                 $COLUMN_MIME TEXT,
                 $COLUMN_ADDED_AT INTEGER NOT NULL,
                 $COLUMN_LAST_PLAYED_AT INTEGER,
-                $COLUMN_PLAY_COUNT INTEGER NOT NULL DEFAULT 0
+                $COLUMN_PLAY_COUNT INTEGER NOT NULL DEFAULT 0,
+                $COLUMN_ARTIST TEXT,
+                $COLUMN_ALBUM TEXT,
+                $COLUMN_GENRE TEXT,
+                $COLUMN_DURATION_MS INTEGER
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX index_tracks_title ON $TABLE_TRACKS($COLUMN_TITLE COLLATE NOCASE)")
@@ -162,6 +177,58 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         } finally {
             db.endTransaction()
         }
+    }
+
+    /** Update descriptive tags supplied by a trusted local media metadata reader. */
+    fun updateTrackMetadata(uri: String, artist: String?, album: String?, genre: String?, durationMs: Long?) {
+        val values = ContentValues().apply {
+            put(COLUMN_ARTIST, artist?.trim()?.takeIf { it.isNotEmpty() })
+            put(COLUMN_ALBUM, album?.trim()?.takeIf { it.isNotEmpty() })
+            put(COLUMN_GENRE, genre?.trim()?.takeIf { it.isNotEmpty() })
+            if (durationMs == null || durationMs <= 0L) putNull(COLUMN_DURATION_MS)
+            else put(COLUMN_DURATION_MS, durationMs)
+        }
+        writableDatabase.update(TABLE_TRACKS, values, "$COLUMN_URI = ?", arrayOf(uri))
+    }
+
+    fun getGenreListeningSummaries(since: Long, limit: Int = 30): List<GenreListeningSummary> {
+        val result = mutableListOf<GenreListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_GENRE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND t.$COLUMN_GENRE IS NOT NULL AND TRIM(t.$COLUMN_GENRE) != ''
+                GROUP BY t.$COLUMN_GENRE COLLATE NOCASE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(since.toString(), limit.coerceIn(1, 100).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += GenreListeningSummary(cursor.getString(0), cursor.getInt(1), cursor.getLong(2))
+        }
+        return result
+    }
+
+    fun getTopTracksForGenre(genre: String, since: Long, limit: Int = 10): List<ListeningSummary> {
+        val cleanGenre = genre.trim()
+        if (cleanGenre.isEmpty()) return emptyList()
+        val result = mutableListOf<ListeningSummary>()
+        readableDatabase.rawQuery(
+            """
+                SELECT t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE, COUNT(h.$COLUMN_HISTORY_ID), MAX(h.$COLUMN_PLAYED_AT)
+                FROM $TABLE_LISTENING_HISTORY h
+                INNER JOIN $TABLE_TRACKS t ON t.$COLUMN_ID = h.$COLUMN_HISTORY_TRACK_ID
+                WHERE h.$COLUMN_PLAYED_AT >= ? AND t.$COLUMN_GENRE = ? COLLATE NOCASE
+                GROUP BY t.$COLUMN_ID, t.$COLUMN_URI, t.$COLUMN_TITLE
+                ORDER BY COUNT(h.$COLUMN_HISTORY_ID) DESC, MAX(h.$COLUMN_PLAYED_AT) DESC
+                LIMIT ?
+            """.trimIndent(),
+            arrayOf(since.toString(), cleanGenre, limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ListeningSummary(cursor.getLong(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3), cursor.getLong(4))
+        }
+        return result
     }
 
     fun getTopTracksSince(since: Long, limit: Int = 5): List<ListeningSummary> {
@@ -403,7 +470,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
@@ -419,6 +486,10 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         private const val COLUMN_ADDED_AT = "added_at"
         private const val COLUMN_LAST_PLAYED_AT = "last_played_at"
         private const val COLUMN_PLAY_COUNT = "play_count"
+        private const val COLUMN_ARTIST = "artist"
+        private const val COLUMN_ALBUM = "album"
+        private const val COLUMN_GENRE = "genre"
+        private const val COLUMN_DURATION_MS = "duration_ms"
         private const val COLUMN_PLAYLIST_ID = "playlist_id"
         private const val COLUMN_TRACK_ID = "track_id"
         private const val COLUMN_PLAYLIST_NAME = "name"
