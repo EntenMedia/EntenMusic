@@ -63,6 +63,49 @@ class RadioStationBackupCodecTest {
         assertThrows(IllegalArgumentException::class.java) { RadioStationBackupCodec.parse(duplicateStations) }
     }
 
+    @Test fun restorePreviewCountsAddsUpdatesAndListMembershipMerges() {
+        val backup = RadioStationBackup(
+            stations = listOf(
+                RadioStationBackupStation("A", "https://radio.example/a", null, true),
+                RadioStationBackupStation("B", "https://radio.example/b", "Rock", false),
+                RadioStationBackupStation("C", "https://radio.example/c", "Pop", false)
+            ),
+            lists = listOf(
+                RadioStationBackupList(
+                    "Rock",
+                    setOf("https://radio.example/a", "https://radio.example/b", "https://radio.example/c")
+                ),
+                RadioStationBackupList("Pop", setOf("https://radio.example/c")),
+                RadioStationBackupList("Unvollständig", setOf("https://radio.example/missing"))
+            )
+        )
+        val preview = RadioStationBackupPreviewPlanner.create(
+            backup,
+            existingStationIdsByUrl = mapOf(
+                "https://radio.example/a" to 10L,
+                "https://radio.example/b" to 20L
+            ),
+            existingLists = listOf(RadioStationList(5L, "rock", setOf(10L)))
+        )
+
+        assertEquals(1, preview.stationsToAdd)
+        assertEquals(2, preview.stationsToUpdate)
+        assertEquals(2, preview.listsToAdd)
+        assertEquals(1, preview.listsAlreadyPresent)
+        assertEquals(3, preview.membershipsToAdd)
+        assertEquals(1, preview.membershipsAlreadyPresent)
+        assertEquals(1, preview.membershipsWithoutStation)
+    }
+
+    @Test fun restorePreviewSummaryExplainsMergeCounts() {
+        val preview = RadioStationBackupPreview(2, 3, 1, 4, 5, 6, 7)
+        assertEquals(
+            "2 Sender neu, 3 Sender aktualisieren; 1 Listen neu, 4 Listen ergänzen; " +
+                "5 Zuordnungen ergänzen, 6 bereits vorhanden, 7 ohne passenden Sender",
+            RadioStationBackupPreviewSummary.format(preview)
+        )
+    }
+
     @Test fun boundedReaderAcceptsSmallUtf8Files() {
         val bytes = "Sicherung ä".toByteArray(Charsets.UTF_8)
         assertEquals("Sicherung ä", RadioStationBackupFileReader.read(ByteArrayInputStream(bytes)))

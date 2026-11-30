@@ -236,6 +236,22 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         )
     }
 
+    fun previewStationBackup(backup: RadioStationBackup): RadioStationBackupPreview {
+        val existingStationIdsByUrl = linkedMapOf<String, Long>()
+        readableDatabase.query(
+            "radio_stations", arrayOf("id", "stream_url"), null, null, null, null, null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                existingStationIdsByUrl[cursor.getString(1)] = cursor.getLong(0)
+            }
+        }
+        return RadioStationBackupPreviewPlanner.create(
+            backup = backup,
+            existingStationIdsByUrl = existingStationIdsByUrl,
+            existingLists = getStationLists()
+        )
+    }
+
     fun importStationBackup(backup: RadioStationBackup): RadioStationBackupImportReport {
         val db = writableDatabase
         var added = 0

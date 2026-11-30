@@ -31,6 +31,76 @@ data class RadioStationBackupImportReport(
     val membershipsAdded: Int
 )
 
+data class RadioStationBackupPreview(
+    val stationsToAdd: Int,
+    val stationsToUpdate: Int,
+    val listsToAdd: Int,
+    val listsAlreadyPresent: Int,
+    val membershipsToAdd: Int,
+    val membershipsAlreadyPresent: Int,
+    val membershipsWithoutStation: Int
+)
+
+data class RadioStationBackupRestorePlan(
+    val backup: RadioStationBackup,
+    val preview: RadioStationBackupPreview
+)
+
+object RadioStationBackupPreviewSummary {
+    fun format(preview: RadioStationBackupPreview): String =
+        "${preview.stationsToAdd} Sender neu, ${preview.stationsToUpdate} Sender aktualisieren; " +
+            "${preview.listsToAdd} Listen neu, ${preview.listsAlreadyPresent} Listen ergänzen; " +
+            "${preview.membershipsToAdd} Zuordnungen ergänzen, " +
+            "${preview.membershipsAlreadyPresent} bereits vorhanden, " +
+            "${preview.membershipsWithoutStation} ohne passenden Sender"
+}
+
+object RadioStationBackupPreviewPlanner {
+    fun create(
+        backup: RadioStationBackup,
+        existingStationIdsByUrl: Map<String, Long>,
+        existingLists: List<RadioStationList>
+    ): RadioStationBackupPreview {
+        val backupUrls = backup.stations.map { it.streamUrl.trim() }.toSet()
+        val existingListsByName = existingLists.associateBy { it.name.lowercase(java.util.Locale.ROOT) }
+        var membershipsToAdd = 0
+        var membershipsAlreadyPresent = 0
+        var membershipsWithoutStation = 0
+        var listsToAdd = 0
+
+        backup.lists.forEach { list ->
+            val existingList = existingListsByName[list.name.trim().lowercase(java.util.Locale.ROOT)]
+            if (existingList == null) listsToAdd++
+            list.stationUrls.forEach { rawUrl ->
+                val url = rawUrl.trim()
+                if (url !in backupUrls) {
+                    membershipsWithoutStation++
+                } else {
+                    val existingStationId = existingStationIdsByUrl[url]
+                    if (existingList != null && existingStationId != null &&
+                        existingStationId in existingList.stationIds
+                    ) {
+                        membershipsAlreadyPresent++
+                    } else {
+                        membershipsToAdd++
+                    }
+                }
+            }
+        }
+
+        val existingCount = backupUrls.count { it in existingStationIdsByUrl }
+        return RadioStationBackupPreview(
+            stationsToAdd = (backup.stations.size - existingCount).coerceAtLeast(0),
+            stationsToUpdate = existingCount,
+            listsToAdd = listsToAdd,
+            listsAlreadyPresent = backup.lists.size - listsToAdd,
+            membershipsToAdd = membershipsToAdd,
+            membershipsAlreadyPresent = membershipsAlreadyPresent,
+            membershipsWithoutStation = membershipsWithoutStation
+        )
+    }
+}
+
 object RadioStationBackupImportSummary {
     fun format(report: RadioStationBackupImportReport): String =
         "${report.stationsAdded} Sender neu, ${report.stationsUpdated} aktualisiert, " +
