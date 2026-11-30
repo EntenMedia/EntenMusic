@@ -74,3 +74,11 @@ Google Home and Amazon Alexa are planned integrations, not implemented features 
 - User age profiles may filter app-displayed content, but must never bypass provider age restrictions or age verification.
 
 - Einzelne JSON-Senderlisten können bei der Wiederherstellung wahlweise unter ihrem ursprünglichen Namen oder in eine bereits vorhandene eigene Senderliste übernommen werden. Die Vorschau wird passend zum gewählten Ziel berechnet; die Übernahme bleibt ausdrücklich bestätigungspflichtig.
+
+
+## KI-Assistent – visuelle Identität
+
+- Verbindliche Designreferenz: das vom Nutzer ausgewählte gelbe Enten-Maskottchen mit großen schwarzen Brillen, blauen Kopfhörern, weißem Hemd, roter Fliege und blauem Buch mit der Aufschrift „Musik / Pop / Rock“ vor einem dunkelblauen Hintergrund mit Musiknoten und Notenlinien.
+- Das ausgewählte Originalmotiv soll als dauerhaftes App-Asset eingebunden werden und als wiederverwendbare visuelle Identität des EntenMusic-KI-Assistenten dienen. Es darf nicht durch eine abweichende Neugenerierung ersetzt werden.
+- Geplante Zustände/Animationen: zuhören, nachdenken, sprechen, Musik suchen und Ergebnis/Empfehlung anzeigen. Bewegungen sollen dezent bleiben und die Bedienung nicht stören.
+- Geplante Einsatzorte: KI-Chat und Sprachassistent sowie passende Einstiege in Suche und Musikentdeckung; auf Android Auto nur eine reduzierte, ablenkungsarme Darstellung.
