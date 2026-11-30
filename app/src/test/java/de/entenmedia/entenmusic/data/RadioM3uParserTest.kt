@@ -87,3 +87,36 @@ class RadioM3uExporterTest {
         }
     }
 }
+
+
+class RadioM3uFileRestoreTest {
+    @Test fun parsesExportedAbsoluteStreamUrlsWithoutRemoteSource() {
+        val content = """#EXTM3U
+#PLAYLIST:Backup
+#EXTINF:-1 group-title="Rock",Rock Radio
+https://radio.example/rock
+"""
+        val parsed = RadioM3uParser.parse(content, "https://backup.invalid/local.m3u", "Lokales Backup", allowRelativeUrls = false)
+        assertEquals("Backup", parsed.name)
+        assertEquals("https://radio.example/rock", parsed.stations.single().streamUrl)
+    }
+
+    @Test fun ignoresRelativeEntriesInLocalBackup() {
+        val content = "#EXTM3U\n#EXTINF:-1,Relativ\nstreams/relative.mp3\n#EXTINF:-1,Absolut\nhttps://radio.example/live"
+        val parsed = RadioM3uParser.parse(content, "https://backup.invalid/local.m3u", allowRelativeUrls = false)
+        assertEquals(1, parsed.stations.size)
+        assertEquals("https://radio.example/live", parsed.stations.single().streamUrl)
+    }
+
+    @Test fun readsBoundedUtf8BackupFile() {
+        val bytes = "#EXTM3U\nhttps://radio.example/live".toByteArray(Charsets.UTF_8)
+        assertEquals(String(bytes, Charsets.UTF_8), RadioM3uFileReader.read(bytes.inputStream()))
+    }
+
+    @Test fun rejectsBackupFileLargerThanFiveMegabytes() {
+        val oversized = ByteArray(RadioM3uParser.MAX_PLAYLIST_BYTES + 1)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            RadioM3uFileReader.read(oversized.inputStream())
+        }
+    }
+}

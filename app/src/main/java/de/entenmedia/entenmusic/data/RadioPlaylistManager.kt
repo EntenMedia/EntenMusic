@@ -2,6 +2,8 @@ package de.entenmedia.entenmusic.data
 
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -14,7 +16,12 @@ data class ParsedM3uPlaylist(
 
 /** Parses extended M3U radio directories and resolves relative stream URLs safely. */
 object RadioM3uParser {
-    fun parse(content: String, playlistUrl: String, fallbackName: String = "Radio-Playlist"): ParsedM3uPlaylist {
+    fun parse(
+        content: String,
+        playlistUrl: String,
+        fallbackName: String = "Radio-Playlist",
+        allowRelativeUrls: Boolean = true
+    ): ParsedM3uPlaylist {
         require(content.toByteArray(StandardCharsets.UTF_8).size <= MAX_PLAYLIST_BYTES) {
             "Die M3U-Datei ist größer als 5 MB."
         }
@@ -40,7 +47,14 @@ object RadioM3uParser {
                     pendingGenre = extractAttribute(info, "group-title")
                 }
                 line.isNotEmpty() && !line.startsWith("#") -> {
-                    val resolved = runCatching { URI(playlistUrl).resolve(line).toString() }.getOrNull()
+                    val resolved = runCatching {
+                        val candidate = URI(line)
+                        when {
+                            candidate.isAbsolute -> candidate.toString()
+                            allowRelativeUrls -> URI(playlistUrl).resolve(candidate).toString()
+                            else -> null
+                        }
+                    }.getOrNull()
                     if (resolved != null && RadioStreamUrl.isSupported(resolved)) {
                         val name = pendingName?.takeIf(String::isNotBlank)
                             ?: resolved.substringAfterLast('/').substringBefore('?').take(100).ifBlank { "Radiosender" }
@@ -137,5 +151,25 @@ object RadioM3uExporter {
                 append(station.streamUrl.trim()).append('\n')
             }
         }
+    }
+}
+
+
+/** Reads user-selected M3U backup files with a strict size limit. */
+object RadioM3uFileReader {
+    fun read(input: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= RadioM3uParser.MAX_PLAYLIST_BYTES) {
+                "Die M3U-Datei ist größer als 5 MB."
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toString(StandardCharsets.UTF_8.name())
     }
 }
