@@ -446,7 +446,7 @@ class MainActivity : ComponentActivity() {
                 libraryTracks = libraryTracks,
                 radioStations = radioStations,
                 blockM3uRefreshOnMobileData = blockM3uRefreshOnMobileData,
-                onBlockM3uRefreshOnMobileDataChanged = ::setBlockM3uRefreshOnMobileData,
+                onBlockM3uRefreshOnMobileDataChanged = ::updateM3uRefreshMobileDataSetting,
                 onRefreshRadio = ::refreshRadioStations,
                 onAddRadioStation = ::addRadioStation,
                 onToggleRadioFavorite = ::toggleRadioFavorite,
@@ -549,7 +549,7 @@ class MainActivity : ComponentActivity() {
         refreshRadioStatistics()
     }
 
-    private fun setBlockM3uRefreshOnMobileData(block: Boolean) {
+    private fun updateM3uRefreshMobileDataSetting(block: Boolean) {
         blockM3uRefreshOnMobileData = block
         getSharedPreferences("radio_settings", MODE_PRIVATE).edit()
             .putBoolean("block_m3u_refresh_on_mobile_data", block)
