@@ -406,6 +406,7 @@ class MainActivity : ComponentActivity() {
                 radioStationRankings = radioStationRankings,
                 radioSongRankings = radioSongRankings,
                 onRadioPeriodSelected = ::selectRadioPeriod,
+                onOpenRadio = { selectedTab = AppTab.RADIO },
                 weeklyTopTracks = weeklyTopTracks,
                 monthlyTopTracks = monthlyTopTracks,
                 yearlyTopTracks = yearlyTopTracks,
@@ -587,6 +588,9 @@ class MainActivity : ComponentActivity() {
                     withContext(NonCancellable + Dispatchers.IO) {
                         database.finishListeningSession(id)
                     }
+                    if (database === radioDatabase && profileId == activeProfileId) {
+                        refreshRadioStatistics()
+                    }
                 }
                 if (radioListeningJob === coroutineContext[Job]) {
                     radioListeningJob = null
@@ -619,6 +623,7 @@ class MainActivity : ComponentActivity() {
                 database.recordAirplay(stationId, title, artist)
             }
             if (database !== radioDatabase || profileId != activeProfileId) return@launch
+            refreshRadioStatistics()
         }
     }
 
@@ -1075,8 +1080,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        val databaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
+        val activeRadioJob = radioListeningJob
         stopRadioListeningTracking()
-        if (::radioDatabase.isInitialized) radioDatabase.close()
+        if (databaseToClose != null) {
+            if (activeRadioJob != null) activeRadioJob.invokeOnCompletion { databaseToClose.close() }
+            else databaseToClose.close()
+        }
         mediaController?.removeListener(playerListener)
         controllerFuture?.let(MediaController::releaseFuture)
         mediaController = null
@@ -1108,10 +1118,14 @@ private fun EntenMusicApp(
     radioStationRankings: List<RadioStationRanking>,
     radioSongRankings: List<RadioSongRanking>,
     onRadioPeriodSelected: (GenrePeriod) -> Unit,
+    onOpenRadio: () -> Unit,
     weeklyTopTracks: List<ListeningSummary>,
     monthlyTopTracks: List<ListeningSummary>,
     yearlyTopTracks: List<ListeningSummary>,
     totalListeningDurationMs: Long,
+    radioPeriod: GenrePeriod,
+    radioStationRankings: List<RadioStationRanking>,
+    onOpenRadio: () -> Unit,
     annualRecaps: List<AnnualRecap>,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
@@ -1238,6 +1252,9 @@ private fun EntenMusicApp(
                             onSaveProfileName = onSaveProfileName,
                             onAgeRatingSelected = onAgeRatingSelected,
                             totalListeningDurationMs = totalListeningDurationMs,
+                            radioPeriod = radioPeriod,
+                            radioStationRankings = radioStationRankings,
+                            onOpenRadio = onOpenRadio,
                             annualRecaps = annualRecaps,
                             genrePeriod = genrePeriod,
                             genreSummaries = genreSummaries,
@@ -1269,6 +1286,9 @@ private fun ProfileContent(
     onSaveProfileName: (String) -> Unit,
     onAgeRatingSelected: (Int) -> Unit,
     totalListeningDurationMs: Long,
+    radioPeriod: GenrePeriod,
+    radioStationRankings: List<RadioStationRanking>,
+    onOpenRadio: () -> Unit,
     annualRecaps: List<AnnualRecap>,
     genrePeriod: GenrePeriod,
     genreSummaries: List<GenreListeningSummary>,
@@ -1351,6 +1371,24 @@ private fun ProfileContent(
             "Gesamte Musik-Hörzeit: ${totalListeningDurationMs / 3_600_000} Std. ${(totalListeningDurationMs % 3_600_000) / 60_000} Min.",
             style = MaterialTheme.typography.titleMedium
         )
+        Card {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Deine Radio-Favoriten", style = MaterialTheme.typography.titleMedium)
+                Text("${radioPeriod.label} · nach tatsächlicher Hörzeit", style = MaterialTheme.typography.bodySmall)
+                val topRadioStations = radioStationRankings.filter { it.listeningTimeMs > 0L }.take(3)
+                if (topRadioStations.isEmpty()) {
+                    Text("Noch keine Radio-Hörzeiten vorhanden.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    topRadioStations.forEachIndexed { index, station ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${index + 1}. ${station.name}", modifier = Modifier.weight(1f))
+                            Text(formatRadioDuration(station.listeningTimeMs), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                TextButton(onClick = onOpenRadio) { Text("Alle Radio-Statistiken öffnen") }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GenrePeriod.entries.forEach { period ->
                 FilterChip(
