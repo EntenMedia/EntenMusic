@@ -159,7 +159,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleMediaSearchIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        if (intent?.action != "android.media.action.MEDIA_PLAY_FROM_SEARCH") return
         val query = intent.getStringExtra(SearchManager.QUERY)?.trim().orEmpty()
         if (query.isBlank()) return
         val controller = mediaController
