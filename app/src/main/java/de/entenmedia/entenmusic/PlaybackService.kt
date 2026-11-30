@@ -69,23 +69,26 @@ class PlaybackService : MediaLibraryService() {
                 pageSize: Int,
                 params: LibraryParams?
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = asyncResult {
-                val database = activeDatabase()
-                val children = when (parentId) {
-                    ROOT_ID -> listOf(
-                        folderItem(LIBRARY_ID, "Musikbibliothek"),
-                        folderItem(PLAYLISTS_ID, "Playlists")
-                    )
-                    LIBRARY_ID -> database.getTracks().map(::trackItem)
-                    PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
-                        folderItem(
-                            MediaLibraryIds.playlistParentId(playlist.id),
-                            playlist.name,
-                            playlist.coverUri?.let(Uri::parse)
+                // Keep the database lock for the complete read. A profile switch must
+                // not close this helper between acquiring it and finishing the query.
+                val children = withActiveDatabase { database ->
+                    when (parentId) {
+                        ROOT_ID -> listOf(
+                            folderItem(LIBRARY_ID, "Musikbibliothek"),
+                            folderItem(PLAYLISTS_ID, "Playlists")
                         )
+                        LIBRARY_ID -> database.getTracks().map(::trackItem)
+                        PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
+                            folderItem(
+                                MediaLibraryIds.playlistParentId(playlist.id),
+                                playlist.name,
+                                playlist.coverUri?.let(Uri::parse)
+                            )
+                        }
+                        else -> MediaLibraryIds.playlistIdFromParent(parentId)
+                            ?.let { id -> database.getTracksForPlaylist(id).map(::trackItem) }
+                            ?: emptyList()
                     }
-                    else -> MediaLibraryIds.playlistIdFromParent(parentId)
-                        ?.let { id -> database.getTracksForPlaylist(id).map(::trackItem) }
-                        ?: emptyList()
                 }
 
                 // Android Auto and Android Automotive OS do not support browse pagination.
@@ -96,23 +99,24 @@ class PlaybackService : MediaLibraryService() {
         mediaLibrarySession = MediaLibrarySession.Builder(this, player, callback).build()
     }
 
-    private suspend fun activeDatabase(): TrackDatabase = withContext(Dispatchers.IO) {
-        databaseMutex.withLock {
-            val store = LocalProfileStore(this@PlaybackService)
-            val profiles = store.getProfiles()
-            val active = store.getActiveProfile()
-            if (cachedProfileId != active.id) {
-                cachedDatabase?.close()
-                cachedDatabase = TrackDatabase(
-                    this@PlaybackService,
-                    active.id,
-                    profiles.firstOrNull()?.id == active.id
-                )
-                cachedProfileId = active.id
+    private suspend fun <T> withActiveDatabase(block: (TrackDatabase) -> T): T =
+        withContext(Dispatchers.IO) {
+            databaseMutex.withLock {
+                val store = LocalProfileStore(this@PlaybackService)
+                val profiles = store.getProfiles()
+                val active = store.getActiveProfile()
+                if (cachedProfileId != active.id) {
+                    cachedDatabase?.close()
+                    cachedDatabase = TrackDatabase(
+                        this@PlaybackService,
+                        active.id,
+                        profiles.firstOrNull()?.id == active.id
+                    )
+                    cachedProfileId = active.id
+                }
+                block(requireNotNull(cachedDatabase))
             }
-            requireNotNull(cachedDatabase)
         }
-    }
 
     private fun folderItem(id: String, title: String, artworkUri: Uri? = null): MediaItem =
         MediaItem.Builder()
