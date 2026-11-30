@@ -51,7 +51,9 @@ data class RadioStationBackupPreview(
     val listsAlreadyPresent: Int,
     val membershipsToAdd: Int,
     val membershipsAlreadyPresent: Int,
-    val membershipsWithoutStation: Int
+    val membershipsWithoutStation: Int,
+    val favoritesToEnable: Int = 0,
+    val favoritesToDisable: Int = 0
 )
 
 data class RadioStationBackupTargetOption(
@@ -79,7 +81,8 @@ object RadioStationBackupPreviewSummary {
             "${preview.listsToAdd} Listen neu, ${preview.listsAlreadyPresent} Listen ergänzen; " +
             "${preview.membershipsToAdd} Zuordnungen ergänzen, " +
             "${preview.membershipsAlreadyPresent} bereits vorhanden, " +
-            "${preview.membershipsWithoutStation} ohne passenden Sender"
+            "${preview.membershipsWithoutStation} ohne passenden Sender; " +
+            "Favoriten: ${preview.favoritesToEnable} aktivieren, ${preview.favoritesToDisable} deaktivieren"
 }
 
 object RadioStationBackupPreviewPlanner {
@@ -87,7 +90,8 @@ object RadioStationBackupPreviewPlanner {
         backup: RadioStationBackup,
         existingStationIdsByUrl: Map<String, Long>,
         existingLists: List<RadioStationList>,
-        targetListName: String? = null
+        targetListName: String? = null,
+        existingFavoritesByUrl: Map<String, Boolean> = emptyMap()
     ): RadioStationBackupPreview {
         val plannedBackup = if (targetListName != null && backup.lists.size == 1) {
             RadioStationBackupRetargeting.singleList(backup, targetListName)
@@ -120,6 +124,14 @@ object RadioStationBackupPreviewPlanner {
         }
 
         val existingCount = backupUrls.count { it in existingStationIdsByUrl }
+        val favoritesToEnable = plannedBackup.stations.count { station ->
+            station.isFavorite && existingStationIdsByUrl.containsKey(station.streamUrl.trim()) &&
+                existingFavoritesByUrl[station.streamUrl.trim()] == false
+        }
+        val favoritesToDisable = plannedBackup.stations.count { station ->
+            !station.isFavorite && existingStationIdsByUrl.containsKey(station.streamUrl.trim()) &&
+                existingFavoritesByUrl[station.streamUrl.trim()] == true
+        }
         return RadioStationBackupPreview(
             stationsToAdd = (plannedBackup.stations.size - existingCount).coerceAtLeast(0),
             stationsToUpdate = existingCount,
@@ -127,7 +139,9 @@ object RadioStationBackupPreviewPlanner {
             listsAlreadyPresent = backup.lists.size - listsToAdd,
             membershipsToAdd = membershipsToAdd,
             membershipsAlreadyPresent = membershipsAlreadyPresent,
-            membershipsWithoutStation = membershipsWithoutStation
+            membershipsWithoutStation = membershipsWithoutStation,
+            favoritesToEnable = favoritesToEnable,
+            favoritesToDisable = favoritesToDisable
         )
     }
 }

@@ -127,11 +127,38 @@ class RadioStationBackupCodecTest {
         val preview = RadioStationBackupPreview(2, 3, 1, 4, 5, 6, 7)
         assertEquals(
             "2 Sender neu, 3 Sender aktualisieren; 1 Listen neu, 4 Listen ergänzen; " +
-                "5 Zuordnungen ergänzen, 6 bereits vorhanden, 7 ohne passenden Sender",
+                "5 Zuordnungen ergänzen, 6 bereits vorhanden, 7 ohne passenden Sender; " +
+                "Favoriten: 0 aktivieren, 0 deaktivieren",
             RadioStationBackupPreviewSummary.format(preview)
         )
     }
 
+
+    @Test fun restorePreviewCountsFavoriteChangesForExistingStations() {
+        val backup = RadioStationBackup(
+            stations = listOf(
+                RadioStationBackupStation("A", "https://radio.example/a", null, true),
+                RadioStationBackupStation("B", "https://radio.example/b", null, false),
+                RadioStationBackupStation("C", "https://radio.example/c", null, true)
+            ),
+            lists = listOf(RadioStationBackupList("Mix", emptySet()))
+        )
+        val preview = RadioStationBackupPreviewPlanner.create(
+            backup = backup,
+            existingStationIdsByUrl = mapOf(
+                "https://radio.example/a" to 1L,
+                "https://radio.example/b" to 2L
+            ),
+            existingLists = emptyList(),
+            existingFavoritesByUrl = mapOf(
+                "https://radio.example/a" to false,
+                "https://radio.example/b" to true
+            )
+        )
+        assertEquals(1, preview.favoritesToEnable)
+        assertEquals(1, preview.favoritesToDisable)
+        assertEquals(1, preview.stationsToAdd)
+    }
 
     @Test fun singleListRestoreCanTargetAnotherExistingListAndPreviewChanges() {
         val backup = RadioStationBackup(

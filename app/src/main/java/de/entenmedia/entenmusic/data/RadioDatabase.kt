@@ -244,16 +244,20 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
 
     fun previewStationBackup(backup: RadioStationBackup): RadioStationBackupRestorePlan {
         val existingStationIdsByUrl = linkedMapOf<String, Long>()
+        val existingFavoritesByUrl = linkedMapOf<String, Boolean>()
         readableDatabase.query(
-            "radio_stations", arrayOf("id", "stream_url"), null, null, null, null, null
+            "radio_stations", arrayOf("id", "stream_url", "is_favorite"), null, null, null, null, null
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                existingStationIdsByUrl[cursor.getString(1)] = cursor.getLong(0)
+                val url = cursor.getString(1)
+                existingStationIdsByUrl[url] = cursor.getLong(0)
+                existingFavoritesByUrl[url] = cursor.getInt(2) != 0
             }
         }
         val existingLists = getStationLists()
         val defaultPreview = RadioStationBackupPreviewPlanner.create(
-            backup, existingStationIdsByUrl, existingLists
+            backup, existingStationIdsByUrl, existingLists,
+            existingFavoritesByUrl = existingFavoritesByUrl
         )
         val targetOptions = if (backup.lists.size == 1) {
             (listOf(backup.lists.single().name) + existingLists.map { it.name })
@@ -262,7 +266,8 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
                     RadioStationBackupTargetOption(
                         name,
                         RadioStationBackupPreviewPlanner.create(
-                            backup, existingStationIdsByUrl, existingLists, name
+                            backup, existingStationIdsByUrl, existingLists, name,
+                            existingFavoritesByUrl
                         )
                     )
                 }
