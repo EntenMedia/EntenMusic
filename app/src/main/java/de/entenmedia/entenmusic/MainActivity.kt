@@ -60,6 +60,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -71,6 +72,7 @@ import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
+import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
 import de.entenmedia.entenmusic.data.RadioSongRanking
 import de.entenmedia.entenmusic.data.AnnualRecap
@@ -155,6 +157,8 @@ class MainActivity : ComponentActivity() {
     private var radioListeningJob: Job? = null
     private var radioListeningKey: String? = null
     private var lastRecordedRadioAirplayKey: String? = null
+    private var radioRetryJob: Job? = null
+    private var radioRetryAttempt = 0
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -177,6 +181,22 @@ class MainActivity : ComponentActivity() {
             recordCurrentRadioAirplay(mediaMetadata)
         }
 
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                val item = mediaController?.currentMediaItem
+                if (item != null && RadioMediaId.isRadio(item.mediaId)) {
+                    radioRetryJob?.cancel()
+                    radioRetryJob = null
+                    radioRetryAttempt = 0
+                    selectedTitle = item.mediaMetadata.title?.toString() ?: selectedTitle
+                }
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            scheduleRadioStreamRetry()
+        }
+
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             shuffleEnabled = shuffleModeEnabled
         }
@@ -189,6 +209,9 @@ class MainActivity : ComponentActivity() {
             pendingPlaybackMediaId = null
             lastRecordedPlaybackMediaId = null
             lastRecordedRadioAirplayKey = null
+            radioRetryJob?.cancel()
+            radioRetryJob = null
+            radioRetryAttempt = 0
             listeningDurationJob?.cancel()
             listeningDurationJob = null
             stopRadioListeningTracking()
@@ -629,6 +652,9 @@ class MainActivity : ComponentActivity() {
 
     private fun playRadioStation(station: de.entenmedia.entenmusic.data.RadioStation) {
         val controller = mediaController ?: return
+        radioRetryJob?.cancel()
+        radioRetryJob = null
+        radioRetryAttempt = 0
         val item = MediaItem.Builder()
             .setMediaId(RadioMediaId.forStation(station.id))
             .setUri(Uri.parse(station.streamUrl))
@@ -638,6 +664,36 @@ class MainActivity : ComponentActivity() {
         controller.prepare()
         controller.play()
         selectedTitle = station.name
+    }
+
+    private fun scheduleRadioStreamRetry() {
+        val controller = mediaController ?: return
+        val item = controller.currentMediaItem ?: return
+        val mediaId = item.mediaId
+        if (!RadioMediaId.isRadio(mediaId) || !controller.playWhenReady) return
+
+        radioRetryJob?.cancel()
+        val nextAttempt = radioRetryAttempt + 1
+        val waitMillis = RadioPlaybackRetryPolicy.delayMillis(nextAttempt)
+        if (waitMillis == null) {
+            selectedTitle = "Sender nicht erreichbar – bitte später erneut versuchen"
+            return
+        }
+
+        radioRetryAttempt = nextAttempt
+        selectedTitle = "Verbindung unterbrochen – neuer Versuch ${nextAttempt}/${RadioPlaybackRetryPolicy.MAX_ATTEMPTS}"
+        radioRetryJob = lifecycleScope.launch {
+            delay(waitMillis)
+            val currentController = mediaController
+            if (
+                currentController != null &&
+                currentController.currentMediaItem?.mediaId == mediaId &&
+                currentController.playWhenReady
+            ) {
+                currentController.prepare()
+                currentController.play()
+            }
+        }
     }
 
     private fun refreshLibrary() {
@@ -1080,6 +1136,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        radioRetryJob?.cancel()
+        radioRetryJob = null
         val databaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
         val activeRadioJob = radioListeningJob
         stopRadioListeningTracking()
