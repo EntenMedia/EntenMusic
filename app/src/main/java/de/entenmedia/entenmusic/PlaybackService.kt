@@ -11,15 +11,19 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.profile.LocalProfileStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -31,6 +35,7 @@ class PlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var cachedDatabase: TrackDatabase? = null
     private var cachedProfileId: String? = null
+    private val databaseMutex = Mutex()
 
     override fun onCreate() {
         super.onCreate()
@@ -92,19 +97,21 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun activeDatabase(): TrackDatabase = withContext(Dispatchers.IO) {
-        val store = LocalProfileStore(this@PlaybackService)
-        val profiles = store.getProfiles()
-        val active = store.getActiveProfile()
-        if (cachedProfileId != active.id) {
-            cachedDatabase?.close()
-            cachedDatabase = TrackDatabase(
-                this@PlaybackService,
-                active.id,
-                profiles.firstOrNull()?.id == active.id
-            )
-            cachedProfileId = active.id
+        databaseMutex.withLock {
+            val store = LocalProfileStore(this@PlaybackService)
+            val profiles = store.getProfiles()
+            val active = store.getActiveProfile()
+            if (cachedProfileId != active.id) {
+                cachedDatabase?.close()
+                cachedDatabase = TrackDatabase(
+                    this@PlaybackService,
+                    active.id,
+                    profiles.firstOrNull()?.id == active.id
+                )
+                cachedProfileId = active.id
+            }
+            requireNotNull(cachedDatabase)
         }
-        requireNotNull(cachedDatabase)
     }
 
     private fun folderItem(id: String, title: String, artworkUri: Uri? = null): MediaItem =
@@ -137,13 +144,20 @@ class PlaybackService : MediaLibraryService() {
 
     private fun <T> asyncResult(block: suspend () -> T): ListenableFuture<T> {
         val future = SettableFuture.create<T>()
-        serviceScope.launch {
+        val job = serviceScope.launch {
             try {
                 future.set(block())
-            } catch (error: Throwable) {
+            } catch (cancelled: CancellationException) {
+                future.cancel(false)
+                throw cancelled
+            } catch (error: Exception) {
                 future.setException(error)
             }
         }
+        // If a browser/controller no longer needs the result, stop its database work too.
+        future.addListener({
+            if (future.isCancelled) job.cancel()
+        }, MoreExecutors.directExecutor())
         return future
     }
 
