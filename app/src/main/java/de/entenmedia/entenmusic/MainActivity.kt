@@ -98,7 +98,8 @@ private enum class AppTab(val label: String) {
     HOME("Start"),
     LIBRARY("Bibliothek"),
     PLAYLISTS("Playlists"),
-    PROFILE("Profil")
+    PROFILE("Profil"),
+    RADIO("Radio")
 }
 
 class MainActivity : ComponentActivity() {
@@ -108,6 +109,8 @@ class MainActivity : ComponentActivity() {
     private var pendingSearchQuery: String? = null
     private var libraryLoadGeneration = 0
     private lateinit var trackDatabase: TrackDatabase
+    private lateinit var radioDatabase: RadioDatabase
+    private var radioStations by mutableStateOf<List<de.entenmedia.entenmusic.data.RadioStation>>(emptyList())
     private var databaseProfileId: String? = null
     private lateinit var profileStore: LocalProfileStore
     private var profiles by mutableStateOf<List<LocalProfile>>(emptyList())
@@ -370,6 +373,12 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 libraryTracks = libraryTracks,
+                radioStations = radioStations,
+                onRefreshRadio = ::refreshRadioStations,
+                onAddRadioStation = ::addRadioStation,
+                onToggleRadioFavorite = ::toggleRadioFavorite,
+                onDeleteRadioStation = ::deleteRadioStation,
+                onPlayRadioStation = ::playRadioStation,
                 weeklyTopTracks = weeklyTopTracks,
                 monthlyTopTracks = monthlyTopTracks,
                 yearlyTopTracks = yearlyTopTracks,
@@ -420,6 +429,58 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+    }
+
+
+    private fun refreshRadioStations() {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val stations = withContext(Dispatchers.IO) { database.getStations() }
+            if (database === radioDatabase) radioStations = stations
+        }
+    }
+
+    private fun addRadioStation(name: String, url: String, genre: String?) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) { database.addOrUpdateStation(name, url, genre) }
+            }
+            if (result.isSuccess && database === radioDatabase) refreshRadioStations()
+        }
+    }
+
+    private fun toggleRadioFavorite(stationId: Long, favorite: Boolean) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.setFavorite(stationId, favorite) }
+            if (database === radioDatabase) refreshRadioStations()
+        }
+    }
+
+    private fun deleteRadioStation(stationId: Long) {
+        if (!::radioDatabase.isInitialized) return
+        val database = radioDatabase
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { database.deleteStation(stationId) }
+            if (database === radioDatabase) refreshRadioStations()
+        }
+    }
+
+    private fun playRadioStation(station: de.entenmedia.entenmusic.data.RadioStation) {
+        val controller = mediaController ?: return
+        val item = MediaItem.Builder()
+            .setMediaId(RadioMediaId.forStation(station.id))
+            .setUri(Uri.parse(station.streamUrl))
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(station.name).build())
+            .build()
+        controller.setMediaItem(item)
+        controller.prepare()
+        controller.play()
+        selectedTitle = station.name
     }
 
     private fun refreshLibrary() {
@@ -623,6 +684,8 @@ class MainActivity : ComponentActivity() {
             databaseProfileId = active.id
             annualRecaps = emptyList()
             trackDatabase = TrackDatabase(this, active.id, profiles.firstOrNull()?.id == active.id)
+            radioDatabase = RadioDatabase(this, active.id)
+            refreshRadioStations()
             refreshLibrary()
             refreshPlaylists()
             refreshListeningStats()
@@ -849,6 +912,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::radioDatabase.isInitialized) radioDatabase.close()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let(MediaController::releaseFuture)
         mediaController = null
