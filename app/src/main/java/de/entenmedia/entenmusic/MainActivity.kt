@@ -862,13 +862,19 @@ class MainActivity : ComponentActivity() {
         if (!::radioDatabase.isInitialized) return
         val database = radioDatabase
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                listOf(database.getStations(), database.getPlaylistSources(), database.getRecentlyHeardStations(), database.getStationLists())
+            val (stations, sources, recent, lists) = withContext(Dispatchers.IO) {
+                listOf(
+                    database.getStations(),
+                    database.getPlaylistSources(),
+                    database.getRecentlyHeardStations(),
+                    database.getStationLists()
+                ).let { Triple(it[0], it[1], it[2]) to it[3] }
             }
             if (database === radioDatabase) {
-                radioStations = result.first
-                radioPlaylistSources = result.second
-                recentlyHeardRadioStations = result.third
+                radioStations = stations as List<RadioStation>
+                radioPlaylistSources = sources as List<RadioPlaylistSource>
+                recentlyHeardRadioStations = recent as List<RadioRecentStation>
+                radioStationLists = lists as List<RadioStationList>
             }
         }
     }
