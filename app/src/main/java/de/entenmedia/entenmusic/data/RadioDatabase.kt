@@ -218,6 +218,100 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         return result
     }
 
+
+    fun createStationBackup(): RadioStationBackup {
+        val stations = getStations()
+        val byId = stations.associateBy { it.id }
+        val lists = getStationLists().map { list ->
+            RadioStationBackupList(
+                name = list.name,
+                stationUrls = list.stationIds.mapNotNull { byId[it]?.streamUrl }.toSet()
+            )
+        }
+        return RadioStationBackup(
+            stations = stations.map {
+                RadioStationBackupStation(it.name, it.streamUrl, it.genre, it.isFavorite)
+            },
+            lists = lists
+        )
+    }
+
+    fun importStationBackup(backup: RadioStationBackup): RadioStationBackupImportReport {
+        val db = writableDatabase
+        var added = 0
+        var updated = 0
+        var skipped = 0
+        var listsAdded = 0
+        var membershipsAdded = 0
+        val stationIdsByUrl = linkedMapOf<String, Long>()
+        db.beginTransaction()
+        try {
+            backup.stations.forEach { station ->
+                val name = station.name.trim().take(100)
+                val url = station.streamUrl.trim()
+                if (name.isEmpty() || !RadioStreamUrl.isSupported(url)) {
+                    skipped++
+                    return@forEach
+                }
+                val existingId = db.query(
+                    "radio_stations", arrayOf("id"), "stream_url = ?",
+                    arrayOf(url), null, null, null
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+                val values = ContentValues().apply {
+                    put("name", name)
+                    put("stream_url", url)
+                    put("genre", station.genre?.trim()?.take(60)?.takeIf(String::isNotEmpty))
+                    put("is_favorite", if (station.isFavorite) 1 else 0)
+                    put("is_hidden", 0)
+                    if (existingId == null) put("added_at", System.currentTimeMillis())
+                }
+                val id = if (existingId == null) {
+                    val insertedId = db.insertOrThrow("radio_stations", null, values)
+                    added++
+                    insertedId
+                } else {
+                    db.update("radio_stations", values, "id = ?", arrayOf(existingId.toString()))
+                    updated++
+                    existingId
+                }
+                stationIdsByUrl[url] = id
+            }
+            backup.lists.forEach { list ->
+                val name = RadioStationListNamePolicy.normalize(list.name)
+                val existingListId = db.query(
+                    "radio_station_lists", arrayOf("id"), "name = ? COLLATE NOCASE",
+                    arrayOf(name), null, null, null
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+                val listId = existingListId ?: db.insertOrThrow(
+                    "radio_station_lists", null,
+                    ContentValues().apply { put("name", name) }
+                ).also { listsAdded++ }
+                list.stationUrls.forEach { url ->
+                    val stationId = stationIdsByUrl[url] ?: return@forEach
+                    val inserted = db.insertWithOnConflict(
+                        "radio_station_list_members", null,
+                        ContentValues().apply {
+                            put("list_id", listId)
+                            put("station_id", stationId)
+                        },
+                        SQLiteDatabase.CONFLICT_IGNORE
+                    )
+                    if (inserted != -1L) membershipsAdded++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return RadioStationBackupImportReport(
+            stationsAdded = added,
+            stationsUpdated = updated,
+            stationsSkipped = skipped,
+            listsAdded = listsAdded,
+            membershipsAdded = membershipsAdded
+        )
+    }
+
     fun getStationLists(): List<RadioStationList> {
         val result = mutableListOf<RadioStationList>()
         readableDatabase.query("radio_station_lists", arrayOf("id", "name"), null, null, null, null, "name COLLATE NOCASE").use { cursor ->
