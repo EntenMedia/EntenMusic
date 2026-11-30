@@ -10,6 +10,7 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 - Local audio selection through Android's Storage Access Framework, including multi-file selection.
 - Per-device local profiles with independent library databases and listening-history preferences. These are not authenticated or synchronized accounts.
 - Persistent playlists, playlist covers, suggestion rejection, listening history and weekly/monthly/yearly listening summaries.
+- Per-profile annual recap archive storage and automatic, idempotent generation for the last completed calendar year, with separate music and radio summaries.
 - Initial web-radio data layer: per-profile station catalogue, favorites, listening sessions, and separately stored radio airplay metadata/rankings. This is groundwork; radio playback and UI are not implemented yet.
 - Android Auto media-library browsing through the Media3 playback service (requires real-device validation).
 - GitHub Actions builds debug APKs and diagnostic-log artifacts; signed release builds are optional.
@@ -50,8 +51,8 @@ Create and back up the release keystore securely before configuring these secret
 6. Evaluate provider integrations, AI discovery and generated playlists while respecting provider terms, account restrictions and age gates.
 7. Evaluate crossfade, gapless playback, loudness normalization, sleep timer, widgets and alarm features.
 8. Add a dedicated **Statistik** area in the user profile with period filters (current week, month, year and all time), listening trends, top tracks/artists/albums and genre breakdowns. Genre detail pages should show the user's Top 10 tracks for the selected period, with recent plays distinguishable from most-played tracks.
-9. Add an automatically prepared annual **Jahresrecap** after each calendar year, presented as a personal story and retained in an archive for later years. It should summarize music and radio separately, including listening time, top tracks, artists, albums, genres, radio airplays and favorite stations. Radio airplay metadata must never inflate personal music rankings or generated music playlists.
-10. Extend local track metadata (artist, album, genre and duration) and playback-session measurement so statistics are based on reliable metadata and actual listening time rather than estimates. Keep per-profile data local by default; synchronization remains opt-in and limited to home network or VPN.
+9. Present the automatically generated annual **Jahresrecap** as a personal story in the profile and retain it in an archive for later years. The current foundation stores one recap per profile and calendar year and generates the previous completed year on profile initialization; the story presentation and archive browsing UI remain to be built. It should summarize music and radio separately, including listening time, top tracks, artists, albums, genres, radio airplays and favorite stations. Radio airplay metadata must never inflate personal music rankings or generated music playlists.
+10. Extend local track metadata (artist, album, genre and duration) and playback-session measurement so statistics are based on reliable metadata and actual listening time rather than estimates. Year-bounded queries keep archived recaps isolated from later listening activity. Keep per-profile data local by default; synchronization remains opt-in and limited to home network or VPN.
 
 ## Smart assistant integration scope
 
