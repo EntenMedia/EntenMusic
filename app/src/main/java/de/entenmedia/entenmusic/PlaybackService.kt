@@ -78,12 +78,12 @@ class PlaybackService : MediaLibraryService() {
                     LIBRARY_ID -> database.getTracks().map(::trackItem)
                     PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
                         folderItem(
-                            playlistId(playlist.id),
+                            MediaLibraryIds.playlistParentId(playlist.id),
                             playlist.name,
                             playlist.coverUri?.let(Uri::parse)
                         )
                     }
-                    else -> parentId.removePrefix(PLAYLIST_PREFIX).toLongOrNull()
+                    else -> MediaLibraryIds.playlistIdFromParent(parentId)
                         ?.let { id -> database.getTracksForPlaylist(id).map(::trackItem) }
                         ?: emptyList()
                 }
@@ -140,8 +140,6 @@ class PlaybackService : MediaLibraryService() {
             )
             .build()
 
-    private fun playlistId(id: Long) = PLAYLIST_PREFIX + id
-
     private fun <T> asyncResult(block: suspend () -> T): ListenableFuture<T> {
         val future = SettableFuture.create<T>()
         val job = serviceScope.launch {
@@ -181,6 +179,5 @@ class PlaybackService : MediaLibraryService() {
         const val ROOT_ID = "entenmusic-root"
         const val LIBRARY_ID = "entenmusic-library"
         const val PLAYLISTS_ID = "entenmusic-playlists"
-        const val PLAYLIST_PREFIX = "playlist:"
     }
 }
