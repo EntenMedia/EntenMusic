@@ -1,5 +1,6 @@
 package de.entenmedia.entenmusic.profile
 
+import de.entenmedia.entenmusic.data.StoredPlaybackPosition
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -187,5 +188,60 @@ object CloudSyncSnapshotCodec {
             updatedAt = root.getLong("updatedAt"),
             playbackPositions = positions
         )
+    }
+}
+
+data class CloudSyncMergePlan(
+    val positionsToApply: List<PlaybackPositionSnapshot>,
+    val conflicts: List<PlaybackPositionMerge.NeedsUserChoice>
+)
+
+/** Builds a portable snapshot and a non-destructive merge plan for one profile. */
+object CloudSyncMergePlanner {
+    fun createSnapshot(
+        profileSyncId: String,
+        updatedAt: Long,
+        positions: List<StoredPlaybackPosition>
+    ): ProfileCloudSnapshot {
+        val portable = positions.asSequence()
+            .filter { it.syncable && it.mediaKey.startsWith("meta:") && !it.artist.isNullOrBlank() }
+            .distinctBy { it.mediaKey }
+            .take(CloudSyncSnapshotCodec.MAX_POSITION_COUNT)
+            .map {
+                PlaybackPositionSnapshot(
+                    mediaKey = it.mediaKey,
+                    title = it.title,
+                    artist = requireNotNull(it.artist),
+                    album = it.album,
+                    durationMs = it.durationMs,
+                    positionMs = it.positionMs,
+                    updatedAt = it.updatedAt,
+                    deviceId = it.deviceId
+                )
+            }
+            .toList()
+        return ProfileCloudSnapshot(
+            profileSyncId = profileSyncId,
+            updatedAt = updatedAt,
+            playbackPositions = portable
+        )
+    }
+
+    fun planMerge(
+        localPositions: Map<String, PlaybackPositionSnapshot>,
+        remoteSnapshot: ProfileCloudSnapshot
+    ): CloudSyncMergePlan {
+        val updates = mutableListOf<PlaybackPositionSnapshot>()
+        val conflicts = mutableListOf<PlaybackPositionMerge.NeedsUserChoice>()
+        remoteSnapshot.playbackPositions.forEach { remote ->
+            when (val decision = PlaybackPositionConflictResolver.resolve(localPositions[remote.mediaKey], remote)) {
+                is PlaybackPositionMerge.UsePosition -> {
+                    if (decision.position == remote) updates += remote
+                }
+                is PlaybackPositionMerge.NeedsUserChoice -> conflicts += decision
+                null -> Unit
+            }
+        }
+        return CloudSyncMergePlan(updates, conflicts)
     }
 }
