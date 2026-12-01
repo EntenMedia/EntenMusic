@@ -165,6 +165,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         db.execSQL("CREATE INDEX index_radio_airplay_observed ON radio_airplay(observed_at, title, artist)")
         createPlaylistSourceTable(db)
         createStationListsTables(db)
+        createSessionStationIndex(db)
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -178,6 +179,15 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         }
         if (oldVersion < 3) createPlaylistSourceTable(db)
         if (oldVersion < 4) createStationListsTables(db)
+        if (oldVersion < 5) createSessionStationIndex(db)
+    }
+
+    /** Supports station-scoped time-window queries used by listening statistics. */
+    private fun createSessionStationIndex(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_radio_sessions_station_started " +
+                "ON radio_listening_sessions(station_id, started_at)"
+        )
     }
 
     fun addOrUpdateStation(name: String, streamUrl: String, genre: String? = null): Long {
@@ -760,7 +770,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
     }
 
     companion object {
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
     }
 }
 

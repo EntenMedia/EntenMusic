@@ -75,6 +75,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         if (oldVersion < 8) db.execSQL("ALTER TABLE $TABLE_LISTENING_HISTORY ADD COLUMN $COLUMN_LISTENING_DURATION_MS INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 9) createAnnualRecapTable(db)
         if (oldVersion < 10) db.execSQL("ALTER TABLE $TABLE_ANNUAL_RECAPS ADD COLUMN monthly_listening_json TEXT NOT NULL DEFAULT '[]'")
+        if (oldVersion < 11) createListeningHistoryTrackIndex(db)
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
@@ -115,6 +116,15 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS index_listening_history_played_track ON $TABLE_LISTENING_HISTORY($COLUMN_PLAYED_AT, $COLUMN_HISTORY_TRACK_ID)")
+        createListeningHistoryTrackIndex(db)
+    }
+
+    /** Speeds up per-track recent-history lookups without changing retained history. */
+    private fun createListeningHistoryTrackIndex(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_listening_history_track_played " +
+                "ON $TABLE_LISTENING_HISTORY($COLUMN_HISTORY_TRACK_ID, $COLUMN_PLAYED_AT DESC, $COLUMN_HISTORY_ID DESC)"
+        )
     }
 
     private fun createPlaylistTables(db: SQLiteDatabase) {
@@ -752,7 +762,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 10
+        private const val DATABASE_VERSION = 11
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
