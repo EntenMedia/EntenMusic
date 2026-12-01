@@ -79,16 +79,26 @@ class PlaybackService : MediaLibraryService() {
                 val children = if (
                     parentId == RADIO_ID ||
                     parentId == RADIO_FAVORITES_ID ||
-                    parentId == RADIO_STATIONS_ID
+                    parentId == RADIO_STATIONS_ID ||
+                    parentId.startsWith(RADIO_LIST_PREFIX)
                 ) {
                     withActiveRadioDatabase { database ->
                         when (parentId) {
                             RADIO_ID -> listOf(
                                 folderItem(RADIO_FAVORITES_ID, "Favoriten"),
                                 folderItem(RADIO_STATIONS_ID, "Alle Sender")
-                            )
+                            ) + database.getStationLists().map { list ->
+                                folderItem("$RADIO_LIST_PREFIX${list.id}", list.name)
+                            }
                             RADIO_FAVORITES_ID -> database.getStations().filter { it.isFavorite }.map(::radioItem)
-                            else -> database.getStations().map(::radioItem)
+                            RADIO_STATIONS_ID -> database.getStations().map(::radioItem)
+                            else -> {
+                                val listId = parentId.removePrefix(RADIO_LIST_PREFIX).toLongOrNull()
+                                val stationIds = listId?.let { id ->
+                                    database.getStationLists().firstOrNull { it.id == id }?.stationIds
+                                }.orEmpty()
+                                database.getStations().filter { it.id in stationIds }.map(::radioItem)
+                            }
                         }
                     }
                 } else withActiveDatabase { database ->
@@ -251,5 +261,6 @@ class PlaybackService : MediaLibraryService() {
         const val RADIO_ID = "entenmusic-radio"
         const val RADIO_FAVORITES_ID = "entenmusic-radio-favorites"
         const val RADIO_STATIONS_ID = "entenmusic-radio-stations"
+        const val RADIO_LIST_PREFIX = "entenmusic-radio-list:"
     }
 }
