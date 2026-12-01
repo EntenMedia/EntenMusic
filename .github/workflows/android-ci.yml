@@ -90,6 +90,10 @@ jobs:
             -PappVersionName="${APP_VERSION}-test.${GITHUB_RUN_NUMBER}" \
             --stacktrace 2>&1 | tee build.log
 
+      - name: Optimierten Release-Build einschließlich R8 prüfen
+        if: inputs.build_release != true
+        run: gradle :app:assembleRelease --stacktrace
+
       - name: Debug-Test-APK prüfen und Paket vorbereiten
         shell: bash
         run: |
