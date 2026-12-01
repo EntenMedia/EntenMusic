@@ -11,6 +11,11 @@ import android.net.Uri
 import com.google.android.gms.auth.api.identity.Identity
 import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
 import de.entenmedia.entenmusic.youtube.YouTubeAuthorization
+import de.entenmedia.entenmusic.youtube.YouTubeDataApi
+import de.entenmedia.entenmusic.youtube.YouTubeVideo
+import de.entenmedia.entenmusic.youtube.YouTubePlaylist
+import de.entenmedia.entenmusic.youtube.YouTubePlaylistEntry
+import de.entenmedia.entenmusic.youtube.YouTubePlaybackLink
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -141,7 +146,8 @@ private enum class AppTab(val label: String) {
     LIBRARY("Bibliothek"),
     PLAYLISTS("Playlists"),
     PROFILE("Profil"),
-    RADIO("Radio")
+    RADIO("Radio"),
+    YOUTUBE("YouTube")
 }
 
 class MainActivity : ComponentActivity() {
