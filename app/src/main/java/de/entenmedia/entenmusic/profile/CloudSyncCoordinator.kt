@@ -88,7 +88,7 @@ class CloudSyncCoordinator(
     }
 }
 
-sealed interface CloudSyncResult {
+sealed interface CloudSyncResult {\n    data object NotEnabled : CloudSyncResult\n
     data class Synced(
         val snapshot: ProfileCloudSnapshot,
         val revision: String

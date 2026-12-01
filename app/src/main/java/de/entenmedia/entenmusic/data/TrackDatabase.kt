@@ -794,6 +794,22 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     }
 
     /** Save one profile-local resume point. No audio file or URI is stored in this table. */
+    /**
+     * Applies a merged set of playback positions atomically to this profile's database.
+     * Call only after the profile's cloud opt-in and merge result have been validated.
+     */
+    fun savePlaybackPositions(positions: List<StoredPlaybackPosition>) {
+        if (positions.isEmpty()) return
+        val database = writableDatabase
+        database.beginTransaction()
+        try {
+            positions.forEach(::savePlaybackPosition)
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    }
+
     fun savePlaybackPosition(position: StoredPlaybackPosition) {
         val safePosition = position.positionMs.coerceAtLeast(0L)
             .let { value -> position.durationMs?.takeIf { it > 0L }?.let(value::coerceAtMost) ?: value }

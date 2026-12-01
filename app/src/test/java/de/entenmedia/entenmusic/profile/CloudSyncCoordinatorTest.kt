@@ -24,7 +24,7 @@ class CloudSyncCoordinatorTest {
     fun newerRemotePositionIsMergedAndWrittenAgainstItsRevision() = runBlocking {
         val provider = FakeProvider()
         provider.remoteRevision = "rev-7"
-        provider.remotePayload = encrypted(snapshot(position = 240_000L))
+        provider.remotePayload = encrypted(snapshot(position = 240_000L, updatedAt = 200L))
         val result = CloudSyncCoordinator(provider) { 700L }
             .synchronize(snapshot(position = 120_000L, updatedAt = 100L), "a-long-recovery-phrase".toCharArray())
 
