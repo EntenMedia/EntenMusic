@@ -9,6 +9,10 @@ class YouTubePlaybackLinkTest {
         assertEquals("https://music.youtube.com/watch?v=abcdefghijk", YouTubePlaybackLink.watchUrl("abcdefghijk"))
     }
 
+    @Test fun createsOfficialWatchLaterShortcut() {
+        assertEquals("https://www.youtube.com/playlist?list=WL", YouTubePlaybackLink.watchLaterUrl())
+    }
+
     @Test fun rejectsMalformedVideoIds() {
         assertThrows(IllegalArgumentException::class.java) { YouTubePlaybackLink.watchUrl("not-a-valid-id") }
     }
