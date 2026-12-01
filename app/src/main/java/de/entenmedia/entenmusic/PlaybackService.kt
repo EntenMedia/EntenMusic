@@ -15,6 +15,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
+import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
@@ -46,6 +47,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        DiagnosticLog.record("PLAYBACK_SERVICE_CREATE")
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true)
@@ -226,6 +228,7 @@ class PlaybackService : MediaLibraryService() {
                 future.cancel(false)
                 throw cancelled
             } catch (error: Exception) {
+                DiagnosticLog.record("MEDIA_LIBRARY_REQUEST_FAILED", error.javaClass.simpleName)
                 future.setException(error)
             }
         }
@@ -240,6 +243,7 @@ class PlaybackService : MediaLibraryService() {
         mediaLibrarySession
 
     override fun onDestroy() {
+        DiagnosticLog.record("PLAYBACK_SERVICE_DESTROY")
         serviceScope.cancel()
         // Wait for any synchronous catalogue read holding the mutex to finish
         // before closing its SQLiteOpenHelper. The cleanup job is intentionally
