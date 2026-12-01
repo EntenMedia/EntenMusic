@@ -78,3 +78,11 @@ Google Home and Amazon Alexa are planned integrations, not implemented features 
 - Das ausgewählte Originalmotiv soll als dauerhaftes App-Asset eingebunden werden und als wiederverwendbare visuelle Identität des EntenMusic-KI-Assistenten dienen. Es darf nicht durch eine abweichende Neugenerierung ersetzt werden.
 - Geplante Zustände/Animationen: zuhören, nachdenken, sprechen, Musik suchen und Ergebnis/Empfehlung anzeigen. Bewegungen sollen dezent bleiben und die Bedienung nicht stören.
 - Geplante Einsatzorte: KI-Chat und Sprachassistent sowie passende Einstiege in Suche und Musikentdeckung; auf Android Auto nur eine reduzierte, ablenkungsarme Darstellung.
+
+## License
+
+EntenMusic is distributed under the GNU General Public License v3.0 only
+(GPL-3.0-only). The project incorporates or adapts code from Kreate
+(version 2.2.5); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+for upstream attribution and source details. The corresponding source code
+and modifications are published in this repository.
