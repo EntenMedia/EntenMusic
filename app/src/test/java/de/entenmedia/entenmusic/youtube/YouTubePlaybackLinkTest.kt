@@ -6,10 +6,10 @@ import org.junit.Test
 
 class YouTubePlaybackLinkTest {
     @Test fun createsOfficialYouTubeMusicUrl() {
-        assertEquals("https://music.youtube.com/watch?v=abcdefghijk", YouTubePlaybackLink.watchUri("abcdefghijk").toString())
+        assertEquals("https://music.youtube.com/watch?v=abcdefghijk", YouTubePlaybackLink.watchUrl("abcdefghijk"))
     }
 
     @Test fun rejectsMalformedVideoIds() {
-        assertThrows(IllegalArgumentException::class.java) { YouTubePlaybackLink.watchUri("not-a-valid-id") }
+        assertThrows(IllegalArgumentException::class.java) { YouTubePlaybackLink.watchUrl("not-a-valid-id") }
     }
 }

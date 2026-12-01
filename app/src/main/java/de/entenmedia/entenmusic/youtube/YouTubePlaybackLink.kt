@@ -9,13 +9,13 @@ object YouTubePlaybackLink {
     private const val MUSIC_PACKAGE = "com.google.android.apps.youtube.music"
     private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
 
-    fun watchUri(videoId: String): Uri {
+    fun watchUrl(videoId: String): String {
         require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) { "Invalid YouTube video ID." }
-        return Uri.parse("https://music.youtube.com/watch?v=$videoId")
+        return "https://music.youtube.com/watch?v=$videoId"
     }
 
     fun createIntent(context: Context, videoId: String): Intent {
-        val intent = Intent(Intent.ACTION_VIEW, watchUri(videoId))
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(watchUrl(videoId)))
         val manager = context.packageManager
         intent.setPackage(when {
             isInstalled(manager, MUSIC_PACKAGE) -> MUSIC_PACKAGE
