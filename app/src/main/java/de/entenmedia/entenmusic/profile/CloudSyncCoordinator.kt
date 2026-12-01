@@ -14,16 +14,22 @@ class CloudSyncCoordinator(
     suspend fun synchronize(
         localSnapshot: ProfileCloudSnapshot,
         recoveryPhrase: CharArray
-    ): CloudSyncResult {
+    ): CloudSyncResult = try {
         require(localSnapshot.profileSyncId.isNotBlank())
         val remote = provider.readEncryptedSnapshot(localSnapshot.profileSyncId)
-        val remoteSnapshot = remote?.let {
-            val plaintext = CloudSyncPayloadCipher.decrypt(it.encryptedPayload, recoveryPhrase)
+        val remoteSnapshot = remote?.let { remoteFile ->
             try {
-                CloudSyncSnapshotCodec.decode(plaintext)
+                val plaintext = CloudSyncPayloadCipher.decrypt(
+                    remoteFile.encryptedPayload,
+                    recoveryPhrase.copyOf()
+                )
+                try {
+                    CloudSyncSnapshotCodec.decode(plaintext)
+                } finally {
+                    plaintext.fill(0)
+                }
             } finally {
-                plaintext.fill(0)
-                it.encryptedPayload.fill(0)
+                remoteFile.encryptedPayload.fill(0)
             }
         } ?: ProfileCloudSnapshot(
             profileSyncId = localSnapshot.profileSyncId,
@@ -53,42 +59,45 @@ class CloudSyncCoordinator(
         }
 
         if (conflicts.isNotEmpty()) {
-            recoveryPhrase.fill('\u0000')
-            return CloudSyncResult.NeedsUserChoice(conflicts)
-        }
-
-        val mergedSnapshot = ProfileCloudSnapshot(
-            profileSyncId = localSnapshot.profileSyncId,
-            updatedAt = maxOf(now(), localSnapshot.updatedAt, remoteSnapshot.updatedAt),
-            playbackPositions = merged.values.sortedBy { it.mediaKey }
-        )
-        val plaintext = CloudSyncSnapshotCodec.encode(mergedSnapshot)
-        val encrypted = try {
-            CloudSyncPayloadCipher.encrypt(plaintext, recoveryPhrase)
-        } finally {
-            plaintext.fill(0)
-        }
-
-        return try {
-            when (
-                val write = provider.writeEncryptedSnapshot(
-                    profileSyncId = mergedSnapshot.profileSyncId,
-                    encryptedPayload = encrypted,
-                    expectedRevision = remote?.revision
-                )
-            ) {
-                is CloudSyncWriteResult.Written ->
-                    CloudSyncResult.Synced(mergedSnapshot, write.revision)
-                is CloudSyncWriteResult.RevisionConflict ->
-                    CloudSyncResult.RemoteChanged(write.currentRevision)
+            CloudSyncResult.NeedsUserChoice(conflicts)
+        } else {
+            val mergedSnapshot = ProfileCloudSnapshot(
+                profileSyncId = localSnapshot.profileSyncId,
+                updatedAt = maxOf(now(), localSnapshot.updatedAt, remoteSnapshot.updatedAt),
+                playbackPositions = merged.values.sortedBy { it.mediaKey }
+            )
+            val plaintext = CloudSyncSnapshotCodec.encode(mergedSnapshot)
+            val encrypted = try {
+                CloudSyncPayloadCipher.encrypt(plaintext, recoveryPhrase.copyOf())
+            } finally {
+                plaintext.fill(0)
             }
-        } finally {
-            encrypted.fill(0)
+
+            try {
+                when (
+                    val write = provider.writeEncryptedSnapshot(
+                        profileSyncId = mergedSnapshot.profileSyncId,
+                        encryptedPayload = encrypted,
+                        expectedRevision = remote?.revision
+                    )
+                ) {
+                    is CloudSyncWriteResult.Written ->
+                        CloudSyncResult.Synced(mergedSnapshot, write.revision)
+                    is CloudSyncWriteResult.RevisionConflict ->
+                        CloudSyncResult.RemoteChanged(write.currentRevision)
+                }
+            } finally {
+                encrypted.fill(0)
+            }
         }
+    } finally {
+        recoveryPhrase.fill('\u0000')
     }
 }
 
-sealed interface CloudSyncResult {\n    data object NotEnabled : CloudSyncResult\n
+sealed interface CloudSyncResult {
+    data object NotEnabled : CloudSyncResult
+
     data class Synced(
         val snapshot: ProfileCloudSnapshot,
         val revision: String
