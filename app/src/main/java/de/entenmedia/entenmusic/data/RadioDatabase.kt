@@ -845,3 +845,10 @@ object RadioNowPlaying {
         return if (cleanArtist == null) cleanTitle else "$cleanTitle · $cleanArtist"
     }
 }
+
+
+/** Low-frequency fallback checks keep radio-session accounting accurate without frequent wake-ups. */
+object RadioSessionTrackingPolicy {
+    const val FALLBACK_CHECK_INTERVAL_MS = 30_000L
+    const val STATS_REFRESH_INTERVAL_MS = 30_000L
+}

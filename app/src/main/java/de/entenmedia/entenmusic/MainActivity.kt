@@ -1178,7 +1178,7 @@ class MainActivity : ComponentActivity() {
                 while (isActive) {
                     // Playback callbacks handle normal state changes; this slow fallback
                     // check avoids waking the activity every second during radio playback.
-                    delay(10_000)
+                    delay(RadioSessionTrackingPolicy.FALLBACK_CHECK_INTERVAL_MS)
                     val currentItem = mediaController?.currentMediaItem
                     if (
                         activeProfileId != profileId ||
@@ -1188,7 +1188,7 @@ class MainActivity : ComponentActivity() {
                     ) break
 
                     val now = System.currentTimeMillis()
-                    if (now - lastStatisticsRefreshAt >= 30_000L) {
+                    if (now - lastStatisticsRefreshAt >= RadioSessionTrackingPolicy.STATS_REFRESH_INTERVAL_MS) {
                         if (database === radioDatabase && profileId == activeProfileId) {
                             refreshRadioStatistics()
                         }

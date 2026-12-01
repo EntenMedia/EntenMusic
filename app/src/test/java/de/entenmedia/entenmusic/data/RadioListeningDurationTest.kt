@@ -32,3 +32,16 @@ class RadioListeningDurationTest {
         ))
     }
 }
+
+
+class RadioSessionTrackingPolicyTest {
+    @Test
+    fun fallbackChecksAreThrottledToThirtySeconds() {
+        assertEquals(30_000L, RadioSessionTrackingPolicy.FALLBACK_CHECK_INTERVAL_MS)
+    }
+
+    @Test
+    fun statisticsRefreshIntervalIsThirtySeconds() {
+        assertEquals(30_000L, RadioSessionTrackingPolicy.STATS_REFRESH_INTERVAL_MS)
+    }
+}
