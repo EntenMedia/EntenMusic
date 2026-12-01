@@ -6,7 +6,7 @@ EntenMusic is an Android music app foundation for phones, tablets, Android TV, G
 
 - Kotlin with AGP built-in Kotlin support, Jetpack Compose and Material 3.
 - AndroidX Media3 / ExoPlayer playback foundation.
-- Official YouTube Data API v3 read-only foundation: German video search, own-playlist listing and playlist-item loading; a least-privilege OAuth scope request and hand-off to the official YouTube Music/YouTube app are implemented. In-app authorization UI and deeper app integration remain pending. See [YouTube integration](docs/YOUTUBE-INTEGRATION.md).
+- Official YouTube Data API v3 read-only integration: in-app account connection, German video search, own-playlist listing and playlist-item browsing, with hand-off to the official YouTube Music/YouTube app. Watch Later contents and non-owned YouTube Music library collections are not exposed by the supported API. See [YouTube integration](docs/YOUTUBE-INTEGRATION.md).
 - Initial navigation: Start, Bibliothek, Playlists and Profil.
 - Local audio selection through Android's Storage Access Framework, including multi-file selection.
 - Per-device local profiles with independent library databases and listening-history preferences. Profile-local playback positions are stored and restored independently of listening-history recording. A portable, metadata-only cloud snapshot format and per-profile opt-in/provider boundary are in place; Google Drive authorization, encryption/key setup and actual remote transfer are still pending. No cross-device sync occurs until all required setup is complete.

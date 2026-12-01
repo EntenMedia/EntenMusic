@@ -14,6 +14,19 @@ object YouTubePlaybackLink {
         return "https://music.youtube.com/watch?v=$videoId"
     }
 
+    fun watchLaterUrl(): String = "https://www.youtube.com/playlist?list=WL"
+
+    fun createWatchLaterIntent(context: Context): Intent {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(watchLaterUrl()))
+        val manager = context.packageManager
+        intent.setPackage(when {
+            isInstalled(manager, YOUTUBE_PACKAGE) -> YOUTUBE_PACKAGE
+            isInstalled(manager, MUSIC_PACKAGE) -> MUSIC_PACKAGE
+            else -> null
+        })
+        return intent
+    }
+
     fun createIntent(context: Context, videoId: String): Intent {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(watchUrl(videoId)))
         val manager = context.packageManager

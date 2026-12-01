@@ -670,6 +670,11 @@ class MainActivity : ComponentActivity() {
             .onFailure { youtubeBrowseStatus = "YouTube konnte nicht geöffnet werden: " + (it.message ?: "Unbekannter Fehler") }
     }
 
+    private fun openYouTubeWatchLater() {
+        runCatching { startActivity(YouTubePlaybackLink.createWatchLaterIntent(this)) }
+            .onFailure { youtubeBrowseStatus = "YouTube konnte nicht geöffnet werden: " + (it.message ?: "Unbekannter Fehler") }
+    }
+
     private fun exportDiagnostics() {
         createDiagnosticsExport.launch("entenmusic-diagnose-${System.currentTimeMillis()}.log")
     }
@@ -1056,6 +1061,7 @@ class MainActivity : ComponentActivity() {
                 onLoadYouTubePlaylists = ::loadYouTubePlaylists,
                 onSelectYouTubePlaylist = ::loadYouTubePlaylistItems,
                 onPlayYouTubeVideo = ::playYouTubeVideo,
+                onOpenYouTubeWatchLater = ::openYouTubeWatchLater,
                 onConnectYouTube = ::connectYouTube,
                 onDisconnectYouTube = ::disconnectYouTube,
                 onSelectProfile = ::selectProfile,
@@ -2209,6 +2215,7 @@ private fun EntenMusicApp(
     onLoadYouTubePlaylists: () -> Unit,
     onSelectYouTubePlaylist: (YouTubePlaylist) -> Unit,
     onPlayYouTubeVideo: (String) -> Unit,
+    onOpenYouTubeWatchLater: () -> Unit,
     onConnectYouTube: () -> Unit,
     onDisconnectYouTube: () -> Unit,
     onSelectProfile: (String) -> Unit,
@@ -2340,7 +2347,8 @@ private fun EntenMusicApp(
                             onSearch = onSearchYouTube,
                             onLoadPlaylists = onLoadYouTubePlaylists,
                             onSelectPlaylist = onSelectYouTubePlaylist,
-                            onPlayVideo = onPlayYouTubeVideo
+                            onPlayVideo = onPlayYouTubeVideo,
+                            onOpenWatchLater = onOpenYouTubeWatchLater
                         )
                         AppTab.PROFILE -> ProfileContent(
                             profiles = profiles,
@@ -2393,7 +2401,8 @@ private fun YouTubeContent(
     onSearch: (String) -> Unit,
     onLoadPlaylists: () -> Unit,
     onSelectPlaylist: (YouTubePlaylist) -> Unit,
-    onPlayVideo: (String) -> Unit
+    onPlayVideo: (String) -> Unit,
+    onOpenWatchLater: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2404,6 +2413,7 @@ private fun YouTubeContent(
             Button(onClick = onConnect) { Text("Konto verbinden") }
             OutlinedButton(onClick = onLoadPlaylists, enabled = connectionStatus == "YouTube-Konto verbunden.") { Text("Playlists laden") }
         }
+        OutlinedButton(onClick = onOpenWatchLater) { Text("Später ansehen in YouTube öffnen") }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -2470,7 +2480,7 @@ private fun YouTubeContent(
                 }
             }
         }
-        Text("Hinweis: EntenMusic nutzt die offizielle YouTube-Schnittstelle für Suche und Playlist-Metadaten. Die eigentliche Wiedergabe erfolgt in der offiziellen App; YouTube-Werbung und Kontoberechtigungen bleiben unverändert.", style = MaterialTheme.typography.bodySmall)
+        Text("Hinweis: EntenMusic nutzt die offizielle YouTube-Schnittstelle für Suche und Playlist-Metadaten. Die Wiedergabe erfolgt in der offiziellen App. Die Inhalte von „Später ansehen“ kann die Schnittstelle nicht auslesen; der Button öffnet deshalb die Liste direkt bei YouTube.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -5,10 +5,16 @@ EntenMusic uses official Google/YouTube interfaces only.
 ## Implemented foundation
 
 - Read-only YouTube Data API v3 client for German-region video search.
-- Listing the connected user's own playlists and loading their playlist items.
+- In-app YouTube area with account connection, video search, listing the connected user's own playlists and loading playlist items.
+- Selected results open in the official YouTube Music app, with YouTube app/web fallback.
+- YouTube account data is cleared when switching local profiles; access tokens are held in memory only.
 - Least-privilege OAuth scope request: \`youtube.readonly\`.
 - Playback hand-off to the official YouTube Music app, with the official YouTube app as an installation fallback.
 - Bounded HTTP response size and connect/read timeouts.
+
+## Playlist limitations
+
+The official Data API's `playlists.list(mine=true)` returns user-created playlists owned by the authenticated channel. It does not enumerate every YouTube Music library item or all playlists saved from other channels. Google's documentation explicitly notes that Watch Later items cannot be listed through `playlistItems.list`; EntenMusic can therefore offer an official-app shortcut, but cannot display or import Watch Later contents through this API. YouTube Music-generated mixes and other special collections are likewise not promised unless an official supported endpoint exposes them.
 
 ## Playback boundary
 
