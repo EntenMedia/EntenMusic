@@ -77,6 +77,7 @@ import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
 import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
+import de.entenmedia.entenmusic.data.RadioSleepTimerPolicy
 import de.entenmedia.entenmusic.data.RadioPlaylistRefreshPolicy
 import de.entenmedia.entenmusic.data.RadioStationRanking
 import de.entenmedia.entenmusic.data.RadioStation
@@ -1252,13 +1253,13 @@ class MainActivity : ComponentActivity() {
         radioSleepTimerRemainingMs = durationMs
         radioSleepTimerJob = lifecycleScope.launch {
             while (true) {
-                val remaining = (endAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                val remaining = RadioSleepTimerPolicy.remainingMillis(endAt, android.os.SystemClock.elapsedRealtime())
                 radioSleepTimerRemainingMs = remaining
                 if (remaining == 0L) break
                 delay(minOf(1_000L, remaining))
             }
             val current = mediaController?.currentMediaItem
-            if (current != null && RadioMediaId.isRadio(current.mediaId)) {
+            if (RadioSleepTimerPolicy.shouldStopRadio(current?.let { RadioMediaId.isRadio(it.mediaId) } == true, 0L)) {
                 mediaController?.pause()
                 selectedTitle = "Radio-Einschlaftimer beendet"
             }

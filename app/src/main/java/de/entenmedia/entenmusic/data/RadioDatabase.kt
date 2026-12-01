@@ -778,6 +778,15 @@ object RadioPlaybackRetryPolicy {
 }
 
 
+/** Pure timing rules for the cancellable radio sleep timer. */
+object RadioSleepTimerPolicy {
+    fun remainingMillis(endAtElapsedMs: Long, nowElapsedMs: Long): Long =
+        (endAtElapsedMs - nowElapsedMs).coerceAtLeast(0L)
+
+    fun shouldStopRadio(isRadioItem: Boolean, remainingMillis: Long): Boolean =
+        isRadioItem && remainingMillis <= 0L
+}
+
 /**
  * Prevents M3U playlist downloads over cellular data when the user enables
  * data-saving protection. Wi-Fi and other non-cellular connections remain allowed.
