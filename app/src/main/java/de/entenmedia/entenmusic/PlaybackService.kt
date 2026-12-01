@@ -15,6 +15,9 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import de.entenmedia.entenmusic.data.LibraryTrack
 import de.entenmedia.entenmusic.data.TrackDatabase
+import de.entenmedia.entenmusic.data.RadioDatabase
+import de.entenmedia.entenmusic.data.RadioMediaId
+import de.entenmedia.entenmusic.data.RadioStation
 import de.entenmedia.entenmusic.profile.LocalProfileStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +38,8 @@ class PlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var cachedDatabase: TrackDatabase? = null
     private var cachedProfileId: String? = null
+    private var cachedRadioDatabase: RadioDatabase? = null
+    private var cachedRadioProfileId: String? = null
     private val databaseMutex = Mutex()
 
     override fun onCreate() {
@@ -71,7 +76,22 @@ class PlaybackService : MediaLibraryService() {
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = asyncResult {
                 // Keep the database lock for the complete read. A profile switch must
                 // not close this helper between acquiring it and finishing the query.
-                val children = withActiveDatabase { database ->
+                val children = if (
+                    parentId == RADIO_ID ||
+                    parentId == RADIO_FAVORITES_ID ||
+                    parentId == RADIO_STATIONS_ID
+                ) {
+                    withActiveRadioDatabase { database ->
+                        when (parentId) {
+                            RADIO_ID -> listOf(
+                                folderItem(RADIO_FAVORITES_ID, "Favoriten"),
+                                folderItem(RADIO_STATIONS_ID, "Alle Sender")
+                            )
+                            RADIO_FAVORITES_ID -> database.getStations().filter { it.isFavorite }.map(::radioItem)
+                            else -> database.getStations().map(::radioItem)
+                        }
+                    }
+                } else withActiveDatabase { database ->
                     when (parentId) {
                         ROOT_ID -> listOf(
                             folderItem(LIBRARY_ID, "Musikbibliothek"),
@@ -117,6 +137,34 @@ class PlaybackService : MediaLibraryService() {
                 block(requireNotNull(cachedDatabase))
             }
         }
+
+    private suspend fun <T> withActiveRadioDatabase(block: (RadioDatabase) -> T): T =
+        withContext(Dispatchers.IO) {
+            databaseMutex.withLock {
+                val store = LocalProfileStore(this@PlaybackService)
+                val active = store.getActiveProfile()
+                if (cachedRadioProfileId != active.id) {
+                    cachedRadioDatabase?.close()
+                    cachedRadioDatabase = RadioDatabase(this@PlaybackService, active.id)
+                    cachedRadioProfileId = active.id
+                }
+                block(requireNotNull(cachedRadioDatabase))
+            }
+        }
+
+    private fun radioItem(station: RadioStation): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(RadioMediaId.forStation(station.id))
+            .setUri(Uri.parse(station.streamUrl))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(station.name)
+                    .setArtist(station.genre)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
 
     private fun folderItem(id: String, title: String, artworkUri: Uri? = null): MediaItem =
         MediaItem.Builder()
@@ -179,6 +227,9 @@ class PlaybackService : MediaLibraryService() {
                     cachedDatabase?.close()
                     cachedDatabase = null
                     cachedProfileId = null
+                    cachedRadioDatabase?.close()
+                    cachedRadioDatabase = null
+                    cachedRadioProfileId = null
                 }
             } finally {
                 cleanupJob.cancel()
@@ -196,5 +247,8 @@ class PlaybackService : MediaLibraryService() {
         const val ROOT_ID = "entenmusic-root"
         const val LIBRARY_ID = "entenmusic-library"
         const val PLAYLISTS_ID = "entenmusic-playlists"
+        const val RADIO_ID = "entenmusic-radio"
+        const val RADIO_FAVORITES_ID = "entenmusic-radio-favorites"
+        const val RADIO_STATIONS_ID = "entenmusic-radio-stations"
     }
 }
