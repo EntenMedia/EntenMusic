@@ -95,7 +95,8 @@ class PlaybackService : MediaLibraryService() {
                     when (parentId) {
                         ROOT_ID -> listOf(
                             folderItem(LIBRARY_ID, "Musikbibliothek"),
-                            folderItem(PLAYLISTS_ID, "Playlists")
+                            folderItem(PLAYLISTS_ID, "Playlists"),
+                            folderItem(RADIO_ID, "Radio")
                         )
                         LIBRARY_ID -> database.getTracks().map(::trackItem)
                         PLAYLISTS_ID -> database.getPlaylists().map { playlist ->
