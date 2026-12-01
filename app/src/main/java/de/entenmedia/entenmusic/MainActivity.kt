@@ -9,10 +9,15 @@ import android.net.NetworkCapabilities
 import android.content.Intent
 import android.net.Uri
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest
+import com.google.android.gms.common.api.Scope
 import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
 import de.entenmedia.entenmusic.youtube.YouTubeAuthorization
 import de.entenmedia.entenmusic.youtube.YouTubeDataApi
 import de.entenmedia.entenmusic.youtube.YouTubeApiException
+import de.entenmedia.entenmusic.youtube.YouTubeApiErrorMessage
 import de.entenmedia.entenmusic.youtube.YouTubeVideo
 import de.entenmedia.entenmusic.youtube.YouTubePlaylist
 import de.entenmedia.entenmusic.youtube.YouTubePlaylistEntry
@@ -202,6 +207,7 @@ class MainActivity : ComponentActivity() {
     private var oneTimeRepeatPending = false
     private var selectedTab by mutableStateOf(AppTab.HOME)
     private var youtubeAccessToken: String? = null
+    private var youtubeGoogleAccount: android.accounts.Account? = null
     private var pendingYouTubeAuthorizationProfileId: String? = null
     private var youtubeConnectionStatus by mutableStateOf("Nicht verbunden")
     private var youtubeBrowseStatus by mutableStateOf("Verbinde dein YouTube-Konto, um Suche und eigene Playlists zu verwenden.")
@@ -555,13 +561,12 @@ class MainActivity : ComponentActivity() {
             youtubeConnectionStatus = "YouTube-Anmeldung verworfen, da das aktive Profil gewechselt wurde."
         } else if (result.resultCode == Activity.RESULT_OK) {
             runCatching {
-                Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data).accessToken
-            }.onSuccess { token ->
-                youtubeAccessToken = token
-                youtubeConnectionStatus = if (token.isNullOrBlank()) "Autorisierung abgeschlossen, aber kein Zugriffstoken erhalten." else "YouTube-Konto verbunden."
-                if (!token.isNullOrBlank()) loadYouTubePlaylists()
+                Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data)
+            }.onSuccess { authorizationResult ->
+                acceptYouTubeAuthorization(authorizationResult)
             }.onFailure {
                 youtubeAccessToken = null
+                youtubeGoogleAccount = null
                 youtubeConnectionStatus = "YouTube-Anmeldung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}"
             }
         } else {
@@ -596,14 +601,7 @@ class MainActivity : ComponentActivity() {
                         youtubeConnectionStatus = "Google hat keine Anmeldebestätigung bereitgestellt."
                     }
                 } else {
-                    val token = authorizationResult.accessToken
-                    youtubeAccessToken = token
-                    youtubeConnectionStatus = if (token.isNullOrBlank()) {
-                        "Autorisierung abgeschlossen, aber kein Zugriffstoken erhalten."
-                    } else {
-                        "YouTube-Konto verbunden."
-                    }
-                    if (!token.isNullOrBlank()) loadYouTubePlaylists()
+                    acceptYouTubeAuthorization(authorizationResult)
                 }
             }
             .addOnFailureListener { error ->
@@ -615,13 +613,28 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    @Suppress("DEPRECATION")
+    private fun acceptYouTubeAuthorization(result: AuthorizationResult) {
+        youtubeAccessToken = result.accessToken
+        youtubeGoogleAccount = result.toGoogleSignInAccount()?.account
+        youtubeConnectionStatus = if (youtubeAccessToken.isNullOrBlank()) {
+            "Autorisierung abgeschlossen, aber kein Zugriffstoken erhalten."
+        } else {
+            "YouTube-Konto verbunden."
+        }
+        if (!youtubeAccessToken.isNullOrBlank()) loadYouTubePlaylists()
+    }
+
     private fun disconnectYouTube() {
+        val tokenToClear = youtubeAccessToken
+        val accountToRevoke = youtubeGoogleAccount
         youtubeBrowseJob?.cancel()
         youtubeBrowseRequestId++
         youtubeBrowseJob = null
         youtubeLoading = false
         pendingYouTubeAuthorizationProfileId = null
         youtubeAccessToken = null
+        youtubeGoogleAccount = null
         youtubeVideos = emptyList()
         youtubePlaylists = emptyList()
         youtubePlaylistEntries = emptyList()
@@ -630,7 +643,31 @@ class MainActivity : ComponentActivity() {
         youtubePlaylistEntryNextPageToken = null
         youtubeSelectedPlaylist = null
         youtubeBrowseStatus = "YouTube-Zugriff getrennt."
-        youtubeConnectionStatus = "YouTube-Zugriff auf diesem Gerät getrennt."
+        youtubeConnectionStatus = "YouTube-Zugriff wird getrennt …"
+        val authorizationClient = Identity.getAuthorizationClient(this)
+        if (accountToRevoke != null) {
+            val revokeRequest = RevokeAccessRequest.builder()
+                .setAccount(accountToRevoke)
+                .setScopes(listOf(Scope(YouTubeAuthorization.READ_ONLY_SCOPE)))
+                .build()
+            authorizationClient.revokeAccess(revokeRequest)
+                .addOnSuccessListener {
+                    if (youtubeAccessToken == null) youtubeConnectionStatus = "Google-Zugriff für EntenMusic widerrufen."
+                }
+                .addOnFailureListener {
+                    if (youtubeAccessToken == null) youtubeConnectionStatus = "Lokal getrennt; die Google-Freigabe konnte nicht widerrufen werden."
+                }
+        } else if (!tokenToClear.isNullOrBlank()) {
+            authorizationClient.clearToken(ClearTokenRequest.builder().setToken(tokenToClear).build())
+                .addOnSuccessListener {
+                    if (youtubeAccessToken == null) youtubeConnectionStatus = "YouTube-Zugriff auf diesem Gerät getrennt."
+                }
+                .addOnFailureListener {
+                    if (youtubeAccessToken == null) youtubeConnectionStatus = "YouTube lokal getrennt; der Token-Cache konnte nicht bereinigt werden."
+                }
+        } else {
+            youtubeConnectionStatus = "YouTube-Zugriff auf diesem Gerät getrennt."
+        }
     }
 
     private fun youtubeApi(): YouTubeDataApi = YouTubeDataApi(apiKey = null) { youtubeAccessToken }
@@ -638,10 +675,16 @@ class MainActivity : ComponentActivity() {
     private fun youtubeErrorMessage(error: Exception, fallback: String): String {
         if (error is CancellationException) throw error
         if (error is YouTubeApiException && error.httpCode == 401) {
+            val invalidToken = youtubeAccessToken
             youtubeAccessToken = null
+            if (!invalidToken.isNullOrBlank()) {
+                Identity.getAuthorizationClient(this)
+                    .clearToken(ClearTokenRequest.builder().setToken(invalidToken).build())
+            }
             youtubeConnectionStatus = "YouTube-Anmeldung abgelaufen. Bitte erneut verbinden."
             return "Bitte verbinde dein YouTube-Konto erneut."
         }
+        if (error is YouTubeApiException) return YouTubeApiErrorMessage.from(error, fallback)
         return fallback + (error.message ?: "Unbekannter Fehler")
     }
 
@@ -2016,6 +2059,7 @@ class MainActivity : ComponentActivity() {
         youtubeLoading = false
         pendingYouTubeAuthorizationProfileId = null
         youtubeAccessToken = null
+        youtubeGoogleAccount = null
         youtubeConnectionStatus = "Nicht verbunden – bitte für dieses Profil erneut anmelden."
         youtubeVideos = emptyList()
         youtubePlaylists = emptyList()

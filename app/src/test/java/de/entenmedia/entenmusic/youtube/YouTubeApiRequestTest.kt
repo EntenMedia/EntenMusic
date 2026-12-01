@@ -15,6 +15,26 @@ class YouTubeApiRequestTest {
         assertEquals("https://www.googleapis.com/youtube/v3/playlistItems?playlistId=PL123&pageToken=next%2Fpage%2Btoken", url)
     }
 
+    @Test fun searchUsesMusicCategoryAndStrictSafeSearch() {
+        val params = YouTubeSearchParameters.build("  Rock & Pop  ", "next/token", 100)
+        assertEquals("Rock & Pop", params["q"])
+        assertEquals("10", params["videoCategoryId"])
+        assertEquals("strict", params["safeSearch"])
+        assertEquals("50", params["maxResults"])
+        assertEquals("next/token", params["pageToken"])
+    }
+
+    @Test fun mapsCommonYouTubeApiErrorsToHelpfulMessages() {
+        assertEquals(
+            "Das YouTube-Tageskontingent ist ausgeschöpft. Bitte versuche es später erneut.",
+            YouTubeApiErrorMessage.from(YouTubeApiException(403, "quota", "quotaExceeded"), "Suche fehlgeschlagen: ")
+        )
+        assertEquals(
+            "Die YouTube Data API v3 ist im Google-Cloud-Projekt noch nicht aktiviert.",
+            YouTubeApiErrorMessage.from(YouTubeApiException(403, "disabled", "accessNotConfigured"), "Suche fehlgeschlagen: ")
+        )
+    }
+
     @Test fun rejectsUnknownResources() {
         assertThrows(IllegalArgumentException::class.java) {
             YouTubeApiRequest.buildUrl("videos", emptyMap(), null)

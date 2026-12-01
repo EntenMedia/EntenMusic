@@ -12,7 +12,7 @@ data class YouTubePlaylist(val playlistId: String, val title: String, val channe
 data class YouTubePlaylistEntry(val videoId: String, val title: String, val channelTitle: String, val position: Int, val thumbnailUrl: String?)
 data class YouTubePage<T>(val items: List<T>, val nextPageToken: String?)
 
-class YouTubeApiException(val httpCode: Int, message: String) : Exception(message)
+class YouTubeApiException(val httpCode: Int, message: String, val reason: String? = null) : Exception(message)
 
 /** Read-only YouTube Data API v3 client. It does not expose a YouTube Music streaming API. */
 class YouTubeDataApi(
@@ -21,12 +21,7 @@ class YouTubeDataApi(
 ) {
     suspend fun searchVideos(query: String, pageToken: String? = null, maxResults: Int = 25): YouTubePage<YouTubeVideo> {
         require(query.isNotBlank()) { "Search query must not be blank." }
-        val params = linkedMapOf(
-            "part" to "snippet", "type" to "video", "q" to query.trim(),
-            "regionCode" to "DE", "relevanceLanguage" to "de",
-            "maxResults" to maxResults.coerceIn(1, 50).toString()
-        )
-        pageToken?.takeIf(String::isNotBlank)?.let { params["pageToken"] = it }
+        val params = YouTubeSearchParameters.build(query, pageToken, maxResults)
         val json = request("search", params)
         val items = json.optJSONArray("items") ?: return YouTubePage(emptyList(), null)
         val videos = buildList {
@@ -116,9 +111,11 @@ class YouTubeDataApi(
                     result.toString()
                 }.orEmpty()
                 if (code !in 200..299) {
-                    val message = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }
-                        .getOrNull().orEmpty().ifBlank { "YouTube API request failed." }
-                    throw YouTubeApiException(code, message)
+                    val error = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull()
+                    val message = error?.optString("message").orEmpty().ifBlank { "YouTube API request failed." }
+                    val reason = error?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason")
+                        ?.takeIf(String::isNotBlank)
+                    throw YouTubeApiException(code, message, reason)
                 }
                 JSONObject(body)
             } finally {
@@ -155,4 +152,22 @@ internal object YouTubeApiRequest {
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+}
+
+
+internal object YouTubeSearchParameters {
+    fun build(query: String, pageToken: String?, maxResults: Int): LinkedHashMap<String, String> {
+        val params = linkedMapOf(
+            "part" to "snippet",
+            "type" to "video",
+            "q" to query.trim(),
+            "regionCode" to "DE",
+            "relevanceLanguage" to "de",
+            "videoCategoryId" to "10",
+            "safeSearch" to "strict",
+            "maxResults" to maxResults.coerceIn(1, 50).toString()
+        )
+        pageToken?.takeIf(String::isNotBlank)?.let { params["pageToken"] = it }
+        return params
+    }
 }
