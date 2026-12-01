@@ -1,7 +1,13 @@
-name: EntenMusic APK erstellen
+name: EntenMusic Tests und APK-Build
 
 on:
   workflow_dispatch:
+    inputs:
+      build_release:
+        description: "Zusätzlich eine dauerhaft signierte Release-APK erstellen (Signaturschlüssel erforderlich)"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: entenmusic-apk-build
@@ -12,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    name: Tests ausführen und signierte APK erstellen
+    name: Tests, Lint und APK-Prüfung
     runs-on: ubuntu-latest
     env:
       ENTENMUSIC_SIGNING_BUNDLE: ${{ secrets.ENTENMUSIC_SIGNING_BUNDLE }}
@@ -30,7 +36,7 @@ jobs:
       - name: Android SDK einrichten
         uses: android-actions/setup-android@v4
 
-      - name: Android 37 installieren
+      - name: Android 37 und Build-Werkzeuge installieren
         run: |
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
           ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
@@ -41,28 +47,32 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Einmaligen Signaturschlüssel prüfen
+      - name: Optionalen Signaturschlüssel prüfen
         shell: bash
         run: |
           set -euo pipefail
           if [[ -z "$ENTENMUSIC_SIGNING_BUNDLE" ]]; then
-            echo "::error::Der einmalige Signaturschlüssel fehlt. Bitte ENTENMUSIC_SIGNING_BUNDLE unter Settings → Secrets and variables → Actions hinterlegen. Die Kurzanleitung steht in docs/INSTALLATION-UND-RELEASE.md."
-            exit 1
+            echo "Kein dauerhafter Signaturschlüssel konfiguriert. Tests und Debug-Test-APK laufen trotzdem."
+            if [[ "${{ inputs.build_release }}" == "true" ]]; then
+              echo "::error::Für eine Release-APK muss ENTENMUSIC_SIGNING_BUNDLE eingerichtet sein."
+              exit 1
+            fi
+            echo "ENTENMUSIC_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
+            exit 0
           fi
 
           mkdir -p "$RUNNER_TEMP/entenmusic-signing"
           printf '%s' "$ENTENMUSIC_SIGNING_BUNDLE" | base64 --decode > "$RUNNER_TEMP/entenmusic-signing/bundle.txt"
           mapfile -t bundle < "$RUNNER_TEMP/entenmusic-signing/bundle.txt"
           if [[ "${bundle[0]:-}" != "ENTENMUSIC_SIGNING_BUNDLE_V1" || -z "${bundle[1]:-}" || -z "${bundle[2]:-}" || -z "${bundle[3]:-}" || -z "${bundle[4]:-}" ]]; then
-            echo "::error::Der Signaturschlüssel ist unvollständig oder beschädigt. Bitte die Bundle-Datei aus dem Einrichtungs-Skript vollständig als Secret speichern."
+            echo "::error::Das Signatur-Bundle ist unvollständig oder beschädigt."
             exit 1
           fi
 
           printf '%s' "${bundle[4]}" | base64 --decode > "$RUNNER_TEMP/entenmusic-signing/release.jks"
-          keytool -list \
-            -keystore "$RUNNER_TEMP/entenmusic-signing/release.jks" \
-            -storepass "${bundle[2]}" \
-            -alias "${bundle[1]}" >/dev/null
+          keytool -list -keystore "$RUNNER_TEMP/entenmusic-signing/release.jks" \
+            -storepass "${bundle[2]}" -alias "${bundle[1]}" >/dev/null
+          echo "ENTENMUSIC_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
           echo "Dauerhafter Signaturschlüssel erfolgreich geprüft."
 
       - name: Unit-Tests ausführen
@@ -71,38 +81,71 @@ jobs:
       - name: Android Lint ausführen
         run: gradle :app:lintDebug --stacktrace
 
-      - name: Signierte APK erstellen
+      - name: Debug-Test-APK erstellen
+        run: |
+          set -o pipefail
+          VERSION_CODE=$((2 + GITHUB_RUN_NUMBER))
+          gradle :app:assembleDebug \
+            -PappVersionCode="$VERSION_CODE" \
+            -PappVersionName="${APP_VERSION}-test.${GITHUB_RUN_NUMBER}" \
+            --stacktrace 2>&1 | tee build.log
+
+      - name: Debug-Test-APK prüfen und Paket vorbereiten
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          mkdir -p dist
+          OUTPUT="dist/EntenMusic-test-v${APP_VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          cp "$APK" "$OUTPUT"
+          apksigner verify --verbose --print-certs "$OUTPUT" | tee dist/TEST-SIGNATUR.txt
+          printf 'App: EntenMusic\nVersion: %s-test.%s\nBuildnummer: %s\nCommit: %s\nSignatur: temporärer Debug-Schlüssel\n' \
+            "$APP_VERSION" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > dist/BUILD-INFO.txt
+          sha256sum "$OUTPUT" > dist/SHA256SUMS.txt
+
+      - name: Signierte Release-APK erstellen
+        if: inputs.build_release == true
         run: |
           set -o pipefail
           VERSION_CODE=$((2 + GITHUB_RUN_NUMBER))
           gradle :app:assembleRelease \
             -PappVersionCode="$VERSION_CODE" \
             -PappVersionName="$APP_VERSION" \
-            --stacktrace 2>&1 | tee build.log
+            --stacktrace 2>&1 | tee -a build.log
 
-      - name: APK-Signatur prüfen und Download-Paket vorbereiten
+      - name: Release-APK prüfen
+        if: inputs.build_release == true
         shell: bash
         run: |
           set -euo pipefail
           APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          mkdir -p dist
           OUTPUT="dist/EntenMusic-v${APP_VERSION}-build${GITHUB_RUN_NUMBER}.apk"
           cp "$APK" "$OUTPUT"
-          apksigner verify --verbose --print-certs "$OUTPUT" | tee dist/SIGNATUR.txt
-          printf 'App: EntenMusic\nVersion: %s\nBuildnummer: %s\nAndroid-Versioncode: %s\nCommit: %s\n' \
-            "$APP_VERSION" "$GITHUB_RUN_NUMBER" "$((2 + GITHUB_RUN_NUMBER))" "$GITHUB_SHA" \
-            > dist/BUILD-INFO.txt
-          sha256sum "$OUTPUT" > dist/SHA256SUMS.txt
+          apksigner verify --verbose --print-certs "$OUTPUT" | tee dist/RELEASE-SIGNATUR.txt
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
 
-      - name: Fertiges APK-Paket bereitstellen
+      - name: Test-APK bereitstellen
         uses: actions/upload-artifact@v7
         with:
-          name: EntenMusic-APK-build-${{ github.run_number }}
+          name: EntenMusic-Test-Build-${{ github.run_number }}
           path: |
-            dist/*.apk
+            dist/EntenMusic-test-*.apk
             dist/BUILD-INFO.txt
-            dist/SIGNATUR.txt
+            dist/TEST-SIGNATUR.txt
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Signierte Release-APK bereitstellen
+        if: inputs.build_release == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: EntenMusic-Release-Build-${{ github.run_number }}
+          path: |
+            dist/EntenMusic-v*.apk
+            dist/RELEASE-SIGNATUR.txt
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
@@ -111,7 +154,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: EntenMusic-build-log-${{ github.run_number }}
+          name: EntenMusic-Build-Log-${{ github.run_number }}
           path: build.log
           if-no-files-found: warn
           retention-days: 14

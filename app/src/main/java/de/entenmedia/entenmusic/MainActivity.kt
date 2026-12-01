@@ -1176,7 +1176,9 @@ class MainActivity : ComponentActivity() {
                 }
                 var lastStatisticsRefreshAt = System.currentTimeMillis()
                 while (isActive) {
-                    delay(1_000)
+                    // Playback callbacks handle normal state changes; this slow fallback
+                    // check avoids waking the activity every second during radio playback.
+                    delay(10_000)
                     val currentItem = mediaController?.currentMediaItem
                     if (
                         activeProfileId != profileId ||
