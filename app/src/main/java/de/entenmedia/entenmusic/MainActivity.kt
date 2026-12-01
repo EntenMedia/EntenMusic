@@ -407,7 +407,8 @@ class MainActivity : ComponentActivity() {
                     currentUri?.toString() != uri.toString()
                 ) break
 
-                persistPlaybackPosition(currentItem, currentController.currentPosition)
+                val activeController = currentController ?: break
+                persistPlaybackPosition(currentItem, activeController.currentPosition)
                 val nowElapsed = android.os.SystemClock.elapsedRealtime()
                 if (recordListeningHistory) {
                     val database = trackDatabase
