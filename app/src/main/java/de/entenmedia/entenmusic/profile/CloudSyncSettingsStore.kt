@@ -43,11 +43,13 @@ class CloudSyncSettingsStore(context: Context) {
         providerId: CloudSyncProviderId,
         providerAccountId: String,
         accountLabel: String? = null,
-        connectedAt: Long = System.currentTimeMillis()
+        connectedAt: Long = System.currentTimeMillis(),
+        linkedProfileSyncId: String? = null
     ): CloudSyncSettings {
         require(profileId.isNotBlank())
         require(providerAccountId.isNotBlank() && providerAccountId.length <= 200)
         require(connectedAt > 0L)
+        require(linkedProfileSyncId == null || linkedProfileSyncId.isNotBlank() && linkedProfileSyncId.length <= 80)
         val previous = get(profileId)
         val sameAccount = previous.providerId == providerId &&
             previous.providerAccountId == providerAccountId
@@ -55,7 +57,8 @@ class CloudSyncSettingsStore(context: Context) {
             providerId = providerId,
             providerAccountId = providerAccountId,
             accountLabel = accountLabel?.trim()?.take(100)?.takeIf { it.isNotEmpty() },
-            profileSyncId = if (sameAccount) previous.profileSyncId else UUID.randomUUID().toString(),
+            profileSyncId = linkedProfileSyncId
+                ?: if (sameAccount) previous.profileSyncId else UUID.randomUUID().toString(),
             enabled = false,
             connectedAt = connectedAt
         )
