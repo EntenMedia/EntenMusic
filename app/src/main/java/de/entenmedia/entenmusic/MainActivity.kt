@@ -680,6 +680,7 @@ class MainActivity : ComponentActivity() {
         }
         if (query.isBlank()) return
         youtubeBrowseJob?.cancel()
+        val requestId = ++youtubeBrowseRequestId
         youtubeVideoNextPageToken = null
         youtubeSearchQuery = query.trim()
         youtubeBrowseJob = lifecycleScope.launch {
@@ -703,6 +704,7 @@ class MainActivity : ComponentActivity() {
     private fun loadYouTubePlaylistItems(playlist: YouTubePlaylist) {
         if (youtubeAccessToken.isNullOrBlank()) return
         youtubeBrowseJob?.cancel()
+        val requestId = ++youtubeBrowseRequestId
         youtubeSelectedPlaylist = playlist
         youtubePlaylistEntries = emptyList()
         youtubePlaylistEntryNextPageToken = null
