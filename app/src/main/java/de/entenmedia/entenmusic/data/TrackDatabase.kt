@@ -103,6 +103,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX index_tracks_title ON $TABLE_TRACKS($COLUMN_TITLE COLLATE NOCASE)")
+        db.execSQL("CREATE INDEX index_tracks_genre ON $TABLE_TRACKS($COLUMN_GENRE COLLATE NOCASE)")
     }
 
     private fun createListeningHistoryTable(db: SQLiteDatabase) {
