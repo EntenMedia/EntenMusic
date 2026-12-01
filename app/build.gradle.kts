@@ -5,21 +5,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val signingVariables = listOf(
-    "ENTENMUSIC_KEYSTORE_BASE64",
-    "ENTENMUSIC_KEYSTORE_PASSWORD",
-    "ENTENMUSIC_KEY_ALIAS",
-    "ENTENMUSIC_KEY_PASSWORD"
-)
-val configuredSigningVariables = signingVariables.count { !System.getenv(it).isNullOrBlank() }
-require(configuredSigningVariables == 0 || configuredSigningVariables == signingVariables.size) {
-    "Release signing requires all four ENTENMUSIC_* environment variables. See docs/INSTALLATION-UND-RELEASE.md."
-}
-val releaseSigningConfigured = configuredSigningVariables == signingVariables.size
+// A single GitHub Actions secret contains the permanent keystore and its
+// credentials. The local debug build remains usable without that secret.
+val signingBundleEncoded = System.getenv("ENTENMUSIC_SIGNING_BUNDLE")
+val signingBundleLines = signingBundleEncoded
+    ?.takeIf { it.isNotBlank() }
+    ?.let { String(Base64.getDecoder().decode(it), Charsets.UTF_8).trim().lines() }
+
+val releaseSigningConfigured = signingBundleLines != null
 val releaseKeystoreFile = if (releaseSigningConfigured) {
+    require(signingBundleLines.size == 5 && signingBundleLines[0] == "ENTENMUSIC_SIGNING_BUNDLE_V1") {
+        "The EntenMusic signing bundle is invalid. Recreate it with scripts/create-signing-bundle.sh."
+    }
     layout.buildDirectory.file("signing/entenmusic-release.jks").get().asFile.apply {
         parentFile.mkdirs()
-        writeBytes(Base64.getDecoder().decode(requireNotNull(System.getenv("ENTENMUSIC_KEYSTORE_BASE64"))))
+        writeBytes(Base64.getDecoder().decode(signingBundleLines[4]))
     }
 } else {
     null
@@ -41,21 +41,14 @@ android {
         if (releaseSigningConfigured) {
             create("release") {
                 storeFile = requireNotNull(releaseKeystoreFile)
-                storePassword = System.getenv("ENTENMUSIC_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ENTENMUSIC_KEY_ALIAS")
-                keyPassword = System.getenv("ENTENMUSIC_KEY_PASSWORD")
+                storePassword = signingBundleLines[2]
+                keyAlias = signingBundleLines[1]
+                keyPassword = signingBundleLines[3]
             }
         }
     }
 
     buildTypes {
-        getByName("debug") {
-            // Use the permanent app key for test builds when configured. This lets
-            // test APKs update in place and later be replaced by a release APK.
-            if (releaseSigningConfigured) {
-                signingConfig = signingConfigs.getByName("release")
-            }
-        }
         getByName("release") {
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
