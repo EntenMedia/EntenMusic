@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download build log
+        continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           pattern: EntenMusic-Build-Log-*
