@@ -12,6 +12,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
 import de.entenmedia.entenmusic.youtube.YouTubeAuthorization
 import de.entenmedia.entenmusic.youtube.YouTubeDataApi
+import de.entenmedia.entenmusic.youtube.YouTubeApiException
 import de.entenmedia.entenmusic.youtube.YouTubeVideo
 import de.entenmedia.entenmusic.youtube.YouTubePlaylist
 import de.entenmedia.entenmusic.youtube.YouTubePlaylistEntry
@@ -632,6 +633,16 @@ class MainActivity : ComponentActivity() {
 
     private fun youtubeApi(): YouTubeDataApi = YouTubeDataApi(apiKey = null) { youtubeAccessToken }
 
+    private fun youtubeErrorMessage(error: Exception, fallback: String): String {
+        if (error is CancellationException) throw error
+        if (error is YouTubeApiException && error.httpCode == 401) {
+            youtubeAccessToken = null
+            youtubeConnectionStatus = "YouTube-Anmeldung abgelaufen. Bitte erneut verbinden."
+            return "Bitte verbinde dein YouTube-Konto erneut."
+        }
+        return fallback + (error.message ?: "Unbekannter Fehler")
+    }
+
     private fun loadYouTubePlaylists() {
         if (youtubeAccessToken.isNullOrBlank()) {
             youtubeBrowseStatus = "Bitte verbinde zuerst dein YouTube-Konto."
@@ -650,8 +661,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = null
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine eigenen Playlists über die offizielle Schnittstelle gefunden." else page.items.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                youtubeBrowseStatus = "Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+                youtubeBrowseStatus = youtubeErrorMessage(error, "Playlists konnten nicht geladen werden: ")
             } finally {
                 youtubeLoading = false
             }
@@ -676,8 +686,7 @@ class MainActivity : ComponentActivity() {
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine passenden Treffer gefunden." else page.items.size.toString() + " Suchtreffer."
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                youtubeBrowseStatus = "Suche fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler")
+                youtubeBrowseStatus = youtubeErrorMessage(error, "Suche fehlgeschlagen: ")
             } finally {
                 youtubeLoading = false
             }
@@ -699,8 +708,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = page.items.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                youtubeBrowseStatus = "Playlist konnte nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+                youtubeBrowseStatus = youtubeErrorMessage(error, "Playlist konnte nicht geladen werden: ")
             } finally {
                 youtubeLoading = false
             }
@@ -719,8 +727,7 @@ class MainActivity : ComponentActivity() {
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubeVideos.size.toString() + " Suchtreffer geladen."
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                youtubeBrowseStatus = "Weitere Suchtreffer konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+                youtubeBrowseStatus = youtubeErrorMessage(error, "Weitere Suchtreffer konnten nicht geladen werden: ")
             } finally {
                 youtubeLoading = false
             }
@@ -739,8 +746,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubePlaylists.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                youtubeBrowseStatus = "Weitere Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+                youtubeBrowseStatus = youtubeErrorMessage(error, "Weitere Playlists konnten nicht geladen werden: ")
             } finally {
                 youtubeLoading = false
             }
@@ -760,8 +766,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubePlaylistEntries.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                youtubeBrowseStatus = "Weitere Playlist-Titel konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+                youtubeBrowseStatus = youtubeErrorMessage(error, "Weitere Playlist-Titel konnten nicht geladen werden: ")
             } finally {
                 youtubeLoading = false
             }
