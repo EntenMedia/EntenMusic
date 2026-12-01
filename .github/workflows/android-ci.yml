@@ -1,9 +1,6 @@
 name: EntenMusic Tests und APK-Build
 
 on:
-  push:
-    branches:
-      - stability-validation-2026-12-01
   workflow_dispatch:
     inputs:
       build_release:
