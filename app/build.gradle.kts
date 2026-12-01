@@ -14,12 +14,13 @@ val signingBundleLines = signingBundleEncoded
 
 val releaseSigningConfigured = signingBundleLines != null
 val releaseKeystoreFile = if (releaseSigningConfigured) {
-    require(signingBundleLines.size == 5 && signingBundleLines[0] == "ENTENMUSIC_SIGNING_BUNDLE_V1") {
+    val bundleLines = requireNotNull(signingBundleLines)
+    require(bundleLines.size == 5 && bundleLines[0] == "ENTENMUSIC_SIGNING_BUNDLE_V1") {
         "The EntenMusic signing bundle is invalid. Recreate it with scripts/create-signing-bundle.sh."
     }
     layout.buildDirectory.file("signing/entenmusic-release.jks").get().asFile.apply {
         parentFile.mkdirs()
-        writeBytes(Base64.getDecoder().decode(signingBundleLines[4]))
+        writeBytes(Base64.getDecoder().decode(bundleLines[4]))
     }
 } else {
     null
@@ -41,9 +42,9 @@ android {
         if (releaseSigningConfigured) {
             create("release") {
                 storeFile = requireNotNull(releaseKeystoreFile)
-                storePassword = signingBundleLines[2]
-                keyAlias = signingBundleLines[1]
-                keyPassword = signingBundleLines[3]
+                storePassword = requireNotNull(signingBundleLines)[2]
+                keyAlias = requireNotNull(signingBundleLines)[1]
+                keyPassword = requireNotNull(signingBundleLines)[3]
             }
         }
     }
