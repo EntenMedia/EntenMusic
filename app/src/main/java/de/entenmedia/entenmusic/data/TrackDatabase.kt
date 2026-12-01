@@ -67,6 +67,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         createListeningHistoryTable(db)
         createRejectedSuggestionTable(db)
         createAnnualRecapTable(db)
+        createPlaybackPositionTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -89,6 +90,24 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         if (oldVersion < 12) {
             db.execSQL("CREATE INDEX IF NOT EXISTS index_tracks_genre ON $TABLE_TRACKS($COLUMN_GENRE COLLATE NOCASE)")
         }
+        if (oldVersion < 13) createPlaybackPositionTable(db)
+    }
+
+    private fun createPlaybackPositionTable(db: SQLiteDatabase) {
+        db.execSQL(\"\"\"
+            CREATE TABLE IF NOT EXISTS $TABLE_PLAYBACK_POSITIONS (
+                media_key TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                artist TEXT,
+                album TEXT,
+                duration_ms INTEGER,
+                position_ms INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                device_id TEXT NOT NULL,
+                syncable INTEGER NOT NULL DEFAULT 0
+            )
+        \"\"\".trimIndent())
+        db.execSQL(\"CREATE INDEX IF NOT EXISTS index_playback_positions_sync ON $TABLE_PLAYBACK_POSITIONS(syncable, updated_at DESC)\")
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
@@ -774,6 +793,87 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         return tracks
     }
 
+    /** Save one profile-local resume point. No audio file or URI is stored in this table. */
+    fun savePlaybackPosition(position: StoredPlaybackPosition) {
+        val safePosition = position.positionMs.coerceAtLeast(0L)
+            .let { value -> position.durationMs?.takeIf { it > 0L }?.let(value::coerceAtMost) ?: value }
+        val safeSyncable = position.syncable &&
+            position.mediaKey.startsWith("meta:") &&
+            !position.artist.isNullOrBlank()
+        val values = ContentValues().apply {
+            put("media_key", position.mediaKey)
+            put("title", position.title.take(200))
+            put("artist", position.artist?.take(200))
+            put("album", position.album?.take(200))
+            if (position.durationMs == null || position.durationMs <= 0L) putNull("duration_ms")
+            else put("duration_ms", position.durationMs)
+            put("position_ms", safePosition)
+            put("updated_at", position.updatedAt.coerceAtLeast(1L))
+            put("device_id", position.deviceId.take(80))
+            put("syncable", if (safeSyncable) 1 else 0)
+        }
+        writableDatabase.insertWithOnConflict(
+            TABLE_PLAYBACK_POSITIONS, null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun getPlaybackPosition(mediaKey: String): StoredPlaybackPosition? =
+        readableDatabase.query(
+            TABLE_PLAYBACK_POSITIONS,
+            arrayOf("media_key", "title", "artist", "album", "duration_ms", "position_ms", "updated_at", "device_id", "syncable"),
+            "media_key = ?", arrayOf(mediaKey), null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else StoredPlaybackPosition(
+                mediaKey = cursor.getString(0),
+                title = cursor.getString(1),
+                artist = if (cursor.isNull(2)) null else cursor.getString(2),
+                album = if (cursor.isNull(3)) null else cursor.getString(3),
+                durationMs = if (cursor.isNull(4)) null else cursor.getLong(4),
+                positionMs = cursor.getLong(5),
+                updatedAt = cursor.getLong(6),
+                deviceId = cursor.getString(7),
+                syncable = cursor.getInt(8) != 0
+            )
+        }
+
+    /** Only metadata-fingerprinted entries are eligible for a future cross-device sync. */
+    fun getSyncablePlaybackPositions(limit: Int = 5_000): List<StoredPlaybackPosition> {
+        val result = mutableListOf<StoredPlaybackPosition>()
+        readableDatabase.query(
+            TABLE_PLAYBACK_POSITIONS,
+            arrayOf("media_key", "title", "artist", "album", "duration_ms", "position_ms", "updated_at", "device_id", "syncable"),
+            "syncable = 1 AND media_key LIKE 'meta:%'",
+            null, null, null, "updated_at DESC", limit.coerceIn(1, 5_000).toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += StoredPlaybackPosition(
+                mediaKey = cursor.getString(0),
+                title = cursor.getString(1),
+                artist = if (cursor.isNull(2)) null else cursor.getString(2),
+                album = if (cursor.isNull(3)) null else cursor.getString(3),
+                durationMs = if (cursor.isNull(4)) null else cursor.getLong(4),
+                positionMs = cursor.getLong(5),
+                updatedAt = cursor.getLong(6),
+                deviceId = cursor.getString(7),
+                syncable = cursor.getInt(8) != 0
+            )
+        }
+        return result
+    }
+
+    fun getTrackPlaybackMetadata(uri: String): TrackPlaybackMetadata? =
+        readableDatabase.query(
+            TABLE_TRACKS,
+            arrayOf(COLUMN_TITLE, COLUMN_ARTIST, COLUMN_ALBUM, COLUMN_DURATION_MS),
+            "$COLUMN_URI = ?", arrayOf(uri), null, null, null, "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else TrackPlaybackMetadata(
+                title = cursor.getString(0),
+                artist = if (cursor.isNull(1)) null else cursor.getString(1),
+                album = if (cursor.isNull(2)) null else cursor.getString(2),
+                durationMs = if (cursor.isNull(3)) null else cursor.getLong(3)
+            )
+        }
+
     fun getTracks(): List<LibraryTrack> {
         val tracks = mutableListOf<LibraryTrack>()
         readableDatabase.query(
@@ -802,13 +902,14 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 12
+        private const val DATABASE_VERSION = 13
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
         private const val TABLE_LISTENING_HISTORY = "listening_history"
         private const val TABLE_REJECTED_SUGGESTIONS = "playlist_rejected_suggestions"
         private const val TABLE_ANNUAL_RECAPS = "annual_recaps"
+        private const val TABLE_PLAYBACK_POSITIONS = "playback_positions"
         private const val COLUMN_HISTORY_ID = "history_id"
         private const val COLUMN_HISTORY_TRACK_ID = "track_id"
         private const val COLUMN_PLAYED_AT = "played_at"
