@@ -35,7 +35,8 @@ data class AnnualRecap(
     val topGenre: String?,
     val topTracksJson: String,
     val genreTopTracksJson: String,
-    val radioSummaryJson: String
+    val radioSummaryJson: String,
+    val monthlyListeningJson: String = "[]"
 )
 
 /** Local media catalogue. Call all database methods from Dispatchers.IO. */
@@ -73,6 +74,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         if (oldVersion < 7) addTrackMetadataColumns(db)
         if (oldVersion < 8) db.execSQL("ALTER TABLE $TABLE_LISTENING_HISTORY ADD COLUMN $COLUMN_LISTENING_DURATION_MS INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 9) createAnnualRecapTable(db)
+        if (oldVersion < 10) db.execSQL("ALTER TABLE $TABLE_ANNUAL_RECAPS ADD COLUMN monthly_listening_json TEXT NOT NULL DEFAULT '[]'")
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
@@ -150,7 +152,8 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                 top_genre TEXT,
                 top_tracks_json TEXT NOT NULL DEFAULT '[]',
                 genre_top_tracks_json TEXT NOT NULL DEFAULT '{}',
-                radio_summary_json TEXT NOT NULL DEFAULT '{}'
+                radio_summary_json TEXT NOT NULL DEFAULT '{}',
+                monthly_listening_json TEXT NOT NULL DEFAULT '[]'
             )
         """.trimIndent())
     }
@@ -183,6 +186,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             put("top_tracks_json", recap.topTracksJson)
             put("genre_top_tracks_json", recap.genreTopTracksJson)
             put("radio_summary_json", recap.radioSummaryJson)
+            put("monthly_listening_json", recap.monthlyListeningJson)
         }
         writableDatabase.insertWithOnConflict(
             TABLE_ANNUAL_RECAPS, null, values, SQLiteDatabase.CONFLICT_REPLACE
@@ -197,7 +201,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             arrayOf(
                 "year", "created_at", "total_music_listening_ms", "most_active_month",
                 "top_track_title", "top_artist", "top_album", "top_genre",
-                "top_tracks_json", "genre_top_tracks_json", "radio_summary_json"
+                "top_tracks_json", "genre_top_tracks_json", "radio_summary_json", "monthly_listening_json"
             ),
             null, null, null, null, "year DESC", limit.coerceIn(1, 100).toString()
         ).use { cursor ->
@@ -228,7 +232,8 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         topGenre = if (cursor.isNull(7)) null else cursor.getString(7),
         topTracksJson = cursor.getString(8),
         genreTopTracksJson = cursor.getString(9),
-        radioSummaryJson = cursor.getString(10)
+        radioSummaryJson = cursor.getString(10),
+        monthlyListeningJson = cursor.getString(11)
     )
 
     fun addTrack(uri: String, title: String, mimeType: String?): Long {
@@ -747,7 +752,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 9
+        private const val DATABASE_VERSION = 10
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"

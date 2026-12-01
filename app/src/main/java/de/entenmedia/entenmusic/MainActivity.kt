@@ -2163,6 +2163,22 @@ private fun ProfileContent(
                             val monthName = java.text.DateFormatSymbols.getInstance().months.getOrNull(month - 1)
                             Text("Aktivster Monat: ${monthName ?: month}")
                         }
+                        val monthlyListening = remember(recap.year, recap.monthlyListeningJson) {
+                            runCatching { JSONArray(recap.monthlyListeningJson) }.getOrNull()
+                        }
+                        if (monthlyListening != null && monthlyListening.length() > 0) {
+                            Text("Dein Musikjahr im Monatsvergleich", style = MaterialTheme.typography.titleMedium)
+                            val monthNames = java.text.DateFormatSymbols.getInstance().shortMonths
+                            (0 until monthlyListening.length()).forEach { index ->
+                                val month = monthlyListening.optJSONObject(index) ?: return@forEach
+                                val monthNumber = month.optInt("month")
+                                val duration = month.optLong("listeningTimeMs").coerceAtLeast(0L)
+                                val hours = duration / 3_600_000
+                                val minutes = (duration % 3_600_000) / 60_000
+                                val label = monthNames.getOrNull(monthNumber - 1)?.takeIf { it.isNotBlank() } ?: monthNumber.toString()
+                                Text("$label · ${hours} Std. ${minutes} Min.", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                         recap.topTrackTitle?.let { Text("Top-Song: $it") }
                         recap.topArtist?.let { Text("Top-Künstler: $it") }
                         recap.topAlbum?.let { Text("Top-Album: $it") }
@@ -2231,6 +2247,12 @@ private fun ProfileContent(
                                             Text("Du hast ${recap.totalMusicListeningMs / 3_600_000} Stunden und ${(recap.totalMusicListeningMs % 3_600_000) / 60_000} Minuten Musik gehört.")
                                             recap.mostActiveMonth?.let { Text("Dein aktivster Monat war ${java.text.DateFormatSymbols.getInstance().months.getOrNull(it - 1) ?: it}.") }
                                             recap.topGenre?.let { Text("Dein meistgehörtes Genre: $it") }
+                                            val monthly = runCatching { JSONArray(recap.monthlyListeningJson) }.getOrNull()
+                                            val monthNames = java.text.DateFormatSymbols.getInstance().shortMonths
+                                            val busiest = (0 until (monthly?.length() ?: 0)).mapNotNull { index ->
+                                                monthly?.optJSONObject(index)?.let { it.optInt("month") to it.optLong("listeningTimeMs") }
+                                            }.maxByOrNull { it.second }
+                                            busiest?.let { (month, _) -> Text("Dein aktivster Musikmonat: ${monthNames.getOrNull(month - 1) ?: month}") }
                                         }
                                         1 -> {
                                             if (recapTracks == null || recapTracks.length() == 0) Text("Für dieses Jahr gibt es noch keine Song-Rangliste.")

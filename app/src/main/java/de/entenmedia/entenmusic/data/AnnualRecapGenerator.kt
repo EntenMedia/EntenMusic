@@ -41,6 +41,21 @@ object AnnualRecapGenerator {
             genreTracks.put(genre.genre, songs)
         }
 
+        val monthlyListening = JSONArray()
+        for (month in 1..12) {
+            val monthStart = Calendar.getInstance().apply {
+                clear()
+                set(year, month - 1, 1, 0, 0, 0)
+            }.timeInMillis
+            val monthEnd = Calendar.getInstance().apply {
+                clear()
+                set(year, month, 1, 0, 0, 0)
+            }.timeInMillis
+            monthlyListening.put(JSONObject()
+                .put("month", month)
+                .put("listeningTimeMs", music.getTotalListeningDurationBetween(monthStart, monthEnd)))
+        }
+
         val trackJson = JSONArray()
         topTracks.forEach { track ->
             trackJson.put(JSONObject()
@@ -79,7 +94,8 @@ object AnnualRecapGenerator {
             topGenre = genres.firstOrNull()?.genre,
             topTracksJson = trackJson.toString(),
             genreTopTracksJson = genreTracks.toString(),
-            radioSummaryJson = radioJson.toString()
+            radioSummaryJson = radioJson.toString(),
+            monthlyListeningJson = monthlyListening.toString()
         )
         music.saveAnnualRecap(recap)
         return recap
