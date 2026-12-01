@@ -94,7 +94,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
     }
 
     private fun createPlaybackPositionTable(db: SQLiteDatabase) {
-        db.execSQL(\"\"\"
+        db.execSQL("""
             CREATE TABLE IF NOT EXISTS $TABLE_PLAYBACK_POSITIONS (
                 media_key TEXT PRIMARY KEY,
                 title TEXT NOT NULL,
@@ -106,8 +106,8 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                 device_id TEXT NOT NULL,
                 syncable INTEGER NOT NULL DEFAULT 0
             )
-        \"\"\".trimIndent())
-        db.execSQL(\"CREATE INDEX IF NOT EXISTS index_playback_positions_sync ON $TABLE_PLAYBACK_POSITIONS(syncable, updated_at DESC)\")
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_playback_positions_sync ON $TABLE_PLAYBACK_POSITIONS(syncable, updated_at DESC)")
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
