@@ -272,7 +272,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         try {
             db.execSQL(
                 "UPDATE $TABLE_TRACKS SET $COLUMN_LAST_PLAYED_AT = ?, $COLUMN_PLAY_COUNT = $COLUMN_PLAY_COUNT + 1 WHERE $COLUMN_URI = ?",
-                arrayOf(now, uri)
+                arrayOf<Any>(now, uri)
             )
             db.execSQL(
                 "INSERT INTO $TABLE_LISTENING_HISTORY ($COLUMN_HISTORY_TRACK_ID, $COLUMN_PLAYED_AT) " +
@@ -304,7 +304,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
                     LIMIT 1
                 )
             """.trimIndent(),
-            arrayOf(durationMs.coerceAtMost(60_000L), uri)
+            arrayOf<Any>(durationMs.coerceAtMost(60_000L), uri)
         )
     }
 
