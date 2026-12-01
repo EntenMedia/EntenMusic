@@ -8,6 +8,7 @@ package de.entenmedia.entenmusic.youtube
 
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
+import android.net.Uri
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -45,6 +46,7 @@ fun YouTubeSignInDialog(
 ) {
     val context = LocalContext.current
     val status = remember { mutableStateOf("Bei Google anmelden. Das Passwort wird nicht von EntenMusic ausgelesen.") }
+    val completed = remember { mutableStateOf(false) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val store = remember(context, profileId) { YouTubeSessionStore(context, profileId) }
 
@@ -80,13 +82,14 @@ fun YouTubeSignInDialog(
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView, url: String) {
                                     super.onPageFinished(view, url)
-                                    if (!url.startsWith("https://music.youtube.com")) return
+                                    if (completed.value || Uri.parse(url).host != "music.youtube.com") return
                                     val cookieHeader = CookieManager.getInstance()
                                         .getCookie("https://music.youtube.com").orEmpty()
                                     val session = YouTubeSession.fromCookieHeader(cookieHeader)
                                     if (session != null) {
                                         runCatching { store.save(session) }
                                             .onSuccess {
+                                                completed.value = true
                                                 status.value = "YouTube-Sitzung wurde verschlüsselt gespeichert."
                                                 onSignedIn()
                                             }
@@ -96,7 +99,10 @@ fun YouTubeSignInDialog(
                                     }
                                 }
                             }
-                            loadUrl(YOUTUBE_MUSIC_SIGN_IN_URL)
+                            CookieManager.getInstance().removeAllCookies {
+                                CookieManager.getInstance().flush()
+                                loadUrl(YOUTUBE_MUSIC_SIGN_IN_URL)
+                            }
                         }
                     }
                 )
