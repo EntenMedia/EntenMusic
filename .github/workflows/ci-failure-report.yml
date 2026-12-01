@@ -2,7 +2,7 @@ name: CI Failure Report
 
 on:
   workflow_run:
-    workflows: ["Android CI"]
+    workflows: ["EntenMusic Tests und APK-Build"]
     types: [completed]
 
 permissions:
@@ -18,7 +18,8 @@ jobs:
       - name: Download build log
         uses: actions/download-artifact@v7
         with:
-          name: EntenMusic-build-log
+          pattern: EntenMusic-Build-Log-*
+          merge-multiple: true
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: failure-log
