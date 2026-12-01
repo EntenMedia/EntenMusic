@@ -62,3 +62,27 @@ object RadioStationPaging {
     fun nextLimit(currentLimit: Int, total: Int, pageSize: Int = DEFAULT_PAGE_SIZE): Int =
         minOf(total.coerceAtLeast(0), currentLimit.coerceAtLeast(0) + pageSize.coerceAtLeast(1))
 }
+
+
+/** Builds stable Android Auto genre folders, including a folder for unclassified stations. */
+object RadioStationGenreCatalog {
+    fun genres(stations: List<RadioStation>): List<String> {
+        val named = stations.mapNotNull { it.genre?.trim()?.takeIf(String::isNotEmpty) }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+            .toMutableList()
+        if (stations.any { it.genre.isNullOrBlank() } &&
+            named.none { it.equals("Sonstiges", ignoreCase = true) }
+        ) {
+            named += "Sonstiges"
+        }
+        return named
+    }
+
+    fun filter(stations: List<RadioStation>, genre: String): List<RadioStation> =
+        if (genre.equals("Sonstiges", ignoreCase = true)) {
+            stations.filter { it.genre.isNullOrBlank() || it.genre.equals("Sonstiges", ignoreCase = true) }
+        } else {
+            stations.filter { it.genre.equals(genre, ignoreCase = true) }
+        }
+}
