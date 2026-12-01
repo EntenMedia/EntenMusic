@@ -192,6 +192,7 @@ class MainActivity : ComponentActivity() {
     private var radioListeningJob: Job? = null
     private var radioListeningKey: String? = null
     private var lastRecordedRadioAirplayKey: String? = null
+    private var lastAirplayStatisticsRefreshAt = 0L
     private var radioRetryJob: Job? = null
     private var radioStablePlaybackJob: Job? = null
     private var radioRetryAttempt = 0
@@ -1265,7 +1266,11 @@ class MainActivity : ComponentActivity() {
                 database.recordAirplay(stationId, cleanTitle, cleanArtist)
             }
             if (database !== radioDatabase || profileId != activeProfileId) return@launch
-            refreshRadioStatistics()
+            val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            if (nowElapsed - lastAirplayStatisticsRefreshAt >= RadioSessionTrackingPolicy.STATS_REFRESH_INTERVAL_MS) {
+                refreshRadioStatistics()
+                lastAirplayStatisticsRefreshAt = nowElapsed
+            }
         }
     }
 
