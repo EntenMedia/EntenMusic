@@ -206,6 +206,11 @@ class MainActivity : ComponentActivity() {
     private var youtubePlaylists by mutableStateOf<List<YouTubePlaylist>>(emptyList())
     private var youtubePlaylistEntries by mutableStateOf<List<YouTubePlaylistEntry>>(emptyList())
     private var youtubeLoading by mutableStateOf(false)
+    private var youtubeSearchQuery = ""
+    private var youtubeVideoNextPageToken: String? = null
+    private var youtubePlaylistNextPageToken: String? = null
+    private var youtubePlaylistEntryNextPageToken: String? = null
+    private var youtubeSelectedPlaylist: YouTubePlaylist? = null
 
     private var lastRecordedPlaybackMediaId: String? = null
     private var lastPlaybackRestoreRequestId: String? = null
@@ -600,6 +605,10 @@ class MainActivity : ComponentActivity() {
         youtubeVideos = emptyList()
         youtubePlaylists = emptyList()
         youtubePlaylistEntries = emptyList()
+        youtubeVideoNextPageToken = null
+        youtubePlaylistNextPageToken = null
+        youtubePlaylistEntryNextPageToken = null
+        youtubeSelectedPlaylist = null
         youtubeBrowseStatus = "YouTube-Zugriff getrennt."
         youtubeConnectionStatus = "YouTube-Zugriff auf diesem Gerät getrennt."
     }
@@ -617,7 +626,10 @@ class MainActivity : ComponentActivity() {
             try {
                 val page = youtubeApi().listMyPlaylists()
                 youtubePlaylists = page.items
+                youtubePlaylistNextPageToken = page.nextPageToken
+                youtubeSelectedPlaylist = null
                 youtubePlaylistEntries = emptyList()
+                youtubePlaylistEntryNextPageToken = null
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine eigenen Playlists über die offizielle Schnittstelle gefunden." else page.items.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
                 youtubeBrowseStatus = "Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
@@ -638,7 +650,9 @@ class MainActivity : ComponentActivity() {
             youtubeBrowseStatus = "YouTube-Suche läuft …"
             try {
                 val page = youtubeApi().searchVideos(query)
+                youtubeSearchQuery = query.trim()
                 youtubeVideos = page.items
+                youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine passenden Treffer gefunden." else page.items.size.toString() + " Suchtreffer."
             } catch (error: Exception) {
                 youtubeBrowseStatus = "Suche fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler")
@@ -650,15 +664,74 @@ class MainActivity : ComponentActivity() {
 
     private fun loadYouTubePlaylistItems(playlist: YouTubePlaylist) {
         if (youtubeAccessToken.isNullOrBlank()) return
+        youtubeSelectedPlaylist = playlist
+        youtubePlaylistEntries = emptyList()
+        youtubePlaylistEntryNextPageToken = null
         lifecycleScope.launch {
             youtubeLoading = true
             youtubeBrowseStatus = "Playlist wird geladen …"
             try {
                 val page = youtubeApi().listPlaylistItems(playlist.playlistId)
                 youtubePlaylistEntries = page.items
+                youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = page.items.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
                 youtubeBrowseStatus = "Playlist konnte nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+            } finally {
+                youtubeLoading = false
+            }
+        }
+    }
+
+    private fun loadMoreYouTubeSearchResults() {
+        val token = youtubeVideoNextPageToken ?: return
+        if (youtubeLoading || youtubeSearchQuery.isBlank()) return
+        lifecycleScope.launch {
+            youtubeLoading = true
+            try {
+                val page = youtubeApi().searchVideos(youtubeSearchQuery, token)
+                youtubeVideos = youtubeVideos + page.items
+                youtubeVideoNextPageToken = page.nextPageToken
+                youtubeBrowseStatus = youtubeVideos.size.toString() + " Suchtreffer geladen."
+            } catch (error: Exception) {
+                youtubeBrowseStatus = "Weitere Suchtreffer konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+            } finally {
+                youtubeLoading = false
+            }
+        }
+    }
+
+    private fun loadMoreYouTubePlaylists() {
+        val token = youtubePlaylistNextPageToken ?: return
+        if (youtubeLoading) return
+        lifecycleScope.launch {
+            youtubeLoading = true
+            try {
+                val page = youtubeApi().listMyPlaylists(token)
+                youtubePlaylists = youtubePlaylists + page.items
+                youtubePlaylistNextPageToken = page.nextPageToken
+                youtubeBrowseStatus = youtubePlaylists.size.toString() + " eigene Playlists geladen."
+            } catch (error: Exception) {
+                youtubeBrowseStatus = "Weitere Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+            } finally {
+                youtubeLoading = false
+            }
+        }
+    }
+
+    private fun loadMoreYouTubePlaylistEntries() {
+        val token = youtubePlaylistEntryNextPageToken ?: return
+        val playlist = youtubeSelectedPlaylist ?: return
+        if (youtubeLoading) return
+        lifecycleScope.launch {
+            youtubeLoading = true
+            try {
+                val page = youtubeApi().listPlaylistItems(playlist.playlistId, token)
+                youtubePlaylistEntries = youtubePlaylistEntries + page.items
+                youtubePlaylistEntryNextPageToken = page.nextPageToken
+                youtubeBrowseStatus = youtubePlaylistEntries.size.toString() + " Playlist-Titel geladen."
+            } catch (error: Exception) {
+                youtubeBrowseStatus = "Weitere Playlist-Titel konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
             }
@@ -1057,9 +1130,15 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylists = youtubePlaylists,
                 youtubePlaylistEntries = youtubePlaylistEntries,
                 youtubeLoading = youtubeLoading,
+                youtubeHasMoreVideos = youtubeVideoNextPageToken != null,
+                youtubeHasMorePlaylists = youtubePlaylistNextPageToken != null,
+                youtubeHasMorePlaylistEntries = youtubePlaylistEntryNextPageToken != null,
                 onSearchYouTube = ::searchYouTube,
+                onLoadMoreYouTubeSearchResults = ::loadMoreYouTubeSearchResults,
                 onLoadYouTubePlaylists = ::loadYouTubePlaylists,
+                onLoadMoreYouTubePlaylists = ::loadMoreYouTubePlaylists,
                 onSelectYouTubePlaylist = ::loadYouTubePlaylistItems,
+                onLoadMoreYouTubePlaylistEntries = ::loadMoreYouTubePlaylistEntries,
                 onPlayYouTubeVideo = ::playYouTubeVideo,
                 onOpenYouTubeWatchLater = ::openYouTubeWatchLater,
                 onConnectYouTube = ::connectYouTube,
@@ -1881,6 +1960,10 @@ class MainActivity : ComponentActivity() {
         youtubeVideos = emptyList()
         youtubePlaylists = emptyList()
         youtubePlaylistEntries = emptyList()
+        youtubeVideoNextPageToken = null
+        youtubePlaylistNextPageToken = null
+        youtubePlaylistEntryNextPageToken = null
+        youtubeSelectedPlaylist = null
         youtubeBrowseStatus = "Verbinde dein YouTube-Konto, um Suche und eigene Playlists zu verwenden."
         val previousDatabase = if (::trackDatabase.isInitialized) trackDatabase else null
         val previousProfileId = activeProfileId
@@ -2211,9 +2294,15 @@ private fun EntenMusicApp(
     youtubePlaylists: List<YouTubePlaylist>,
     youtubePlaylistEntries: List<YouTubePlaylistEntry>,
     youtubeLoading: Boolean,
+    youtubeHasMoreVideos: Boolean,
+    youtubeHasMorePlaylists: Boolean,
+    youtubeHasMorePlaylistEntries: Boolean,
     onSearchYouTube: (String) -> Unit,
+    onLoadMoreYouTubeSearchResults: () -> Unit,
     onLoadYouTubePlaylists: () -> Unit,
+    onLoadMoreYouTubePlaylists: () -> Unit,
     onSelectYouTubePlaylist: (YouTubePlaylist) -> Unit,
+    onLoadMoreYouTubePlaylistEntries: () -> Unit,
     onPlayYouTubeVideo: (String) -> Unit,
     onOpenYouTubeWatchLater: () -> Unit,
     onConnectYouTube: () -> Unit,
@@ -2343,10 +2432,16 @@ private fun EntenMusicApp(
                             playlists = youtubePlaylists,
                             playlistEntries = youtubePlaylistEntries,
                             loading = youtubeLoading,
+                            hasMoreVideos = youtubeHasMoreVideos,
+                            hasMorePlaylists = youtubeHasMorePlaylists,
+                            hasMorePlaylistEntries = youtubeHasMorePlaylistEntries,
                             onConnect = onConnectYouTube,
                             onSearch = onSearchYouTube,
+                            onLoadMoreSearchResults = onLoadMoreYouTubeSearchResults,
                             onLoadPlaylists = onLoadYouTubePlaylists,
+                            onLoadMorePlaylists = onLoadMoreYouTubePlaylists,
                             onSelectPlaylist = onSelectYouTubePlaylist,
+                            onLoadMorePlaylistEntries = onLoadMoreYouTubePlaylistEntries,
                             onPlayVideo = onPlayYouTubeVideo,
                             onOpenWatchLater = onOpenYouTubeWatchLater
                         )
@@ -2397,10 +2492,16 @@ private fun YouTubeContent(
     playlists: List<YouTubePlaylist>,
     playlistEntries: List<YouTubePlaylistEntry>,
     loading: Boolean,
+    hasMoreVideos: Boolean,
+    hasMorePlaylists: Boolean,
+    hasMorePlaylistEntries: Boolean,
     onConnect: () -> Unit,
     onSearch: (String) -> Unit,
+    onLoadMoreSearchResults: () -> Unit,
     onLoadPlaylists: () -> Unit,
+    onLoadMorePlaylists: () -> Unit,
     onSelectPlaylist: (YouTubePlaylist) -> Unit,
+    onLoadMorePlaylistEntries: () -> Unit,
     onPlayVideo: (String) -> Unit,
     onOpenWatchLater: () -> Unit
 ) {
@@ -2443,6 +2544,11 @@ private fun YouTubeContent(
                     }
                 }
             }
+            if (hasMoreVideos) {
+                OutlinedButton(onClick = onLoadMoreSearchResults, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                    Text("Weitere Suchtreffer laden")
+                }
+            }
         }
         if (playlists.isNotEmpty()) {
             Divider()
@@ -2462,6 +2568,11 @@ private fun YouTubeContent(
                     }
                 }
             }
+            if (hasMorePlaylists) {
+                OutlinedButton(onClick = onLoadMorePlaylists, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                    Text("Weitere Playlists laden")
+                }
+            }
         }
         if (playlistEntries.isNotEmpty()) {
             Divider()
@@ -2477,6 +2588,11 @@ private fun YouTubeContent(
                         Text(entry.channelTitle, style = MaterialTheme.typography.bodySmall)
                     }
                     TextButton(onClick = { onPlayVideo(entry.videoId) }) { Text("Öffnen") }
+                }
+            }
+            if (hasMorePlaylistEntries) {
+                OutlinedButton(onClick = onLoadMorePlaylistEntries, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                    Text("Weitere Playlist-Titel laden")
                 }
             }
         }

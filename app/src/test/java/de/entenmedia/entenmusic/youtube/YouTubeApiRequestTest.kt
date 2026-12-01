@@ -10,6 +10,11 @@ class YouTubeApiRequestTest {
         assertEquals("https://www.googleapis.com/youtube/v3/search?q=rock+%26+pop&maxResults=25&key=test-key", url)
     }
 
+    @Test fun preservesPaginationTokens() {
+        val url = YouTubeApiRequest.buildUrl("playlistItems", mapOf("playlistId" to "PL123", "pageToken" to "next/page+token"), null)
+        assertEquals("https://www.googleapis.com/youtube/v3/playlistItems?playlistId=PL123&pageToken=next%2Fpage%2Btoken", url)
+    }
+
     @Test fun rejectsUnknownResources() {
         assertThrows(IllegalArgumentException::class.java) {
             YouTubeApiRequest.buildUrl("videos", emptyMap(), null)

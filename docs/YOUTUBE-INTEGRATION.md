@@ -6,6 +6,7 @@ EntenMusic uses official Google/YouTube interfaces only.
 
 - Read-only YouTube Data API v3 client for German-region video search.
 - In-app YouTube area with account connection, video search, listing the connected user's own playlists and loading playlist items.
+- Search results, owned playlists and playlist items support the Data API's page tokens, with explicit user-triggered loading of further pages.
 - Selected results open in the official YouTube Music app, with YouTube app/web fallback.
 - YouTube account data is cleared when switching local profiles; access tokens are held in memory only.
 - Least-privilege OAuth scope request: \`youtube.readonly\`.
