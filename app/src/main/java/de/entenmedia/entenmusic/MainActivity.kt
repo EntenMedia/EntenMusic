@@ -1,5 +1,6 @@
 package de.entenmedia.entenmusic
 
+import android.app.Activity
 import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Context
@@ -7,13 +8,16 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.content.Intent
 import android.net.Uri
+import com.google.android.gms.auth.api.identity.Identity
 import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
+import de.entenmedia.entenmusic.youtube.YouTubeAuthorization
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -189,6 +193,8 @@ class MainActivity : ComponentActivity() {
     private var repeatSelection by mutableStateOf(RepeatSelection.PLAYLIST_ONCE)
     private var oneTimeRepeatPending = false
     private var selectedTab by mutableStateOf(AppTab.HOME)
+    private var youtubeAccessToken: String? = null
+    private var youtubeConnectionStatus by mutableStateOf("Nicht verbunden")
 
     private var lastRecordedPlaybackMediaId: String? = null
     private var lastPlaybackRestoreRequestId: String? = null
@@ -521,6 +527,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val youtubeAuthorizationLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            runCatching {
+                Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data).accessToken
+            }.onSuccess { token ->
+                youtubeAccessToken = token
+                youtubeConnectionStatus = if (token.isNullOrBlank()) "Autorisierung abgeschlossen, aber kein Zugriffstoken erhalten." else "YouTube-Konto verbunden."
+            }.onFailure {
+                youtubeAccessToken = null
+                youtubeConnectionStatus = "YouTube-Anmeldung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}"
+            }
+        } else {
+            youtubeConnectionStatus = "YouTube-Anmeldung abgebrochen."
+        }
+    }
+
     private val createDiagnosticsExport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
         if (uri != null) {
             lifecycleScope.launch {
@@ -528,6 +550,47 @@ class MainActivity : ComponentActivity() {
                 diagnosticsExportStatus = if (exported) "Diagnoseprotokoll wurde exportiert." else "Diagnoseexport fehlgeschlagen."
             }
         }
+    }
+
+    private fun connectYouTube() {
+        youtubeConnectionStatus = "YouTube-Anmeldung wird vorbereitet …"
+        Identity.getAuthorizationClient(this)
+            .authorize(YouTubeAuthorization.createRequest())
+            .addOnSuccessListener { authorizationResult ->
+                if (authorizationResult.hasResolution()) {
+                    val pendingIntent = authorizationResult.pendingIntent
+                    if (pendingIntent != null) {
+                        youtubeAuthorizationLauncher.launch(
+                            IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                        )
+                    } else {
+                        youtubeConnectionStatus = "Google hat keine Anmeldebestätigung bereitgestellt."
+                    }
+                } else {
+                    val token = authorizationResult.accessToken
+                    youtubeAccessToken = token
+                    youtubeConnectionStatus = if (token.isNullOrBlank()) {
+                        "Autorisierung abgeschlossen, aber kein Zugriffstoken erhalten."
+                    } else {
+                        "YouTube-Konto verbunden."
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                youtubeAccessToken = null
+                youtubeConnectionStatus = "YouTube-Anmeldung fehlgeschlagen: ${error.message ?: "Unbekannter Fehler"}"
+            }
+    }
+
+    private fun disconnectYouTube() {
+        youtubeAccessToken = null
+        youtubeConnectionStatus = "YouTube-Zugriff wird getrennt …"
+        Identity.getAuthorizationClient(this)
+            .revokeAccess(YouTubeAuthorization.createRequest())
+            .addOnSuccessListener { youtubeConnectionStatus = "YouTube-Zugriff getrennt." }
+            .addOnFailureListener { error ->
+                youtubeConnectionStatus = "Lokaler Zugriff entfernt; Google-Abmeldung nicht bestätigt: ${error.message ?: "Unbekannter Fehler"}"
+            }
     }
 
     private fun exportDiagnostics() {
@@ -906,6 +969,9 @@ class MainActivity : ComponentActivity() {
                 recordListeningHistory = recordListeningHistory,
                 onListeningHistoryChanged = ::saveListeningHistory,
                 onClearListeningHistory = ::clearListeningHistory,
+                youtubeConnectionStatus = youtubeConnectionStatus,
+                onConnectYouTube = ::connectYouTube,
+                onDisconnectYouTube = ::disconnectYouTube,
                 onSelectProfile = ::selectProfile,
                 onCreateProfile = ::createProfile,
                 onSaveProfileName = ::saveProfileName,
@@ -1718,6 +1784,8 @@ class MainActivity : ComponentActivity() {
 
     private fun selectProfile(profileId: String) {
         if (profileId == activeProfileId) return
+        youtubeAccessToken = null
+        youtubeConnectionStatus = "Nicht verbunden – bitte für dieses Profil erneut anmelden."
         val previousDatabase = if (::trackDatabase.isInitialized) trackDatabase else null
         val previousProfileId = activeProfileId
         val currentItem = mediaController?.currentMediaItem
@@ -2041,6 +2109,9 @@ private fun EntenMusicApp(
     recordListeningHistory: Boolean,
     onListeningHistoryChanged: (Boolean) -> Unit,
     onClearListeningHistory: () -> Unit,
+    youtubeConnectionStatus: String,
+    onConnectYouTube: () -> Unit,
+    onDisconnectYouTube: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
@@ -2234,6 +2305,17 @@ private fun ProfileContent(
     var recapStoryPage by remember(selectedRecapYear) { mutableStateOf(0) }
     val selectedRecap = annualRecaps.firstOrNull { it.year == selectedRecapYear }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("YouTube und YouTube Music", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Verbinde dein Google-Konto, um später deine eigenen YouTube-Playlists und Suchergebnisse in EntenMusic einzubinden. Es wird nur der offizielle schreibgeschützte YouTube-Zugriff angefragt.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(youtubeConnectionStatus, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onConnectYouTube) { Text("YouTube verbinden") }
+            OutlinedButton(onClick = onDisconnectYouTube) { Text("Trennen") }
+        }
+        Divider()
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
         Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
         if (diagnosticsAvailable) {
