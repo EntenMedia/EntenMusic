@@ -45,7 +45,7 @@ jobs:
 
           # SDK-Installationen können Build-Tools in abweichenden Versionsordnern ablegen.
           # Deshalb den tatsächlich installierten apksigner suchen, statt einen Pfad anzunehmen.
-          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit)"
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -print -quit)"
           if [[ -z "$APK_SIGNER" || ! -x "$APK_SIGNER" ]]; then
             echo "::error::apksigner wurde nach der Build-Tools-Installation nicht gefunden."
             find "$ANDROID_HOME/build-tools" -maxdepth 3 -type f -name 'apksigner*' -print || true
