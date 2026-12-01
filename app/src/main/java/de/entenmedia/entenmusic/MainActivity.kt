@@ -190,6 +190,9 @@ class MainActivity : ComponentActivity() {
     private var radioRetryJob: Job? = null
     private var radioStablePlaybackJob: Job? = null
     private var radioRetryAttempt = 0
+    private var radioSleepTimerJob: Job? = null
+    private var radioSleepTimerEndElapsedMs: Long? = null
+    private var radioSleepTimerRemainingMs by mutableStateOf<Long?>(null)
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -730,6 +733,8 @@ class MainActivity : ComponentActivity() {
                 onDeleteRadioStationList = ::deleteRadioStationList,
                 onSetRadioStationListMembership = ::setRadioStationListMembership,
                 onPlayRadioStation = ::playRadioStation,
+                radioSleepTimerRemainingMs = radioSleepTimerRemainingMs,
+                onSetRadioSleepTimer = ::setRadioSleepTimer,
                 radioPeriod = radioPeriod,
                 radioStationRankings = radioStationRankings,
                 radioSongRankings = radioSongRankings,
@@ -1234,6 +1239,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setRadioSleepTimer(minutes: Int?) {
+        radioSleepTimerJob?.cancel()
+        radioSleepTimerJob = null
+        radioSleepTimerEndElapsedMs = null
+        radioSleepTimerRemainingMs = null
+        if (minutes == null) return
+
+        val durationMs = minutes.coerceIn(1, 180) * 60_000L
+        val endAt = android.os.SystemClock.elapsedRealtime() + durationMs
+        radioSleepTimerEndElapsedMs = endAt
+        radioSleepTimerRemainingMs = durationMs
+        radioSleepTimerJob = lifecycleScope.launch {
+            while (true) {
+                val remaining = (endAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                radioSleepTimerRemainingMs = remaining
+                if (remaining == 0L) break
+                delay(minOf(1_000L, remaining))
+            }
+            val current = mediaController?.currentMediaItem
+            if (current != null && RadioMediaId.isRadio(current.mediaId)) {
+                mediaController?.pause()
+                selectedTitle = "Radio-Einschlaftimer beendet"
+            }
+            radioSleepTimerJob = null
+            radioSleepTimerEndElapsedMs = null
+            radioSleepTimerRemainingMs = null
+        }
+    }
+
     private fun playRadioStation(station: de.entenmedia.entenmusic.data.RadioStation) {
         val controller = mediaController ?: return
         radioRetryJob?.cancel()
@@ -1727,6 +1761,8 @@ class MainActivity : ComponentActivity() {
         radioRetryJob = null
         radioStablePlaybackJob?.cancel()
         radioStablePlaybackJob = null
+        radioSleepTimerJob?.cancel()
+        radioSleepTimerJob = null
         val databaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
         val activeRadioJob = radioListeningJob
         stopRadioListeningTracking()
@@ -1786,6 +1822,8 @@ private fun EntenMusicApp(
     onDeleteRadioStationList: (Long) -> Unit,
     onSetRadioStationListMembership: (Long, Long, Boolean) -> Unit,
     onPlayRadioStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
+    radioSleepTimerRemainingMs: Long?,
+    onSetRadioSleepTimer: (Int?) -> Unit,
     radioPeriod: GenrePeriod,
     radioStationRankings: List<RadioStationRanking>,
     radioSongRankings: List<RadioSongRanking>,
@@ -1926,6 +1964,8 @@ private fun EntenMusicApp(
                             onDeleteStationList = onDeleteRadioStationList,
                             onSetStationListMembership = onSetRadioStationListMembership,
                             onPlayStation = onPlayRadioStation,
+                            radioSleepTimerRemainingMs = radioSleepTimerRemainingMs,
+                            onSetRadioSleepTimer = onSetRadioSleepTimer,
                             period = radioPeriod,
                             stationRankings = radioStationRankings,
                             songRankings = radioSongRankings,
@@ -2814,6 +2854,8 @@ private fun RadioContent(
     onDeleteStationList: (Long) -> Unit,
     onSetStationListMembership: (Long, Long, Boolean) -> Unit,
     onPlayStation: (de.entenmedia.entenmusic.data.RadioStation) -> Unit,
+    radioSleepTimerRemainingMs: Long?,
+    onSetRadioSleepTimer: (Int?) -> Unit,
     period: GenrePeriod,
     stationRankings: List<RadioStationRanking>,
     songRankings: List<RadioSongRanking>,
@@ -2821,6 +2863,30 @@ private fun RadioContent(
     isPlaying: Boolean,
     selectedTitle: String
 ) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Einschlaftimer", style = MaterialTheme.typography.titleMedium)
+            Text(
+                radioSleepTimerRemainingMs?.let { remaining ->
+                    val seconds = (remaining + 999L) / 1_000L
+                    "Radio stoppt in " + (seconds / 60) + ":" + (seconds % 60).toString().padStart(2, '0')
+                } ?: "Radio-Wiedergabe zeitgesteuert beenden",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(15, 30, 45, 60, 90).forEach { minutes ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onSetRadioSleepTimer(minutes) },
+                        label = { Text("$minutes Min.") }
+                    )
+                }
+                if (radioSleepTimerRemainingMs != null) {
+                    TextButton(onClick = { onSetRadioSleepTimer(null) }) { Text("Abbrechen") }
+                }
+            }
+        }
+    }
     var search by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Alle") }
     var favoritesOnly by remember { mutableStateOf(false) }
