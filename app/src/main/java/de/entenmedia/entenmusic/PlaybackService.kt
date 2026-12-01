@@ -174,7 +174,7 @@ class PlaybackService : MediaLibraryService() {
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(station.name)
-                    .setArtist(station.genre)
+                    .setGenre(station.genre)
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .build()
