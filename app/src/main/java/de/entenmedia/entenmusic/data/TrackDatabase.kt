@@ -216,7 +216,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
             arrayOf(
                 "year", "created_at", "total_music_listening_ms", "most_active_month",
                 "top_track_title", "top_artist", "top_album", "top_genre",
-                "top_tracks_json", "genre_top_tracks_json", "radio_summary_json"
+                "top_tracks_json", "genre_top_tracks_json", "radio_summary_json", "monthly_listening_json"
             ),
             "year = ?", arrayOf(year.toString()), null, null, null
         ).use { cursor -> if (cursor.moveToFirst()) cursorToAnnualRecap(cursor) else null }
