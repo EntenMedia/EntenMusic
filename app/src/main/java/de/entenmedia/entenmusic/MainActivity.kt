@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.content.Intent
 import android.net.Uri
+import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -246,6 +247,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            DiagnosticLog.record("PLAYER_ERROR", "code_${error.errorCode}")
             scheduleRadioStreamRetry()
         }
 
@@ -648,6 +650,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagnosticLog.record("MAIN_ACTIVITY_CREATE")
         profileStore = LocalProfileStore(this)
         blockM3uRefreshOnMobileData = getSharedPreferences("radio_settings", MODE_PRIVATE)
             .getBoolean("block_m3u_refresh_on_mobile_data", true)
@@ -1280,6 +1283,7 @@ class MainActivity : ComponentActivity() {
 
     private fun playRadioStation(station: de.entenmedia.entenmusic.data.RadioStation) {
         val controller = mediaController ?: return
+        DiagnosticLog.record("MAIN_ACTIVITY_DESTROY")
         radioRetryJob?.cancel()
         radioRetryJob = null
         radioStablePlaybackJob?.cancel()
