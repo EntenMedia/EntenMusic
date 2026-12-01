@@ -69,7 +69,8 @@ class CloudSyncModelsTest {
     fun mergePlanAppliesNewerRemoteProgressAndLeavesConflictsUntouched() {
         val local = position(10_000L, 100L, "phone")
         val newerRemote = position(30_000L, 200L, "tablet")
-        val conflictRemote = position(50_000L, 100L, "other-tablet", "another-track")
+        val conflictLocal = position(15_000L, 100L, "phone-b", "another-track")
+        val conflictRemote = position(50_000L, 100L, "tablet-b", "another-track")
         val snapshot = ProfileCloudSnapshot(
             profileSyncId = "shared-profile",
             updatedAt = 300L,
@@ -77,7 +78,10 @@ class CloudSyncModelsTest {
         )
 
         val plan = CloudSyncMergePlanner.planMerge(
-            localPositions = mapOf(local.mediaKey to local),
+            localPositions = mapOf(
+                local.mediaKey to local,
+                conflictLocal.mediaKey to conflictLocal
+            ),
             remoteSnapshot = snapshot
         )
 
