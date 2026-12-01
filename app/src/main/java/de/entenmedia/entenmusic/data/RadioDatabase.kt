@@ -790,6 +790,9 @@ object RadioPlaybackRetryPolicy {
 
 /** Pure timing rules for the cancellable radio sleep timer. */
 object RadioSleepTimerPolicy {
+    /** UI countdown refresh cadence; the final stop still occurs at the exact deadline. */
+    const val UI_UPDATE_INTERVAL_MS = 10_000L
+
     fun remainingMillis(endAtElapsedMs: Long, nowElapsedMs: Long): Long =
         (endAtElapsedMs - nowElapsedMs).coerceAtLeast(0L)
 

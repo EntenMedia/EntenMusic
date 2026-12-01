@@ -1258,7 +1258,7 @@ class MainActivity : ComponentActivity() {
                 val remaining = RadioSleepTimerPolicy.remainingMillis(endAt, android.os.SystemClock.elapsedRealtime())
                 radioSleepTimerRemainingMs = remaining
                 if (remaining == 0L) break
-                delay(minOf(1_000L, remaining))
+                delay(minOf(RadioSleepTimerPolicy.UI_UPDATE_INTERVAL_MS, remaining))
             }
             val current = mediaController?.currentMediaItem
             if (RadioSleepTimerPolicy.shouldStopRadio(current?.let { RadioMediaId.isRadio(it.mediaId) } == true, 0L)) {

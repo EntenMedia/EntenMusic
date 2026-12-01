@@ -18,3 +18,11 @@ class RadioSleepTimerPolicyTest {
         assertFalse(RadioSleepTimerPolicy.shouldStopRadio(true, 1L))
     }
 }
+
+
+class RadioSleepTimerEnergyPolicyTest {
+    @Test
+    fun countdownRefreshesEveryTenSecondsInsteadOfEverySecond() {
+        assertEquals(10_000L, RadioSleepTimerPolicy.UI_UPDATE_INTERVAL_MS)
+    }
+}
