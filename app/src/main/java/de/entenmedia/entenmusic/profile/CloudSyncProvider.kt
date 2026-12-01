@@ -10,6 +10,10 @@ package de.entenmedia.entenmusic.profile
 interface CloudSyncProvider {
     val providerId: CloudSyncProviderId
 
+    suspend fun listProfiles(): List<CloudSyncRemoteProfile>
+
+    suspend fun createProfile(displayName: String): CloudSyncRemoteProfile
+
     suspend fun readEncryptedSnapshot(profileSyncId: String): CloudSyncRemoteSnapshot?
 
     suspend fun writeEncryptedSnapshot(
@@ -20,6 +24,12 @@ interface CloudSyncProvider {
 
     suspend fun disconnect()
 }
+
+data class CloudSyncRemoteProfile(
+    val profileSyncId: String,
+    val displayName: String,
+    val createdAt: Long
+)
 
 data class CloudSyncRemoteSnapshot(
     val encryptedPayload: ByteArray,
