@@ -75,6 +75,7 @@ import de.entenmedia.entenmusic.data.GenreListeningSummary
 import de.entenmedia.entenmusic.data.MetadataListeningSummary
 import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
+import de.entenmedia.entenmusic.data.TrackImport
 import de.entenmedia.entenmusic.data.ListeningTrackingPolicy
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
@@ -1678,20 +1679,21 @@ class MainActivity : ComponentActivity() {
         val database = trackDatabase
         lifecycleScope.launch {
             val (queuedItems, tracks) = withContext(Dispatchers.IO) {
-                val items = uris.map { uri ->
+                val imports = uris.map { uri ->
                     val fallbackTitle = queryDisplayName(uri)
                     val metadata = readAudioMetadata(uri)
-                    val title = metadata.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
-                    database.addTrack(uri.toString(), title, contentResolver.getType(uri))
-                    database.updateTrackMetadata(
+                    TrackImport(
                         uri = uri.toString(),
+                        title = metadata.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+                        mimeType = contentResolver.getType(uri),
                         artist = metadata.artist,
                         album = metadata.album,
                         genre = metadata.genre,
                         durationMs = metadata.durationMs
                     )
-                    uri to title
                 }
+                database.addTracks(imports)
+                val items = imports.mapIndexed { index, track -> uris[index] to track.title }
                 items to database.getTracks()
             }
             if (database !== trackDatabase) return@launch

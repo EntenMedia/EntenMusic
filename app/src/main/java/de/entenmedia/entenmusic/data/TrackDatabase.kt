@@ -7,6 +7,16 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
+data class TrackImport(
+    val uri: String,
+    val title: String,
+    val mimeType: String?,
+    val artist: String?,
+    val album: String?,
+    val genre: String?,
+    val durationMs: Long?
+)
+
 data class LibraryTrack(
     val id: Long, val uri: String, val title: String, val mimeType: String?,
     val addedAt: Long, val lastPlayedAt: Long?, val playCount: Int
@@ -246,6 +256,32 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         radioSummaryJson = cursor.getString(10),
         monthlyListeningJson = cursor.getString(11)
     )
+
+    /**
+     * Imports a selected group of local audio files in one SQLite transaction.
+     * This avoids a separate durable commit for every metadata field and track.
+     * Call from Dispatchers.IO.
+     */
+    fun addTracks(tracks: List<TrackImport>) {
+        if (tracks.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            tracks.forEach { track ->
+                addTrack(track.uri, track.title, track.mimeType)
+                updateTrackMetadata(
+                    track.uri,
+                    track.artist,
+                    track.album,
+                    track.genre,
+                    track.durationMs
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     fun addTrack(uri: String, title: String, mimeType: String?): Long {
         val values = ContentValues().apply {
