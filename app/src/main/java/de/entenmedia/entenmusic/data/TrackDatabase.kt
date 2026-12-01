@@ -86,6 +86,9 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         if (oldVersion < 9) createAnnualRecapTable(db)
         if (oldVersion < 10) db.execSQL("ALTER TABLE $TABLE_ANNUAL_RECAPS ADD COLUMN monthly_listening_json TEXT NOT NULL DEFAULT '[]'")
         if (oldVersion < 11) createListeningHistoryTrackIndex(db)
+        if (oldVersion < 12) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_tracks_genre ON $TABLE_TRACKS($COLUMN_GENRE COLLATE NOCASE)")
+        }
     }
 
     private fun addTrackMetadataColumns(db: SQLiteDatabase) {
@@ -799,7 +802,7 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
 
     companion object {
         private const val DATABASE_NAME = "entenmusic-library.db"
-        private const val DATABASE_VERSION = 11
+        private const val DATABASE_VERSION = 12
         private const val TABLE_TRACKS = "library_tracks"
         private const val TABLE_PLAYLISTS = "playlists"
         private const val TABLE_PLAYLIST_TRACKS = "playlist_tracks"
