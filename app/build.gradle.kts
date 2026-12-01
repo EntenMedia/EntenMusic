@@ -51,6 +51,11 @@ android {
 
     buildTypes {
         getByName("release") {
+            // Keep the installed release footprint small by removing unused code/resources.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
