@@ -802,6 +802,7 @@ class MainActivity : ComponentActivity() {
                 onPlayTrack = { track -> playSelectedAudios(listOf(Uri.parse(track.uri))) },
                 onDeleteTrack = ::deleteTrack,
                 diagnosticsExportStatus = diagnosticsExportStatus,
+                diagnosticsAvailable = BuildConfig.DEBUG,
                 onExportDiagnostics = ::exportDiagnostics,
                 onPlayPause = {
                     val controller = mediaController
@@ -1897,6 +1898,7 @@ private fun EntenMusicApp(
     onDeleteTrack: (Long) -> Unit,
     onPlayPause: () -> Unit,
     diagnosticsExportStatus: String,
+    diagnosticsAvailable: Boolean,
     onExportDiagnostics: () -> Unit
 ) {
     MaterialTheme(colorScheme = darkColorScheme()) {
@@ -2031,6 +2033,7 @@ private fun EntenMusicApp(
                             onGenrePeriodSelected = onGenrePeriodSelected,
                             onGenreSelected = onGenreSelected,
                             diagnosticsExportStatus = diagnosticsExportStatus,
+                            diagnosticsAvailable = diagnosticsAvailable,
                             onExportDiagnostics = onExportDiagnostics
                         )
                     }
@@ -2067,6 +2070,7 @@ private fun ProfileContent(
     onGenrePeriodSelected: (GenrePeriod) -> Unit,
     onGenreSelected: (String) -> Unit,
     diagnosticsExportStatus: String,
+    diagnosticsAvailable: Boolean,
     onExportDiagnostics: () -> Unit
 ) {
     var editedName by remember(profileName) { mutableStateOf(profileName) }
@@ -2080,11 +2084,13 @@ private fun ProfileContent(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
         Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
-        Divider()
-        Text("Diagnose für Testversionen", style = MaterialTheme.typography.titleMedium)
-        Text("Exportiere technische Fehler- und Absturzmeldungen, damit sie bei der Fehlersuche ausgewertet werden können. Der Export enthält keine Musiktitel, Stream-URLs oder Profilnamen.", style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onExportDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Diagnoseprotokoll exportieren") }
-        Text(diagnosticsExportStatus, style = MaterialTheme.typography.bodySmall)
+        if (diagnosticsAvailable) {
+            Divider()
+            Text("Diagnose für Testversionen", style = MaterialTheme.typography.titleMedium)
+            Text("Exportiere technische Fehler- und Absturzmeldungen, damit sie bei der Fehlersuche ausgewertet werden können. Der Export enthält keine Musiktitel, Stream-URLs oder Profilnamen.", style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = onExportDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Diagnoseprotokoll exportieren") }
+            Text(diagnosticsExportStatus, style = MaterialTheme.typography.bodySmall)
+        }
         profiles.forEach { profile ->
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.RadioButton(
