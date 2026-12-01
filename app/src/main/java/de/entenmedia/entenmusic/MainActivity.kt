@@ -77,6 +77,10 @@ import de.entenmedia.entenmusic.data.PlaylistSummary
 import de.entenmedia.entenmusic.data.TrackDatabase
 import de.entenmedia.entenmusic.data.TrackImport
 import de.entenmedia.entenmusic.data.ListeningTrackingPolicy
+import de.entenmedia.entenmusic.data.PlaybackMediaKey
+import de.entenmedia.entenmusic.data.PlaybackDeviceIdentity
+import de.entenmedia.entenmusic.data.StoredPlaybackPosition
+import de.entenmedia.entenmusic.data.TrackPlaybackMetadata
 import de.entenmedia.entenmusic.data.RadioDatabase
 import de.entenmedia.entenmusic.data.RadioMediaId
 import de.entenmedia.entenmusic.data.RadioPlaybackRetryPolicy
@@ -187,6 +191,7 @@ class MainActivity : ComponentActivity() {
     private var selectedTab by mutableStateOf(AppTab.HOME)
 
     private var lastRecordedPlaybackMediaId: String? = null
+    private var lastPlaybackRestoreRequestId: String? = null
     private var pendingPlaybackMediaId: String? = null
     private var pendingPlaybackRecordJob: Job? = null
     private var listeningDurationJob: Job? = null
@@ -223,6 +228,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } else {
+                persistCurrentPlaybackPosition()
                 radioStablePlaybackJob?.cancel()
                 radioStablePlaybackJob = null
                 pendingPlaybackRecordJob?.cancel()
@@ -282,6 +288,7 @@ class MainActivity : ComponentActivity() {
                 oneTimeRepeatPending = false
                 mediaController?.repeatMode = Player.REPEAT_MODE_OFF
             }
+            restorePlaybackPosition(mediaItem)
             scheduleCurrentTrackPlaybackRecord()
             if (mediaController?.isPlaying == true) {
                 scheduleListeningDurationTracking()
@@ -370,9 +377,13 @@ class MainActivity : ComponentActivity() {
      * Adds playback time in short intervals, only while the same local music item
      * is actively playing for the same profile. Radio streams are not in this queue.
      */
+    /**
+     * Persists local resume progress every 10 seconds even when listening-history recording
+     * is disabled. Cross-device export is restricted to metadata-fingerprinted entries.
+     */
     private fun scheduleListeningDurationTracking() {
         val controller = mediaController ?: return
-        if (!controller.isPlaying || !recordListeningHistory || !::trackDatabase.isInitialized) return
+        if (!controller.isPlaying || !::trackDatabase.isInitialized) return
         val mediaItem = controller.currentMediaItem ?: return
         val uri = mediaItem.localConfiguration?.uri ?: return
         val mediaId = mediaItem.mediaId.ifBlank { uri.toString() }
@@ -389,25 +400,111 @@ class MainActivity : ComponentActivity() {
                 val currentMediaId = currentItem?.mediaId
                     ?.ifBlank { currentUri?.toString().orEmpty() }
                 if (
-                    !recordListeningHistory ||
                     activeProfileId != recordingProfileId ||
                     currentController?.isPlaying != true ||
                     currentMediaId != mediaId ||
                     currentUri?.toString() != uri.toString()
                 ) break
 
-                val database = trackDatabase
-                withContext(Dispatchers.IO) {
-                    database.addListeningDuration(uri.toString(), 10_000L)
-                }
-                if (database !== trackDatabase) break
+                persistPlaybackPosition(currentItem, currentController.currentPosition)
                 val nowElapsed = android.os.SystemClock.elapsedRealtime()
-                if (nowElapsed - lastStatisticsRefreshAt >= ListeningTrackingPolicy.STATS_REFRESH_INTERVAL_MS) {
-                    refreshListeningStats()
-                    lastStatisticsRefreshAt = nowElapsed
+                if (recordListeningHistory) {
+                    val database = trackDatabase
+                    withContext(Dispatchers.IO) {
+                        database.addListeningDuration(uri.toString(), 10_000L)
+                    }
+                    if (database !== trackDatabase) break
+                    if (nowElapsed - lastStatisticsRefreshAt >= ListeningTrackingPolicy.STATS_REFRESH_INTERVAL_MS) {
+                        refreshListeningStats()
+                        lastStatisticsRefreshAt = nowElapsed
+                    }
                 }
             }
             listeningDurationJob = null
+        }
+    }
+
+    private fun persistCurrentPlaybackPosition() {
+        val controller = mediaController ?: return
+        persistPlaybackPosition(controller.currentMediaItem, controller.currentPosition)
+    }
+
+    private fun persistPlaybackPosition(mediaItem: MediaItem?, positionMs: Long) {
+        val item = mediaItem ?: return
+        val uri = item.localConfiguration?.uri ?: return
+        val mediaId = item.mediaId.ifBlank { uri.toString() }
+        if (RadioMediaId.isRadio(mediaId) || !::trackDatabase.isInitialized) return
+        val database = trackDatabase
+        val profileId = activeProfileId
+        val fallbackTitle = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: "Unbekannter Titel"
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                val storedMetadata = database.getTrackPlaybackMetadata(uri.toString())
+                val metadata = TrackPlaybackMetadata(
+                    title = storedMetadata?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+                    artist = storedMetadata?.artist
+                        ?: item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() },
+                    album = storedMetadata?.album
+                        ?: item.mediaMetadata.albumTitle?.toString()?.takeIf { it.isNotBlank() },
+                    durationMs = storedMetadata?.durationMs
+                )
+                val portableKey = PlaybackMediaKey.fromMetadata(metadata)
+                val key = portableKey ?: PlaybackMediaKey.localOnly(uri.toString())
+                database.savePlaybackPosition(
+                    StoredPlaybackPosition(
+                        mediaKey = key,
+                        title = metadata.title,
+                        artist = metadata.artist,
+                        album = metadata.album,
+                        durationMs = metadata.durationMs,
+                        positionMs = positionMs,
+                        updatedAt = System.currentTimeMillis(),
+                        deviceId = PlaybackDeviceIdentity.get(this@MainActivity),
+                        syncable = portableKey != null
+                    )
+                )
+            }
+            if (database !== trackDatabase || profileId != activeProfileId) return@launch
+        }
+    }
+
+    private fun restorePlaybackPosition(mediaItem: MediaItem?) {
+        val item = mediaItem ?: return
+        val uri = item.localConfiguration?.uri ?: return
+        val mediaId = item.mediaId.ifBlank { uri.toString() }
+        if (RadioMediaId.isRadio(mediaId) || lastPlaybackRestoreRequestId == mediaId) return
+        lastPlaybackRestoreRequestId = mediaId
+        if (!::trackDatabase.isInitialized) return
+        val database = trackDatabase
+        val profileId = activeProfileId
+        val controller = mediaController ?: return
+        val fallbackTitle = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: "Unbekannter Titel"
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val storedMetadata = database.getTrackPlaybackMetadata(uri.toString())
+                val metadata = TrackPlaybackMetadata(
+                    title = storedMetadata?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+                    artist = storedMetadata?.artist
+                        ?: item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() },
+                    album = storedMetadata?.album
+                        ?: item.mediaMetadata.albumTitle?.toString()?.takeIf { it.isNotBlank() },
+                    durationMs = storedMetadata?.durationMs
+                )
+                val key = PlaybackMediaKey.fromMetadata(metadata)
+                    ?: PlaybackMediaKey.localOnly(uri.toString())
+                database.getPlaybackPosition(key)
+            }
+            if (
+                database !== trackDatabase ||
+                profileId != activeProfileId ||
+                controller.currentMediaItem?.mediaId != mediaId
+            ) return@launch
+            val resumeAt = saved?.positionMs ?: return@launch
+            val duration = saved.durationMs
+            if (resumeAt < 5_000L || (duration != null && resumeAt >= duration - 10_000L)) return@launch
+            controller.seekTo(resumeAt)
         }
     }
 
@@ -1796,6 +1893,11 @@ class MainActivity : ComponentActivity() {
         }
         return uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
             ?.takeIf { it.isNotBlank() } ?: "Ausgewählte Audiodatei"
+    }
+
+    override fun onStop() {
+        persistCurrentPlaybackPosition()
+        super.onStop()
     }
 
     override fun onDestroy() {
