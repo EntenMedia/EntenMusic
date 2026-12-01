@@ -1305,7 +1305,7 @@ class MainActivity : ComponentActivity() {
 
     private fun playRadioStation(station: de.entenmedia.entenmusic.data.RadioStation) {
         val controller = mediaController ?: return
-        DiagnosticLog.record("MAIN_ACTIVITY_DESTROY")
+        DiagnosticLog.record("RADIO_STATION_PLAY_REQUESTED")
         radioRetryJob?.cancel()
         radioRetryJob = null
         radioStablePlaybackJob?.cancel()
