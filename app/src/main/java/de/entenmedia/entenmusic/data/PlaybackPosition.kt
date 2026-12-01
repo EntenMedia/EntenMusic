@@ -1,6 +1,8 @@
 package de.entenmedia.entenmusic.data
 
+import android.content.Context
 import java.security.MessageDigest
+import java.util.UUID
 
 data class TrackPlaybackMetadata(
     val title: String,
@@ -47,4 +49,19 @@ object PlaybackMediaKey {
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { byte -> "%02x".format(byte) }
+}
+
+/** Stable per-installation conflict identity; no hardware identifier is collected. */
+object PlaybackDeviceIdentity {
+    fun get(context: Context): String {
+        val preferences = context.applicationContext.getSharedPreferences(
+            "playback_position_identity",
+            Context.MODE_PRIVATE
+        )
+        val existing = preferences.getString("device_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = UUID.randomUUID().toString()
+        preferences.edit().putString("device_id", created).apply()
+        return preferences.getString("device_id", created) ?: created
+    }
 }
