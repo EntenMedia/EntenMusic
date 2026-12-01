@@ -46,12 +46,13 @@ data class PlaybackPositionSnapshot(
     val deviceId: String
 ) {
     init {
-        require(mediaKey.isNotBlank() && mediaKey.length <= MAX_MEDIA_KEY_LENGTH)
+        require(mediaKey.startsWith("meta:") && mediaKey.length <= MAX_MEDIA_KEY_LENGTH)
         require(title.isNotBlank() && title.length <= MAX_TEXT_LENGTH)
         require(artist.isNotBlank() && artist.length <= MAX_TEXT_LENGTH)
         require(album == null || album.length <= MAX_TEXT_LENGTH)
         require(durationMs == null || durationMs > 0L)
         require(positionMs >= 0L)
+        require(durationMs == null || positionMs <= durationMs)
         require(updatedAt > 0L)
         require(deviceId.isNotBlank() && deviceId.length <= MAX_DEVICE_ID_LENGTH)
     }
