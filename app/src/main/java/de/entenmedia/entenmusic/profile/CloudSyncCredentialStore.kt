@@ -120,8 +120,12 @@ class CloudSyncCredentialStore(context: Context) {
         return generator.generateKey()
     }
 
-    private fun storageKey(provider: CloudSyncProviderId, accountId: String): String =
-        "credential_${provider.storageKey}_${accountId.hashCode().toUInt().toString(16)}"
+    private fun storageKey(provider: CloudSyncProviderId, accountId: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(accountId.toByteArray(StandardCharsets.UTF_8))
+        val accountFingerprint = digest.joinToString("") { "%02x".format(it) }
+        return "credential_${provider.storageKey}_$accountFingerprint"
+    }
 
     private companion object {
         const val PREFERENCES_NAME = "provider_credentials_encrypted"
