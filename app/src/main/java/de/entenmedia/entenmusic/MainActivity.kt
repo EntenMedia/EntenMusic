@@ -201,6 +201,11 @@ class MainActivity : ComponentActivity() {
     private var selectedTab by mutableStateOf(AppTab.HOME)
     private var youtubeAccessToken: String? = null
     private var youtubeConnectionStatus by mutableStateOf("Nicht verbunden")
+    private var youtubeBrowseStatus by mutableStateOf("Verbinde dein YouTube-Konto, um Suche und eigene Playlists zu verwenden.")
+    private var youtubeVideos by mutableStateOf<List<YouTubeVideo>>(emptyList())
+    private var youtubePlaylists by mutableStateOf<List<YouTubePlaylist>>(emptyList())
+    private var youtubePlaylistEntries by mutableStateOf<List<YouTubePlaylistEntry>>(emptyList())
+    private var youtubeLoading by mutableStateOf(false)
 
     private var lastRecordedPlaybackMediaId: String? = null
     private var lastPlaybackRestoreRequestId: String? = null
@@ -540,6 +545,7 @@ class MainActivity : ComponentActivity() {
             }.onSuccess { token ->
                 youtubeAccessToken = token
                 youtubeConnectionStatus = if (token.isNullOrBlank()) "Autorisierung abgeschlossen, aber kein Zugriffstoken erhalten." else "YouTube-Konto verbunden."
+                if (!token.isNullOrBlank()) loadYouTubePlaylists()
             }.onFailure {
                 youtubeAccessToken = null
                 youtubeConnectionStatus = "YouTube-Anmeldung fehlgeschlagen: ${it.message ?: "Unbekannter Fehler"}"
@@ -580,6 +586,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         "YouTube-Konto verbunden."
                     }
+                    if (!token.isNullOrBlank()) loadYouTubePlaylists()
                 }
             }
             .addOnFailureListener { error ->
@@ -590,8 +597,77 @@ class MainActivity : ComponentActivity() {
 
     private fun disconnectYouTube() {
         youtubeAccessToken = null
-        youtubeConnectionStatus = "YouTube-Zugriff wird getrennt …"
+        youtubeVideos = emptyList()
+        youtubePlaylists = emptyList()
+        youtubePlaylistEntries = emptyList()
+        youtubeBrowseStatus = "YouTube-Zugriff getrennt."
         youtubeConnectionStatus = "YouTube-Zugriff auf diesem Gerät getrennt."
+    }
+
+    private fun youtubeApi(): YouTubeDataApi = YouTubeDataApi(apiKey = null) { youtubeAccessToken }
+
+    private fun loadYouTubePlaylists() {
+        if (youtubeAccessToken.isNullOrBlank()) {
+            youtubeBrowseStatus = "Bitte verbinde zuerst dein YouTube-Konto."
+            return
+        }
+        lifecycleScope.launch {
+            youtubeLoading = true
+            youtubeBrowseStatus = "Eigene Playlists werden geladen …"
+            try {
+                val page = youtubeApi().listMyPlaylists()
+                youtubePlaylists = page.items
+                youtubePlaylistEntries = emptyList()
+                youtubeBrowseStatus = if (page.items.isEmpty()) "Keine eigenen Playlists über die offizielle Schnittstelle gefunden." else page.items.size.toString() + " eigene Playlists geladen."
+            } catch (error: Exception) {
+                youtubeBrowseStatus = "Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+            } finally {
+                youtubeLoading = false
+            }
+        }
+    }
+
+    private fun searchYouTube(query: String) {
+        if (youtubeAccessToken.isNullOrBlank()) {
+            youtubeBrowseStatus = "Bitte verbinde zuerst dein YouTube-Konto."
+            return
+        }
+        if (query.isBlank()) return
+        lifecycleScope.launch {
+            youtubeLoading = true
+            youtubeBrowseStatus = "YouTube-Suche läuft …"
+            try {
+                val page = youtubeApi().searchVideos(query)
+                youtubeVideos = page.items
+                youtubeBrowseStatus = if (page.items.isEmpty()) "Keine passenden Treffer gefunden." else page.items.size.toString() + " Suchtreffer."
+            } catch (error: Exception) {
+                youtubeBrowseStatus = "Suche fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler")
+            } finally {
+                youtubeLoading = false
+            }
+        }
+    }
+
+    private fun loadYouTubePlaylistItems(playlist: YouTubePlaylist) {
+        if (youtubeAccessToken.isNullOrBlank()) return
+        lifecycleScope.launch {
+            youtubeLoading = true
+            youtubeBrowseStatus = "Playlist wird geladen …"
+            try {
+                val page = youtubeApi().listPlaylistItems(playlist.playlistId)
+                youtubePlaylistEntries = page.items
+                youtubeBrowseStatus = page.items.size.toString() + " Playlist-Titel geladen."
+            } catch (error: Exception) {
+                youtubeBrowseStatus = "Playlist konnte nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
+            } finally {
+                youtubeLoading = false
+            }
+        }
+    }
+
+    private fun playYouTubeVideo(videoId: String) {
+        runCatching { startActivity(YouTubePlaybackLink.createIntent(this, videoId)) }
+            .onFailure { youtubeBrowseStatus = "YouTube konnte nicht geöffnet werden: " + (it.message ?: "Unbekannter Fehler") }
     }
 
     private fun exportDiagnostics() {
@@ -971,6 +1047,15 @@ class MainActivity : ComponentActivity() {
                 onListeningHistoryChanged = ::saveListeningHistory,
                 onClearListeningHistory = ::clearListeningHistory,
                 youtubeConnectionStatus = youtubeConnectionStatus,
+                youtubeBrowseStatus = youtubeBrowseStatus,
+                youtubeVideos = youtubeVideos,
+                youtubePlaylists = youtubePlaylists,
+                youtubePlaylistEntries = youtubePlaylistEntries,
+                youtubeLoading = youtubeLoading,
+                onSearchYouTube = ::searchYouTube,
+                onLoadYouTubePlaylists = ::loadYouTubePlaylists,
+                onSelectYouTubePlaylist = ::loadYouTubePlaylistItems,
+                onPlayYouTubeVideo = ::playYouTubeVideo,
                 onConnectYouTube = ::connectYouTube,
                 onDisconnectYouTube = ::disconnectYouTube,
                 onSelectProfile = ::selectProfile,
@@ -1787,6 +1872,10 @@ class MainActivity : ComponentActivity() {
         if (profileId == activeProfileId) return
         youtubeAccessToken = null
         youtubeConnectionStatus = "Nicht verbunden – bitte für dieses Profil erneut anmelden."
+        youtubeVideos = emptyList()
+        youtubePlaylists = emptyList()
+        youtubePlaylistEntries = emptyList()
+        youtubeBrowseStatus = "Verbinde dein YouTube-Konto, um Suche und eigene Playlists zu verwenden."
         val previousDatabase = if (::trackDatabase.isInitialized) trackDatabase else null
         val previousProfileId = activeProfileId
         val currentItem = mediaController?.currentMediaItem
@@ -2111,6 +2200,15 @@ private fun EntenMusicApp(
     onListeningHistoryChanged: (Boolean) -> Unit,
     onClearListeningHistory: () -> Unit,
     youtubeConnectionStatus: String,
+    youtubeBrowseStatus: String,
+    youtubeVideos: List<YouTubeVideo>,
+    youtubePlaylists: List<YouTubePlaylist>,
+    youtubePlaylistEntries: List<YouTubePlaylistEntry>,
+    youtubeLoading: Boolean,
+    onSearchYouTube: (String) -> Unit,
+    onLoadYouTubePlaylists: () -> Unit,
+    onSelectYouTubePlaylist: (YouTubePlaylist) -> Unit,
+    onPlayYouTubeVideo: (String) -> Unit,
     onConnectYouTube: () -> Unit,
     onDisconnectYouTube: () -> Unit,
     onSelectProfile: (String) -> Unit,
@@ -2231,6 +2329,19 @@ private fun EntenMusicApp(
                             isPlaying = isPlaying,
                             selectedTitle = selectedTitle
                         )
+                        AppTab.YOUTUBE -> YouTubeContent(
+                            connectionStatus = youtubeConnectionStatus,
+                            browseStatus = youtubeBrowseStatus,
+                            videos = youtubeVideos,
+                            playlists = youtubePlaylists,
+                            playlistEntries = youtubePlaylistEntries,
+                            loading = youtubeLoading,
+                            onConnect = onConnectYouTube,
+                            onSearch = onSearchYouTube,
+                            onLoadPlaylists = onLoadYouTubePlaylists,
+                            onSelectPlaylist = onSelectYouTubePlaylist,
+                            onPlayVideo = onPlayYouTubeVideo
+                        )
                         AppTab.PROFILE -> ProfileContent(
                             profiles = profiles,
                             activeProfileId = activeProfileId,
@@ -2267,6 +2378,99 @@ private fun EntenMusicApp(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun YouTubeContent(
+    connectionStatus: String,
+    browseStatus: String,
+    videos: List<YouTubeVideo>,
+    playlists: List<YouTubePlaylist>,
+    playlistEntries: List<YouTubePlaylistEntry>,
+    loading: Boolean,
+    onConnect: () -> Unit,
+    onSearch: (String) -> Unit,
+    onLoadPlaylists: () -> Unit,
+    onSelectPlaylist: (YouTubePlaylist) -> Unit,
+    onPlayVideo: (String) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("YouTube Music & YouTube", style = MaterialTheme.typography.headlineMedium)
+        Text("Suche Titel und öffne sie anschließend in der offiziellen YouTube-Music- oder YouTube-App. Deine eigenen Playlists kannst du hier durchsuchen.", style = MaterialTheme.typography.bodyMedium)
+        Text(connectionStatus, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onConnect) { Text("Konto verbinden") }
+            OutlinedButton(onClick = onLoadPlaylists, enabled = connectionStatus == "YouTube-Konto verbunden.") { Text("Playlists laden") }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Song, Interpret oder Album suchen") },
+            singleLine = true
+        )
+        Button(onClick = { onSearch(query) }, enabled = query.isNotBlank() && !loading && connectionStatus == "YouTube-Konto verbunden.") {
+            Text("Auf YouTube suchen")
+        }
+        Text(browseStatus, style = MaterialTheme.typography.bodySmall)
+        if (loading) Text("Lädt …", style = MaterialTheme.typography.bodySmall)
+        if (videos.isNotEmpty()) {
+            Text("Suchergebnisse", style = MaterialTheme.typography.titleLarge)
+            videos.forEach { video ->
+                Card {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(video.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(video.channelTitle, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { onPlayVideo(video.videoId) }) { Text("Öffnen") }
+                    }
+                }
+            }
+        }
+        if (playlists.isNotEmpty()) {
+            Divider()
+            Text("Deine Playlists", style = MaterialTheme.typography.titleLarge)
+            playlists.forEach { playlist ->
+                Card {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(playlist.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(playlist.itemCount.toString() + " Titel · " + playlist.channelTitle, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { onSelectPlaylist(playlist) }) { Text("Ansehen") }
+                    }
+                }
+            }
+        }
+        if (playlistEntries.isNotEmpty()) {
+            Divider()
+            Text("Playlist-Titel", style = MaterialTheme.typography.titleLarge)
+            playlistEntries.forEach { entry ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(entry.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(entry.channelTitle, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { onPlayVideo(entry.videoId) }) { Text("Öffnen") }
+                }
+            }
+        }
+        Text("Hinweis: EntenMusic nutzt die offizielle YouTube-Schnittstelle für Suche und Playlist-Metadaten. Die eigentliche Wiedergabe erfolgt in der offiziellen App; YouTube-Werbung und Kontoberechtigungen bleiben unverändert.", style = MaterialTheme.typography.bodySmall)
     }
 }
 
