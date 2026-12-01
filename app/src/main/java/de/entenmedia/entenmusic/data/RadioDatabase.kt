@@ -141,6 +141,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX index_radio_stations_name ON radio_stations(name COLLATE NOCASE)")
+        createVisibleStationSortIndex(db)
         db.execSQL("""
             CREATE TABLE radio_listening_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -180,6 +181,15 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
         if (oldVersion < 3) createPlaylistSourceTable(db)
         if (oldVersion < 4) createStationListsTables(db)
         if (oldVersion < 5) createSessionStationIndex(db)
+        if (oldVersion < 6) createVisibleStationSortIndex(db)
+    }
+
+    /** Supports the default visible-station filter and sort without an in-memory sort. */
+    private fun createVisibleStationSortIndex(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_radio_stations_visible_sort " +
+                "ON radio_stations(is_hidden, is_favorite DESC, name COLLATE NOCASE)"
+        )
     }
 
     /** Supports station-scoped time-window queries used by listening statistics. */
@@ -782,7 +792,7 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
     }
 
     companion object {
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
     }
 }
 
