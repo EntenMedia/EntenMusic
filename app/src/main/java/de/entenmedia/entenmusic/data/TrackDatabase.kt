@@ -792,3 +792,9 @@ class TrackDatabase(context: Context, profileId: String, useLegacyDatabase: Bool
         private const val COLUMN_POSITION = "position"
     }
 }
+
+
+/** Keeps live statistics useful while avoiding a full ranking query on every duration write. */
+object ListeningTrackingPolicy {
+    const val STATS_REFRESH_INTERVAL_MS = 30_000L
+}

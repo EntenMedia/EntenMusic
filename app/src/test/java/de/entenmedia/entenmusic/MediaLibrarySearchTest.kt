@@ -21,3 +21,11 @@ class MediaLibrarySearchTest {
         assertNull(MediaLibrarySearch.likePattern("   "))
     }
 }
+
+
+class ListeningTrackingPolicyTest {
+    @Test
+    fun liveStatisticsRefreshNoMoreOftenThanEveryThirtySeconds() {
+        assertEquals(30_000L, ListeningTrackingPolicy.STATS_REFRESH_INTERVAL_MS)
+    }
+}

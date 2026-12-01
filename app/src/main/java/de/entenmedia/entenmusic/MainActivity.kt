@@ -374,6 +374,7 @@ class MainActivity : ComponentActivity() {
         val recordingProfileId = activeProfileId
         listeningDurationJob?.cancel()
         listeningDurationJob = lifecycleScope.launch {
+            var lastStatisticsRefreshAt = android.os.SystemClock.elapsedRealtime()
             while (true) {
                 delay(10_000)
                 val currentController = mediaController
@@ -394,7 +395,11 @@ class MainActivity : ComponentActivity() {
                     database.addListeningDuration(uri.toString(), 10_000L)
                 }
                 if (database !== trackDatabase) break
-                refreshListeningStats()
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                if (nowElapsed - lastStatisticsRefreshAt >= ListeningTrackingPolicy.STATS_REFRESH_INTERVAL_MS) {
+                    refreshListeningStats()
+                    lastStatisticsRefreshAt = nowElapsed
+                }
             }
             listeningDurationJob = null
         }
