@@ -118,6 +118,7 @@ import de.entenmedia.entenmusic.data.AnnualRecap
 import de.entenmedia.entenmusic.data.AnnualRecapGenerator
 import de.entenmedia.entenmusic.profile.LocalProfile
 import de.entenmedia.entenmusic.profile.LocalProfileStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity() {
     private var oneTimeRepeatPending = false
     private var selectedTab by mutableStateOf(AppTab.HOME)
     private var youtubeAccessToken: String? = null
+    private var pendingYouTubeAuthorizationProfileId: String? = null
     private var youtubeConnectionStatus by mutableStateOf("Nicht verbunden")
     private var youtubeBrowseStatus by mutableStateOf("Verbinde dein YouTube-Konto, um Suche und eigene Playlists zu verwenden.")
     private var youtubeVideos by mutableStateOf<List<YouTubeVideo>>(emptyList())
@@ -545,7 +547,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private val youtubeAuthorizationLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
+        val requestingProfileId = pendingYouTubeAuthorizationProfileId
+        pendingYouTubeAuthorizationProfileId = null
+        if (requestingProfileId == null || requestingProfileId != activeProfileId) {
+            youtubeConnectionStatus = "YouTube-Anmeldung verworfen, da das aktive Profil gewechselt wurde."
+        } else if (result.resultCode == Activity.RESULT_OK) {
             runCatching {
                 Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.data).accessToken
             }.onSuccess { token ->
@@ -571,10 +577,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connectYouTube() {
+        val requestingProfileId = activeProfileId
+        pendingYouTubeAuthorizationProfileId = requestingProfileId
         youtubeConnectionStatus = "YouTube-Anmeldung wird vorbereitet …"
         Identity.getAuthorizationClient(this)
             .authorize(YouTubeAuthorization.createRequest())
             .addOnSuccessListener { authorizationResult ->
+                if (requestingProfileId != activeProfileId || pendingYouTubeAuthorizationProfileId != requestingProfileId) return@addOnSuccessListener
                 if (authorizationResult.hasResolution()) {
                     val pendingIntent = authorizationResult.pendingIntent
                     if (pendingIntent != null) {
@@ -596,8 +605,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             .addOnFailureListener { error ->
-                youtubeAccessToken = null
-                youtubeConnectionStatus = "YouTube-Anmeldung fehlgeschlagen: ${error.message ?: "Unbekannter Fehler"}"
+                if (requestingProfileId == activeProfileId) {
+                    pendingYouTubeAuthorizationProfileId = null
+                    youtubeAccessToken = null
+                    youtubeConnectionStatus = "YouTube-Anmeldung fehlgeschlagen: ${error.message ?: "Unbekannter Fehler"}"
+                }
             }
     }
 
@@ -605,6 +617,7 @@ class MainActivity : ComponentActivity() {
         youtubeBrowseJob?.cancel()
         youtubeBrowseJob = null
         youtubeLoading = false
+        pendingYouTubeAuthorizationProfileId = null
         youtubeAccessToken = null
         youtubeVideos = emptyList()
         youtubePlaylists = emptyList()
@@ -637,6 +650,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = null
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine eigenen Playlists über die offizielle Schnittstelle gefunden." else page.items.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 youtubeBrowseStatus = "Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
@@ -662,6 +676,7 @@ class MainActivity : ComponentActivity() {
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine passenden Treffer gefunden." else page.items.size.toString() + " Suchtreffer."
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 youtubeBrowseStatus = "Suche fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
@@ -684,6 +699,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = page.items.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 youtubeBrowseStatus = "Playlist konnte nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
@@ -703,6 +719,7 @@ class MainActivity : ComponentActivity() {
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubeVideos.size.toString() + " Suchtreffer geladen."
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 youtubeBrowseStatus = "Weitere Suchtreffer konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
@@ -722,6 +739,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubePlaylists.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 youtubeBrowseStatus = "Weitere Playlists konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
@@ -742,6 +760,7 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubePlaylistEntries.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 youtubeBrowseStatus = "Weitere Playlist-Titel konnten nicht geladen werden: " + (error.message ?: "Unbekannter Fehler")
             } finally {
                 youtubeLoading = false
@@ -1969,6 +1988,7 @@ class MainActivity : ComponentActivity() {
         youtubeBrowseJob?.cancel()
         youtubeBrowseJob = null
         youtubeLoading = false
+        pendingYouTubeAuthorizationProfileId = null
         youtubeAccessToken = null
         youtubeConnectionStatus = "Nicht verbunden – bitte für dieses Profil erneut anmelden."
         youtubeVideos = emptyList()
