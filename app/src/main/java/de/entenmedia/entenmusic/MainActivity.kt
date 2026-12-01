@@ -1540,13 +1540,17 @@ class MainActivity : ComponentActivity() {
         val active = profileStore.getActiveProfile()
         val profileChanged = databaseProfileId != null && databaseProfileId != active.id
         if (profileChanged) {
+            val previousTrackDatabase = if (::trackDatabase.isInitialized) trackDatabase else null
             val previousRadioDatabase = if (::radioDatabase.isInitialized) radioDatabase else null
             val previousRadioJob = radioListeningJob
             stopRadioListeningTracking()
-            if (previousRadioDatabase != null) {
-                lifecycleScope.launch {
+            if (previousTrackDatabase != null || previousRadioDatabase != null) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    // Wait for the previous radio session to persist its final duration
+                    // before releasing either profile's database helpers.
                     previousRadioJob?.join()
-                    previousRadioDatabase.close()
+                    previousRadioDatabase?.close()
+                    previousTrackDatabase?.close()
                 }
             }
             // A five-second playback threshold must belong entirely to one profile.
@@ -1802,13 +1806,15 @@ class MainActivity : ComponentActivity() {
         radioStablePlaybackJob = null
         radioSleepTimerJob?.cancel()
         radioSleepTimerJob = null
-        val databaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
+        val radioDatabaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
+        val trackDatabaseToClose = if (::trackDatabase.isInitialized) trackDatabase else null
         val activeRadioJob = radioListeningJob
         stopRadioListeningTracking()
-        if (databaseToClose != null) {
-            if (activeRadioJob != null) activeRadioJob.invokeOnCompletion { databaseToClose.close() }
-            else databaseToClose.close()
+        if (radioDatabaseToClose != null) {
+            if (activeRadioJob != null) activeRadioJob.invokeOnCompletion { radioDatabaseToClose.close() }
+            else radioDatabaseToClose.close()
         }
+        trackDatabaseToClose?.close()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let(MediaController::releaseFuture)
         mediaController = null
