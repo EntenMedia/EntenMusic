@@ -38,22 +38,24 @@ EntenMusic funktioniert vollständig ohne Cloud-Konto. Persönliche Benutzerdate
 - Ein NAS kann weiterhin eine Quelle für Musikdateien sein, sofern der Nutzer es als Medienquelle eingebunden hat. Das ändert nichts an der lokalen Speicherung der persönlichen App-Daten.
 - Musikdateien und andere Mediendateien werden nicht als Teil der Cloud-Synchronisierung persönlicher Benutzerdaten hochgeladen.
 
-### 5. Technische Trennung
+### 5. Technische Trennung und Sicherheit
 
-- Lokale Datenhaltung muss unabhängig von Cloud-Komponenten funktionieren.
-- Die lokale Datenbank bleibt die unmittelbar verwendete Datenquelle für Wiedergabe und App-Oberfläche.
-- Eine Cloud-Anbindung wird über eine klar abgegrenzte Provider- und Sync-Schicht ergänzt. Datenmodell und lokale Funktionen dürfen keine permanente Cloud-Verbindung voraussetzen.
-- OAuth-Zugriffstoken gehören ausschließlich in einen dafür vorgesehenen sicheren Credential-Speicher und niemals in normale Profileinstellungen oder Diagnoseprotokolle.
+- Lokale Datenhaltung muss unabhängig von Cloud-Komponenten funktionieren; die lokale Datenbank bleibt die unmittelbar verwendete Datenquelle für Wiedergabe und App-Oberfläche.
+- OAuth-Zugriffstoken gehören ausschließlich in den Android-Keystore-gestützten Credential-Speicher und niemals in normale Profileinstellungen, Cloud-Snapshots oder Diagnoseprotokolle.
+- Die Verschlüsselung der OAuth-Credentials bindet den Chiffretext zusätzlich kryptografisch an Anbieter und Konto. Ein Kopieren eines verschlüsselten Eintrags auf ein anderes Konto oder einen anderen Anbieter ist damit nicht gültig.
 - Providerzugriffe verwenden nur den erforderlichen privaten App-Speicherbereich und die geringstmöglichen Berechtigungen.
-- Cloud-Payloads müssen vor dem Upload anwendungsseitig verschlüsselt werden. Ein Provider erhält nur den verschlüsselten Datensatz.
+- Cloud-Payloads werden vor dem Upload anwendungsseitig mit einer portablen, vom Nutzer separat verwahrten Wiederherstellungsphrase verschlüsselt. Diese Phrase ist weder das Google-Passwort noch ein OAuth-Token und wird nicht in Drive gespeichert.
+- Die Sync-Koordination führt einen nicht-destruktiven Abgleich durch. Konflikte mit identischem Änderungszeitpunkt und unterschiedlichem Fortschritt führen zu einer Benutzerauswahl; ein geänderter Serverstand während des Uploads wird als Revisionskonflikt gemeldet und nicht überschrieben.
+- Die Sync-Koordination schreibt nicht direkt in die lokale Datenbank. Die aufrufende Profil-Schicht muss Opt-in prüfen und ein erfolgreich zusammengeführtes Ergebnis anschließend lokal speichern.
 
 ### 6. Aktueller Implementierungsstand
 
 - Lokale Profile und getrennte lokale Datenbanken sind vorhanden.
 - Lokale Wiedergabepositionen werden je Profil gespeichert und beim erneuten Abspielen desselben Titels wiederhergestellt.
-- Die Wiedergabepositionsdatenbank enthält keine Musikdateien oder Datei-URIs.
-- Eine portable Snapshot-Struktur, Größenbegrenzungen, ein pro Profil gespeicherter Opt-in-/Verbindungsstatus und eine Provider-Schnittstelle sind als Grundlage vorhanden.
-- Die Verbindung zu Google Drive, sichere plattformübergreifende Schlüsselverwaltung, verschlüsselte Übertragung, tatsächlicher Upload/Download und die Konfliktauswahl in der App sind noch nicht fertig. Bis dahin bleibt Cloud-Synchronisierung vollständig inaktiv.
+- Eine portable Snapshot-Struktur, Größenbegrenzungen, ein pro Profil gespeicherter Opt-in-/Verbindungsstatus und eine Provider-Schnittstelle sind vorhanden.
+- Android-Keystore-gestützte OAuth-Credential-Verschlüsselung ist ergänzt; Zugangsdaten werden kryptografisch an Provider und Konto gebunden.
+- Die Provider-unabhängige Sync-Koordination verschlüsselt Snapshots, führt den positionsbezogenen Merge aus und stoppt bei Benutzer- oder Serverkonflikten.
+- Die tatsächliche Google-Drive-Anmeldung und -API-Implementierung, die Einrichtung der Wiederherstellungsphrase, die Konfliktauswahl in der Oberfläche und die Anbindung an das lokale Wiedergabe-Repository sind noch offen. Bis dahin bleibt Cloud-Synchronisierung vollständig inaktiv.
 
 ### 7. Erwartetes Verhalten
 

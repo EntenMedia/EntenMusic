@@ -7,6 +7,7 @@ import android.util.Base64
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,8 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
  * The key is device-bound and is not included in cloud snapshots or Android backups.
  */
 class CloudSyncCredentialStore(context: Context) {
-    private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     @Synchronized
     fun save(
@@ -33,32 +33,37 @@ class CloudSyncCredentialStore(context: Context) {
         refreshToken: String?,
         expiresAtEpochMs: Long?
     ) {
-        require(accountId.isNotBlank() && accountId.length <= MAX_ACCOUNT_ID_LENGTH)
+        validateAccountId(accountId)
         require(accessToken.isNotBlank() && accessToken.length <= MAX_TOKEN_LENGTH)
         require(refreshToken == null || refreshToken.length <= MAX_TOKEN_LENGTH)
         require(expiresAtEpochMs == null || expiresAtEpochMs > 0L)
 
+        val binding = accountBinding(provider, accountId)
         val plaintext = JSONObject()
             .put("accessToken", accessToken)
             .put("refreshToken", refreshToken)
             .put("expiresAtEpochMs", expiresAtEpochMs)
             .toString()
             .toByteArray(StandardCharsets.UTF_8)
-
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(plaintext)
-        val encoded = JSONObject()
-            .put("version", ENVELOPE_VERSION)
-            .put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .put("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .toString()
-
-        check(preferences.edit().putString(storageKey(provider, accountId), encoded).commit()) {
-            "Unable to persist encrypted provider credentials."
+        var encrypted: ByteArray? = null
+        try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            cipher.updateAAD(binding)
+            encrypted = cipher.doFinal(plaintext)
+            val encoded = JSONObject()
+                .put("version", ENVELOPE_VERSION)
+                .put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .put("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                .toString()
+            check(preferences.edit().putString(storageKey(provider, accountId), encoded).commit()) {
+                "Unable to persist encrypted provider credentials."
+            }
+        } finally {
+            plaintext.fill(0)
+            encrypted?.fill(0)
+            binding.fill(0)
         }
-        plaintext.fill(0)
-        encrypted.fill(0)
     }
 
     /**
@@ -67,38 +72,51 @@ class CloudSyncCredentialStore(context: Context) {
      */
     @Synchronized
     fun read(provider: CloudSyncProviderId, accountId: String): CloudSyncCredentials? {
-        require(accountId.isNotBlank() && accountId.length <= MAX_ACCOUNT_ID_LENGTH)
+        validateAccountId(accountId)
         val raw = preferences.getString(storageKey(provider, accountId), null) ?: return null
+        require(raw.length <= MAX_ENVELOPE_CHARS) { "Credential envelope is too large." }
+
         val envelope = JSONObject(raw)
         require(envelope.getInt("version") == ENVELOPE_VERSION) { "Unsupported credential envelope." }
         val iv = Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)
         val ciphertext = Base64.decode(envelope.getString("ciphertext"), Base64.NO_WRAP)
-        require(iv.size == GCM_NONCE_BYTES && ciphertext.isNotEmpty())
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        val plaintext = cipher.doFinal(ciphertext)
-        return try {
+        val binding = accountBinding(provider, accountId)
+        var plaintext: ByteArray? = null
+        try {
+            require(iv.size == GCM_NONCE_BYTES && ciphertext.size in (GCM_TAG_BYTES + 1)..MAX_CIPHERTEXT_BYTES) {
+                "Invalid credential envelope."
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(binding)
+            plaintext = cipher.doFinal(ciphertext)
             val json = JSONObject(plaintext.toString(StandardCharsets.UTF_8))
-            CloudSyncCredentials(
+            val credentials = CloudSyncCredentials(
                 accessToken = json.getString("accessToken"),
                 refreshToken = json.optString("refreshToken").takeIf { it.isNotBlank() },
                 expiresAtEpochMs = if (json.isNull("expiresAtEpochMs")) null else json.getLong("expiresAtEpochMs")
-            ).also {
-                require(it.accessToken.isNotBlank() && it.accessToken.length <= MAX_TOKEN_LENGTH)
-                require(it.refreshToken == null || it.refreshToken.length <= MAX_TOKEN_LENGTH)
-            }
+            )
+            require(credentials.accessToken.isNotBlank() && credentials.accessToken.length <= MAX_TOKEN_LENGTH)
+            require(credentials.refreshToken == null || credentials.refreshToken.length <= MAX_TOKEN_LENGTH)
+            require(credentials.expiresAtEpochMs == null || credentials.expiresAtEpochMs > 0L)
+            return credentials
         } finally {
-            plaintext.fill(0)
+            plaintext?.fill(0)
             ciphertext.fill(0)
+            binding.fill(0)
         }
     }
 
     @Synchronized
     fun delete(provider: CloudSyncProviderId, accountId: String) {
-        require(accountId.isNotBlank() && accountId.length <= MAX_ACCOUNT_ID_LENGTH)
+        validateAccountId(accountId)
         check(preferences.edit().remove(storageKey(provider, accountId)).commit()) {
             "Unable to remove provider credentials."
         }
+    }
+
+    private fun validateAccountId(accountId: String) {
+        require(accountId.isNotBlank() && accountId.length <= MAX_ACCOUNT_ID_LENGTH)
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -120,10 +138,17 @@ class CloudSyncCredentialStore(context: Context) {
         return generator.generateKey()
     }
 
+    private fun accountBinding(provider: CloudSyncProviderId, accountId: String): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(accountId.toByteArray(StandardCharsets.UTF_8))
+        return "${provider.storageKey}:".toByteArray(StandardCharsets.UTF_8) + digest
+    }
+
     private fun storageKey(provider: CloudSyncProviderId, accountId: String): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = MessageDigest.getInstance("SHA-256")
             .digest(accountId.toByteArray(StandardCharsets.UTF_8))
         val accountFingerprint = digest.joinToString("") { "%02x".format(it) }
+        digest.fill(0)
         return "credential_${provider.storageKey}_$accountFingerprint"
     }
 
@@ -135,8 +160,11 @@ class CloudSyncCredentialStore(context: Context) {
         const val ENVELOPE_VERSION = 1
         const val GCM_NONCE_BYTES = 12
         const val GCM_TAG_BITS = 128
+        const val GCM_TAG_BYTES = 16
         const val MAX_ACCOUNT_ID_LENGTH = 200
         const val MAX_TOKEN_LENGTH = 16_384
+        const val MAX_CIPHERTEXT_BYTES = (MAX_TOKEN_LENGTH * 2) + 2_048
+        const val MAX_ENVELOPE_CHARS = 48_000
     }
 }
 
