@@ -11,7 +11,7 @@ if ! command -v openssl >/dev/null 2>&1; then
   exit 1
 fi
 
-OUT_DIR="\${1:-"$PWD/entenmusic-signing"}"
+OUT_DIR="${1:-$PWD/entenmusic-signing}"
 mkdir -p "$OUT_DIR"
 KEYSTORE="$OUT_DIR/entenmusic-release.jks"
 BUNDLE_PAYLOAD="$OUT_DIR/entenmusic-signing-bundle.payload"
