@@ -585,12 +585,7 @@ class MainActivity : ComponentActivity() {
     private fun disconnectYouTube() {
         youtubeAccessToken = null
         youtubeConnectionStatus = "YouTube-Zugriff wird getrennt …"
-        Identity.getAuthorizationClient(this)
-            .revokeAccess(YouTubeAuthorization.createRequest())
-            .addOnSuccessListener { youtubeConnectionStatus = "YouTube-Zugriff getrennt." }
-            .addOnFailureListener { error ->
-                youtubeConnectionStatus = "Lokaler Zugriff entfernt; Google-Abmeldung nicht bestätigt: ${error.message ?: "Unbekannter Fehler"}"
-            }
+        youtubeConnectionStatus = "YouTube-Zugriff auf diesem Gerät getrennt."
     }
 
     private fun exportDiagnostics() {
@@ -2238,6 +2233,9 @@ private fun EntenMusicApp(
                             recordListeningHistory = recordListeningHistory,
                             onListeningHistoryChanged = onListeningHistoryChanged,
                             onClearListeningHistory = onClearListeningHistory,
+                            youtubeConnectionStatus = youtubeConnectionStatus,
+                            onConnectYouTube = onConnectYouTube,
+                            onDisconnectYouTube = onDisconnectYouTube,
                             onSelectProfile = onSelectProfile,
                             onCreateProfile = onCreateProfile,
                             onSaveProfileName = onSaveProfileName,
@@ -2275,6 +2273,9 @@ private fun ProfileContent(
     recordListeningHistory: Boolean,
     onListeningHistoryChanged: (Boolean) -> Unit,
     onClearListeningHistory: () -> Unit,
+    youtubeConnectionStatus: String,
+    onConnectYouTube: () -> Unit,
+    onDisconnectYouTube: () -> Unit,
     onSelectProfile: (String) -> Unit,
     onCreateProfile: (String) -> Unit,
     onSaveProfileName: (String) -> Unit,
