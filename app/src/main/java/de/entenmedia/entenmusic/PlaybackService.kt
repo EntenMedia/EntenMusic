@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -245,23 +246,17 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         DiagnosticLog.record("PLAYBACK_SERVICE_DESTROY")
         serviceScope.cancel()
-        // Wait for any synchronous catalogue read holding the mutex to finish
-        // before closing its SQLiteOpenHelper. The cleanup job is intentionally
-        // independent of serviceScope, which has just been cancelled.
-        val cleanupJob = SupervisorJob()
-        val cleanupScope = CoroutineScope(cleanupJob + Dispatchers.IO)
-        cleanupScope.launch {
-            try {
-                databaseMutex.withLock {
-                    cachedDatabase?.close()
-                    cachedDatabase = null
-                    cachedProfileId = null
-                    cachedRadioDatabase?.close()
-                    cachedRadioDatabase = null
-                    cachedRadioProfileId = null
-                }
-            } finally {
-                cleanupJob.cancel()
+        // Close both SQLite helpers before the service lifecycle ends. An
+        // untracked cleanup coroutine could be killed with the process while
+        // still holding open database handles.
+        runBlocking(Dispatchers.IO) {
+            databaseMutex.withLock {
+                cachedDatabase?.close()
+                cachedDatabase = null
+                cachedProfileId = null
+                cachedRadioDatabase?.close()
+                cachedRadioDatabase = null
+                cachedRadioProfileId = null
             }
         }
         mediaLibrarySession?.let { session ->
