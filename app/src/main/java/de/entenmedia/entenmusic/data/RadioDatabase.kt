@@ -365,18 +365,30 @@ class RadioDatabase(context: Context, profileId: String) : SQLiteOpenHelper(
     }
 
     fun getStationLists(): List<RadioStationList> {
-        val result = mutableListOf<RadioStationList>()
-        readableDatabase.query("radio_station_lists", arrayOf("id", "name"), null, null, null, null, "name COLLATE NOCASE").use { cursor ->
+        // Fetch list metadata and memberships in one cursor. The former nested
+        // query performed one additional SQLite round-trip for every list.
+        data class MutableList(val name: String, val stationIds: MutableSet<Long>)
+        val grouped = linkedMapOf<Long, MutableList>()
+        readableDatabase.rawQuery(
+            """
+                SELECT l.id, l.name, m.station_id
+                FROM radio_station_lists l
+                LEFT JOIN radio_station_list_members m ON m.list_id = l.id
+                ORDER BY l.name COLLATE NOCASE, m.station_id
+            """.trimIndent(),
+            null
+        ).use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
-                val ids = linkedSetOf<Long>()
-                readableDatabase.query("radio_station_list_members", arrayOf("station_id"), "list_id = ?", arrayOf(id.toString()), null, null, "station_id").use { members ->
-                    while (members.moveToNext()) ids += members.getLong(0)
+                val list = grouped.getOrPut(id) {
+                    MutableList(cursor.getString(1), linkedSetOf())
                 }
-                result += RadioStationList(id, cursor.getString(1), ids)
+                if (!cursor.isNull(2)) list.stationIds += cursor.getLong(2)
             }
         }
-        return result
+        return grouped.map { (id, list) ->
+            RadioStationList(id, list.name, list.stationIds)
+        }
     }
 
     fun createStationList(name: String): Long {
