@@ -1793,6 +1793,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        DiagnosticLog.record("MAIN_ACTIVITY_DESTROY")
         radioRetryJob?.cancel()
         radioRetryJob = null
         radioStablePlaybackJob?.cancel()
