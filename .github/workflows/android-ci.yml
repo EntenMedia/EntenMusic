@@ -1,6 +1,9 @@
 name: EntenMusic Tests und APK-Build
 
 on:
+  push:
+    branches:
+      - feature/profile-cloud-sync-foundation
   workflow_dispatch:
     inputs:
       build_release:
