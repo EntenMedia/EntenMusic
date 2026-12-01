@@ -2,46 +2,66 @@
 
 ## Verbindliche Produktentscheidung
 
-EntenMusic funktioniert vollständig ohne Cloud-Konto und ohne Netzwerk-Synchronisierung persönlicher Benutzerdaten.
+EntenMusic funktioniert vollständig ohne Cloud-Konto. Persönliche Benutzerdaten werden standardmäßig ausschließlich lokal auf dem jeweiligen Gerät gespeichert.
 
 ### 1. Lokaler Standardbetrieb
 
 - Profile, Profileinstellungen, Bibliotheksdaten, persönliche Playlists, Statistiken, Hörverlauf und Wiedergabeposition werden standardmäßig lokal auf dem jeweiligen Gerät gespeichert.
 - Jedes Gerät führt seinen eigenen Datenbestand und seinen eigenen Wiedergabefortschritt.
 - Eine lokale Profil-Auswahl ist keine geräteübergreifende Anmeldung und erzeugt keine gemeinsame Identität zwischen Geräten.
-- Ohne eingerichteten Cloud-Anbieter darf die App keine geräteübergreifende Fortsetzung anbieten oder suggerieren.
+- Ohne eingerichteten und ausdrücklich aktivierten Cloud-Anbieter darf die App keine geräteübergreifende Fortsetzung anbieten oder suggerieren.
+- Wiedergabepositionen werden je lokalem Profil gespeichert. Das funktioniert auch dann, wenn die Person die Aufzeichnung des Hörverlaufs deaktiviert.
 
 ### 2. Optionale Cloud-Synchronisierung
 
 - Eine geräteübergreifende Wiedergabeposition ist ausschließlich möglich, wenn der Nutzer einen unterstützten Cloud-Anbieter aktiv verbindet und die erforderlichen Berechtigungen ausdrücklich erteilt.
-- Google Drive ist ein möglicher Anbieter. Weitere Anbieter können später ergänzt werden, sofern sie technisch und datenschutzrechtlich geeignet sind.
-- Die Synchronisierung ist standardmäßig ausgeschaltet. Sie beginnt erst nach erfolgreicher Einrichtung und ausdrücklicher Aktivierung.
-- Wird die Verbindung getrennt oder die Synchronisierung ausgeschaltet, arbeitet jedes Gerät wieder unabhängig mit seinem lokalen Datenbestand.
+- Google Drive ist der zuerst vorgesehene Anbieter. Weitere Anbieter können später ergänzt werden, sofern sie technisch und datenschutzrechtlich geeignet sind.
+- Die Synchronisierung ist standardmäßig ausgeschaltet. Eine erfolgreiche Konto-Verbindung allein aktiviert sie ausdrücklich nicht.
+- Die Synchronisierung beginnt erst nach erfolgreicher Einrichtung, ausdrücklicher Aktivierung und erfolgreicher Verschlüsselung des Synchronisierungsdatensatzes.
+- Die Verbindung und die Aktivierung werden getrennt und pro EntenMusic-Profil gespeichert. Ein Profil kann daher unabhängig von anderen Profilen auf demselben Gerät synchronisieren.
+- Wird die Verbindung getrennt oder die Synchronisierung ausgeschaltet, arbeitet jedes Gerät wieder unabhängig mit seinem lokalen Datenbestand. Lokale Daten werden dabei nicht gelöscht.
 - Die App muss den Verbindungsstatus klar anzeigen und Fehler oder ausstehende Synchronisierung verständlich melden.
-- Konflikte zwischen Wiedergabeständen verschiedener Geräte müssen nach einer transparenten, nachvollziehbaren Regel behandelt werden; eine stille Datenüberschreibung ist zu vermeiden.
+- Konflikte zwischen Wiedergabeständen verschiedener Geräte werden nicht still überschrieben. Ein eindeutig neuerer Zeitstempel kann als nachvollziehbare Regel dienen; bei gleichem Zeitstempel und unterschiedlichem Fortschritt ist eine Auswahl erforderlich.
 
-### 3. Klare NAS-Abgrenzung
+### 3. Umfang und Datenschutz des Synchronisierungsdatensatzes
+
+- Der erste geräteübergreifende Datentyp sind Wiedergabepositionen pro Profil und Musiktitel.
+- Titel, Interpret, Album, Laufzeit, Position, Änderungszeitpunkt und eine zufällige Installationskennung dürfen als Metadaten übertragen werden.
+- Es werden keine Musikdateien, Audioinhalte, lokalen Datei- oder Dokument-URIs, Dateisystempfade, Zugangsdaten oder Profilpasswörter übertragen.
+- Für die Zuordnung zwischen Geräten wird ein stabiler Fingerabdruck aus Titel, Interpret, Album und Laufzeit verwendet. Einträge ohne ausreichend eindeutige Metadaten bleiben lokal.
+- Weitere persönliche Daten wie Playlists oder vollständige Hörverläufe werden erst ergänzt, wenn deren Umfang und Konfliktverhalten separat festgelegt und getestet wurden.
+
+### 4. Klare NAS-Abgrenzung
 
 - Ein NAS ist kein Speicherort für EntenMusic-Benutzerprofile, persönliche Einstellungen, Hörverlauf, Statistiken oder Synchronisierungsdaten.
 - Keine automatische Synchronisierung dieser Daten über das Heimnetz oder VPN.
 - Ein NAS kann weiterhin eine Quelle für Musikdateien sein, sofern der Nutzer es als Medienquelle eingebunden hat. Das ändert nichts an der lokalen Speicherung der persönlichen App-Daten.
 - Musikdateien und andere Mediendateien werden nicht als Teil der Cloud-Synchronisierung persönlicher Benutzerdaten hochgeladen.
 
-### 4. Technische Trennung
+### 5. Technische Trennung
 
 - Lokale Datenhaltung muss unabhängig von Cloud-Komponenten funktionieren.
 - Die lokale Datenbank bleibt die unmittelbar verwendete Datenquelle für Wiedergabe und App-Oberfläche.
-- Eine spätere Cloud-Anbindung wird über eine klar abgegrenzte Provider-/Sync-Schicht ergänzt. Datenmodell und lokale Funktionen dürfen keine permanente Cloud-Verbindung voraussetzen.
-- Der Sync-Datensatz soll nur die ausdrücklich vereinbarten persönlichen Metadaten enthalten. Medieninhalte selbst sind ausgeschlossen.
-- Wiedergabepositionen werden pro Profil und Titel/Medieneintrag verwaltet. Eine Cloud-Fortsetzung darf nur für Profile aktiv sein, die der Nutzer im verbundenen Cloud-Speicher ausdrücklich synchronisieren möchte.
+- Eine Cloud-Anbindung wird über eine klar abgegrenzte Provider- und Sync-Schicht ergänzt. Datenmodell und lokale Funktionen dürfen keine permanente Cloud-Verbindung voraussetzen.
+- OAuth-Zugriffstoken gehören ausschließlich in einen dafür vorgesehenen sicheren Credential-Speicher und niemals in normale Profileinstellungen oder Diagnoseprotokolle.
+- Providerzugriffe verwenden nur den erforderlichen privaten App-Speicherbereich und die geringstmöglichen Berechtigungen.
+- Cloud-Payloads müssen vor dem Upload anwendungsseitig verschlüsselt werden. Ein Provider erhält nur den verschlüsselten Datensatz.
 
-### 5. Erwartetes Verhalten
+### 6. Aktueller Implementierungsstand
+
+- Lokale Profile und getrennte lokale Datenbanken sind vorhanden.
+- Lokale Wiedergabepositionen werden je Profil gespeichert und beim erneuten Abspielen desselben Titels wiederhergestellt.
+- Die Wiedergabepositionsdatenbank enthält keine Musikdateien oder Datei-URIs.
+- Eine portable Snapshot-Struktur, Größenbegrenzungen, ein pro Profil gespeicherter Opt-in-/Verbindungsstatus und eine Provider-Schnittstelle sind als Grundlage vorhanden.
+- Die Verbindung zu Google Drive, sichere plattformübergreifende Schlüsselverwaltung, verschlüsselte Übertragung, tatsächlicher Upload/Download und die Konfliktauswahl in der App sind noch nicht fertig. Bis dahin bleibt Cloud-Synchronisierung vollständig inaktiv.
+
+### 7. Erwartetes Verhalten
 
 | Situation | Verhalten |
 |---|---|
 | Keine Cloud eingerichtet | Nur lokale Daten und lokale Wiedergabeposition |
 | Cloud verbunden, Sync nicht aktiviert | Weiterhin nur lokale Daten |
-| Cloud verbunden und Sync aktiviert | Unterstützte persönliche Daten und Wiedergabeposition können geräteübergreifend synchronisiert werden |
+| Cloud verbunden und Sync aktiviert | Nur ausdrücklich unterstützte und verschlüsselte persönliche Metadaten werden synchronisiert |
 | Cloud getrennt oder deaktiviert | Keine geräteübergreifende Fortsetzung; lokale Daten bleiben erhalten |
 | NAS vorhanden | Musikquelle möglich, aber keine Speicherung persönlicher App-Daten auf dem NAS |
 
