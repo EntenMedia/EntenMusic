@@ -1652,12 +1652,15 @@ class MainActivity : ComponentActivity() {
             val previousTrackDatabase = if (::trackDatabase.isInitialized) trackDatabase else null
             val previousRadioDatabase = if (::radioDatabase.isInitialized) radioDatabase else null
             val previousRadioJob = radioListeningJob
+            val previousListeningJob = listeningDurationJob
+            listeningDurationJob?.cancel()
+            listeningDurationJob = null
             stopRadioListeningTracking()
             if (previousTrackDatabase != null || previousRadioDatabase != null) {
                 lifecycleScope.launch(Dispatchers.IO) {
-                    // Wait for the previous radio session to persist its final duration
-                    // before releasing either profile's database helpers.
+                    // Finish pending writes before releasing the previous profile's databases.
                     previousRadioJob?.join()
+                    previousListeningJob?.join()
                     previousRadioDatabase?.close()
                     previousTrackDatabase?.close()
                 }
@@ -1937,12 +1940,18 @@ class MainActivity : ComponentActivity() {
         val radioDatabaseToClose = if (::radioDatabase.isInitialized) radioDatabase else null
         val trackDatabaseToClose = if (::trackDatabase.isInitialized) trackDatabase else null
         val activeRadioJob = radioListeningJob
+        val activeListeningJob = listeningDurationJob
+        listeningDurationJob?.cancel()
+        listeningDurationJob = null
         stopRadioListeningTracking()
         if (radioDatabaseToClose != null) {
             if (activeRadioJob != null) activeRadioJob.invokeOnCompletion { radioDatabaseToClose.close() }
             else radioDatabaseToClose.close()
         }
-        trackDatabaseToClose?.close()
+        if (trackDatabaseToClose != null) {
+            if (activeListeningJob != null) activeListeningJob.invokeOnCompletion { trackDatabaseToClose.close() }
+            else trackDatabaseToClose.close()
+        }
         mediaController?.removeListener(playerListener)
         controllerFuture?.let(MediaController::releaseFuture)
         mediaController = null
