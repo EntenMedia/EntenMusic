@@ -31,7 +31,7 @@ gradle :app:assembleDebug
 
 ## APK erstellen und Signaturschlüssel
 
-Die einmalige Einrichtung und der Ein-Knopf-Ablauf sind in [docs/INSTALLATION-UND-RELEASE.md](docs/INSTALLATION-UND-RELEASE.md) beschrieben. Es wird nur ein GitHub-Secret namens `ENTENMUSIC_SIGNING_BUNDLE` benötigt. Danach unter **Actions → EntenMusic APK erstellen → Run workflow** starten.
+Die einmalige Einrichtung und der Ein-Knopf-Ablauf sind in [docs/INSTALLATION-UND-RELEASE.md](docs/INSTALLATION-UND-RELEASE.md) beschrieben. Es wird nur ein GitHub-Secret namens `ENTENMUSIC_SIGNING_BUNDLE` benötigt. Danach unter **Actions → EntenMusic APK erstellen → Run workflow** starten. Skripte für Windows PowerShell und macOS/Linux liegen im Ordner `scripts`.
 
 ## Roadmap
 
