@@ -35,6 +35,11 @@ class CloudSyncModelsTest {
         assertEquals(snapshot, decoded)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun portableSnapshotRejectsLocalOnlyMediaKeys() {
+        position(10_000L, 100L).copy(mediaKey = "local:device-uri")
+    }
+
     @Test
     fun newerPlaybackPositionWins() {
         val local = position(10_000L, 100L, "phone")
