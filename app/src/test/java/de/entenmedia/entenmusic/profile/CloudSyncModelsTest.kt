@@ -75,7 +75,7 @@ class CloudSyncModelsTest {
         val local = position(10_000L, 100L, "phone")
         val newerRemote = position(30_000L, 200L, "tablet")
         val conflictLocal = position(15_000L, 100L, "phone-b", "meta:another-track")
-        val conflictRemote = position(50_000L, 100L, "tablet-b", "another-track")
+        val conflictRemote = position(50_000L, 100L, "tablet-b", "meta:another-track")
         val snapshot = ProfileCloudSnapshot(
             profileSyncId = "shared-profile",
             updatedAt = 300L,
