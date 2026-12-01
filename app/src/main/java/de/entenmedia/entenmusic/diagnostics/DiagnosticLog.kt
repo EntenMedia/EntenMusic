@@ -60,7 +60,7 @@ object DiagnosticLog {
         return buildString {
             append(timestamp).append(" ").append(safeEvent)
             if (!safeDetail.isNullOrBlank()) append(" ").append(safeDetail)
-            append('\\n')
+            append('\n')
         }
     }
 
@@ -92,8 +92,8 @@ object DiagnosticLog {
             runCatching {
                 val output = context.contentResolver.openOutputStream(destination) ?: return false
                 output.bufferedWriter(Charsets.UTF_8).use { outputWriter ->
-                    outputWriter.write("EntenMusic Diagnoseprotokoll\\n")
-                    outputWriter.write("Technische Ereignisse; keine Musiktitel, Stream-URLs oder Profilnamen.\\n\\n")
+                    outputWriter.write("EntenMusic Diagnoseprotokoll\n")
+                    outputWriter.write("Technische Ereignisse; keine Musiktitel, Stream-URLs oder Profilnamen.\n\n")
                     val rotated = File(file.parentFile, "$FILE_NAME.1")
                     if (rotated.exists()) outputWriter.write(rotated.readText(Charsets.UTF_8))
                     if (file.exists()) outputWriter.write(file.readText(Charsets.UTF_8))
@@ -111,7 +111,7 @@ object DiagnosticLog {
             // about to terminate and queued diagnostics might never be flushed.
             formatLine("FATAL_UNCAUGHT", throwable.javaClass.simpleName)?.let(::appendLine)
             throwable.stackTrace.take(12).forEach { frame ->
-                formatLine("STACK", "${frame.className.substringAfterLast('.') }:${frame.lineNumber}")
+                formatLine("STACK", frame.className.substringAfterLast('.') + ":" + frame.lineNumber)
                     ?.let(::appendLine)
             }
             delegate?.uncaughtException(thread, throwable)
