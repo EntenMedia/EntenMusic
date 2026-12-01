@@ -1707,6 +1707,7 @@ class MainActivity : ComponentActivity() {
             lastPlaybackRestoreRequestId = null
             restorePlaybackPosition(mediaController?.currentMediaItem)
             scheduleCurrentTrackPlaybackRecord()
+            scheduleListeningDurationTracking()
             updateRadioListeningTracking()
         }
     }
@@ -1755,8 +1756,7 @@ class MainActivity : ComponentActivity() {
             pendingPlaybackRecordJob?.cancel()
             pendingPlaybackRecordJob = null
             pendingPlaybackMediaId = null
-            listeningDurationJob?.cancel()
-            listeningDurationJob = null
+            // Resume-position tracking continues even when listening-history recording is off.
         }
     }
 
