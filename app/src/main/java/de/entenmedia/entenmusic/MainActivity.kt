@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
     private var youtubePlaylists by mutableStateOf<List<YouTubePlaylist>>(emptyList())
     private var youtubePlaylistEntries by mutableStateOf<List<YouTubePlaylistEntry>>(emptyList())
     private var youtubeLoading by mutableStateOf(false)
+    private var youtubeBrowseJob: Job? = null
     private var youtubeSearchQuery = ""
     private var youtubeVideoNextPageToken: String? = null
     private var youtubePlaylistNextPageToken: String? = null
@@ -601,6 +602,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun disconnectYouTube() {
+        youtubeBrowseJob?.cancel()
+        youtubeBrowseJob = null
+        youtubeLoading = false
         youtubeAccessToken = null
         youtubeVideos = emptyList()
         youtubePlaylists = emptyList()
@@ -620,7 +624,8 @@ class MainActivity : ComponentActivity() {
             youtubeBrowseStatus = "Bitte verbinde zuerst dein YouTube-Konto."
             return
         }
-        lifecycleScope.launch {
+        youtubeBrowseJob?.cancel()
+        youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             youtubeBrowseStatus = "Eigene Playlists werden geladen …"
             try {
@@ -645,12 +650,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (query.isBlank()) return
-        lifecycleScope.launch {
+        youtubeBrowseJob?.cancel()
+        youtubeVideoNextPageToken = null
+        youtubeSearchQuery = query.trim()
+        youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             youtubeBrowseStatus = "YouTube-Suche läuft …"
             try {
                 val page = youtubeApi().searchVideos(query)
-                youtubeSearchQuery = query.trim()
                 youtubeVideos = page.items
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine passenden Treffer gefunden." else page.items.size.toString() + " Suchtreffer."
@@ -664,10 +671,11 @@ class MainActivity : ComponentActivity() {
 
     private fun loadYouTubePlaylistItems(playlist: YouTubePlaylist) {
         if (youtubeAccessToken.isNullOrBlank()) return
+        youtubeBrowseJob?.cancel()
         youtubeSelectedPlaylist = playlist
         youtubePlaylistEntries = emptyList()
         youtubePlaylistEntryNextPageToken = null
-        lifecycleScope.launch {
+        youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             youtubeBrowseStatus = "Playlist wird geladen …"
             try {
@@ -686,7 +694,8 @@ class MainActivity : ComponentActivity() {
     private fun loadMoreYouTubeSearchResults() {
         val token = youtubeVideoNextPageToken ?: return
         if (youtubeLoading || youtubeSearchQuery.isBlank()) return
-        lifecycleScope.launch {
+        youtubeBrowseJob?.cancel()
+        youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             try {
                 val page = youtubeApi().searchVideos(youtubeSearchQuery, token)
@@ -704,7 +713,8 @@ class MainActivity : ComponentActivity() {
     private fun loadMoreYouTubePlaylists() {
         val token = youtubePlaylistNextPageToken ?: return
         if (youtubeLoading) return
-        lifecycleScope.launch {
+        youtubeBrowseJob?.cancel()
+        youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             try {
                 val page = youtubeApi().listMyPlaylists(token)
@@ -723,7 +733,8 @@ class MainActivity : ComponentActivity() {
         val token = youtubePlaylistEntryNextPageToken ?: return
         val playlist = youtubeSelectedPlaylist ?: return
         if (youtubeLoading) return
-        lifecycleScope.launch {
+        youtubeBrowseJob?.cancel()
+        youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             try {
                 val page = youtubeApi().listPlaylistItems(playlist.playlistId, token)
@@ -1955,6 +1966,9 @@ class MainActivity : ComponentActivity() {
 
     private fun selectProfile(profileId: String) {
         if (profileId == activeProfileId) return
+        youtubeBrowseJob?.cancel()
+        youtubeBrowseJob = null
+        youtubeLoading = false
         youtubeAccessToken = null
         youtubeConnectionStatus = "Nicht verbunden – bitte für dieses Profil erneut anmelden."
         youtubeVideos = emptyList()
