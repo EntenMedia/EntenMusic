@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
     private var youtubePlaylistEntries by mutableStateOf<List<YouTubePlaylistEntry>>(emptyList())
     private var youtubeLoading by mutableStateOf(false)
     private var youtubeBrowseJob: Job? = null
+    private var youtubeBrowseRequestId = 0L
     private var youtubeSearchQuery = ""
     private var youtubeVideoNextPageToken: String? = null
     private var youtubePlaylistNextPageToken: String? = null
@@ -616,6 +617,7 @@ class MainActivity : ComponentActivity() {
 
     private fun disconnectYouTube() {
         youtubeBrowseJob?.cancel()
+        youtubeBrowseRequestId++
         youtubeBrowseJob = null
         youtubeLoading = false
         pendingYouTubeAuthorizationProfileId = null
@@ -649,11 +651,13 @@ class MainActivity : ComponentActivity() {
             return
         }
         youtubeBrowseJob?.cancel()
+        val requestId = ++youtubeBrowseRequestId
         youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             youtubeBrowseStatus = "Eigene Playlists werden geladen …"
             try {
                 val page = youtubeApi().listMyPlaylists()
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubePlaylists = page.items
                 youtubePlaylistNextPageToken = page.nextPageToken
                 youtubeSelectedPlaylist = null
@@ -661,9 +665,10 @@ class MainActivity : ComponentActivity() {
                 youtubePlaylistEntryNextPageToken = null
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine eigenen Playlists über die offizielle Schnittstelle gefunden." else page.items.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeBrowseStatus = youtubeErrorMessage(error, "Playlists konnten nicht geladen werden: ")
             } finally {
-                youtubeLoading = false
+                if (requestId == youtubeBrowseRequestId) youtubeLoading = false
             }
         }
     }
@@ -682,13 +687,15 @@ class MainActivity : ComponentActivity() {
             youtubeBrowseStatus = "YouTube-Suche läuft …"
             try {
                 val page = youtubeApi().searchVideos(query)
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeVideos = page.items
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = if (page.items.isEmpty()) "Keine passenden Treffer gefunden." else page.items.size.toString() + " Suchtreffer."
             } catch (error: Exception) {
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeBrowseStatus = youtubeErrorMessage(error, "Suche fehlgeschlagen: ")
             } finally {
-                youtubeLoading = false
+                if (requestId == youtubeBrowseRequestId) youtubeLoading = false
             }
         }
     }
@@ -704,13 +711,15 @@ class MainActivity : ComponentActivity() {
             youtubeBrowseStatus = "Playlist wird geladen …"
             try {
                 val page = youtubeApi().listPlaylistItems(playlist.playlistId)
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubePlaylistEntries = page.items
                 youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = page.items.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeBrowseStatus = youtubeErrorMessage(error, "Playlist konnte nicht geladen werden: ")
             } finally {
-                youtubeLoading = false
+                if (requestId == youtubeBrowseRequestId) youtubeLoading = false
             }
         }
     }
@@ -719,17 +728,20 @@ class MainActivity : ComponentActivity() {
         val token = youtubeVideoNextPageToken ?: return
         if (youtubeLoading || youtubeSearchQuery.isBlank()) return
         youtubeBrowseJob?.cancel()
+        val requestId = ++youtubeBrowseRequestId
         youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             try {
                 val page = youtubeApi().searchVideos(youtubeSearchQuery, token)
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeVideos = youtubeVideos + page.items
                 youtubeVideoNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubeVideos.size.toString() + " Suchtreffer geladen."
             } catch (error: Exception) {
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeBrowseStatus = youtubeErrorMessage(error, "Weitere Suchtreffer konnten nicht geladen werden: ")
             } finally {
-                youtubeLoading = false
+                if (requestId == youtubeBrowseRequestId) youtubeLoading = false
             }
         }
     }
@@ -738,17 +750,20 @@ class MainActivity : ComponentActivity() {
         val token = youtubePlaylistNextPageToken ?: return
         if (youtubeLoading) return
         youtubeBrowseJob?.cancel()
+        val requestId = ++youtubeBrowseRequestId
         youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             try {
                 val page = youtubeApi().listMyPlaylists(token)
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubePlaylists = youtubePlaylists + page.items
                 youtubePlaylistNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubePlaylists.size.toString() + " eigene Playlists geladen."
             } catch (error: Exception) {
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeBrowseStatus = youtubeErrorMessage(error, "Weitere Playlists konnten nicht geladen werden: ")
             } finally {
-                youtubeLoading = false
+                if (requestId == youtubeBrowseRequestId) youtubeLoading = false
             }
         }
     }
@@ -758,17 +773,20 @@ class MainActivity : ComponentActivity() {
         val playlist = youtubeSelectedPlaylist ?: return
         if (youtubeLoading) return
         youtubeBrowseJob?.cancel()
+        val requestId = ++youtubeBrowseRequestId
         youtubeBrowseJob = lifecycleScope.launch {
             youtubeLoading = true
             try {
                 val page = youtubeApi().listPlaylistItems(playlist.playlistId, token)
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubePlaylistEntries = youtubePlaylistEntries + page.items
                 youtubePlaylistEntryNextPageToken = page.nextPageToken
                 youtubeBrowseStatus = youtubePlaylistEntries.size.toString() + " Playlist-Titel geladen."
             } catch (error: Exception) {
+                if (requestId != youtubeBrowseRequestId) return@launch
                 youtubeBrowseStatus = youtubeErrorMessage(error, "Weitere Playlist-Titel konnten nicht geladen werden: ")
             } finally {
-                youtubeLoading = false
+                if (requestId == youtubeBrowseRequestId) youtubeLoading = false
             }
         }
     }
@@ -1991,6 +2009,7 @@ class MainActivity : ComponentActivity() {
     private fun selectProfile(profileId: String) {
         if (profileId == activeProfileId) return
         youtubeBrowseJob?.cancel()
+        youtubeBrowseRequestId++
         youtubeBrowseJob = null
         youtubeLoading = false
         pendingYouTubeAuthorizationProfileId = null
