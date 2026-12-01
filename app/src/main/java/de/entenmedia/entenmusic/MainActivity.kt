@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.content.Intent
 import android.net.Uri
 import de.entenmedia.entenmusic.diagnostics.DiagnosticLog
+import de.entenmedia.entenmusic.youtube.YouTubeAccountPanel
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -2097,7 +2098,9 @@ private fun ProfileContent(
     val selectedRecap = annualRecaps.firstOrNull { it.year == selectedRecapYear }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
-        Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
+        Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. YouTube-Sitzungen werden getrennt je Profil gespeichert.", style = MaterialTheme.typography.bodyMedium)
+        Divider()
+        YouTubeAccountPanel(profileId = activeProfileId)
         if (diagnosticsAvailable) {
             Divider()
             Text("Diagnose für Testversionen", style = MaterialTheme.typography.titleMedium)
