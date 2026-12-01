@@ -5,12 +5,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val releaseKeystoreBase64 = System.getenv("ENTENMUSIC_KEYSTORE_BASE64")
-val releaseSigningConfigured = !releaseKeystoreBase64.isNullOrBlank()
+val signingVariables = listOf(
+    "ENTENMUSIC_KEYSTORE_BASE64",
+    "ENTENMUSIC_KEYSTORE_PASSWORD",
+    "ENTENMUSIC_KEY_ALIAS",
+    "ENTENMUSIC_KEY_PASSWORD"
+)
+val configuredSigningVariables = signingVariables.count { !System.getenv(it).isNullOrBlank() }
+require(configuredSigningVariables == 0 || configuredSigningVariables == signingVariables.size) {
+    "Release signing requires all four ENTENMUSIC_* environment variables. See docs/INSTALLATION-UND-RELEASE.md."
+}
+val releaseSigningConfigured = configuredSigningVariables == signingVariables.size
 val releaseKeystoreFile = if (releaseSigningConfigured) {
     layout.buildDirectory.file("signing/entenmusic-release.jks").get().asFile.apply {
         parentFile.mkdirs()
-        writeBytes(Base64.getDecoder().decode(releaseKeystoreBase64))
+        writeBytes(Base64.getDecoder().decode(requireNotNull(System.getenv("ENTENMUSIC_KEYSTORE_BASE64"))))
     }
 } else {
     null
@@ -24,8 +33,8 @@ android {
         applicationId = "de.entenmedia.entenmusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 2
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "0.2.0"
     }
 
     signingConfigs {
@@ -40,6 +49,13 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            // Use the permanent app key for test builds when configured. This lets
+            // test APKs update in place and later be replaced by a release APK.
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         getByName("release") {
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")

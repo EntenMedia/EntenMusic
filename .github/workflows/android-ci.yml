@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+    inputs:
+      build_release:
+        description: "Zusätzlich eine signierte Release-APK erstellen"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -16,8 +22,15 @@ permissions:
 
 jobs:
   build:
-    name: Build Android app
+    name: Test, build and verify APKs
     runs-on: ubuntu-latest
+    env:
+      APP_VERSION: "0.2.0"
+      ENTENMUSIC_KEYSTORE_BASE64: ${{ secrets.ENTENMUSIC_KEYSTORE_BASE64 }}
+      ENTENMUSIC_KEYSTORE_PASSWORD: ${{ secrets.ENTENMUSIC_KEYSTORE_PASSWORD }}
+      ENTENMUSIC_KEY_ALIAS: ${{ secrets.ENTENMUSIC_KEY_ALIAS }}
+      ENTENMUSIC_KEY_PASSWORD: ${{ secrets.ENTENMUSIC_KEY_PASSWORD }}
+      RELEASE_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release || false }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -31,55 +44,120 @@ jobs:
       - name: Install Android 37 platform and build tools
         run: |
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
-          # AGP resolves compileSdk 37 to the android-37 directory name.
           ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.3.1'
+      - name: Validate release signing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          configured=0
+          for value in \
+            "$ENTENMUSIC_KEYSTORE_BASE64" \
+            "$ENTENMUSIC_KEYSTORE_PASSWORD" \
+            "$ENTENMUSIC_KEY_ALIAS" \
+            "$ENTENMUSIC_KEY_PASSWORD"; do
+            if [[ -n "$value" ]]; then configured=$((configured + 1)); fi
+          done
+
+          if [[ "$configured" -ne 0 && "$configured" -ne 4 ]]; then
+            echo "::error::Release signing secrets are incomplete. Configure all four ENTENMUSIC_* secrets."
+            exit 1
+          fi
+          if [[ "$RELEASE_REQUESTED" == "true" && "$configured" -ne 4 ]]; then
+            echo "::error::A release was requested, but the permanent signing key is not configured."
+            exit 1
+          fi
+
+          if [[ "$configured" -eq 4 ]]; then
+            mkdir -p "$RUNNER_TEMP/entenmusic-signing"
+            printf '%s' "$ENTENMUSIC_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/entenmusic-signing/release.jks"
+            keytool -list \
+              -keystore "$RUNNER_TEMP/entenmusic-signing/release.jks" \
+              -storepass "$ENTENMUSIC_KEYSTORE_PASSWORD" \
+              -alias "$ENTENMUSIC_KEY_ALIAS" >/dev/null
+            echo "ENTENMUSIC_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
+            echo "Permanent signing key and alias validated."
+          else
+            echo "ENTENMUSIC_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
+            echo "No permanent signing key configured; debug APK will use the runner's debug key."
+          fi
       - name: Run unit tests
         run: gradle testDebugUnitTest --stacktrace
-
       - name: Run Android lint
         run: gradle :app:lintDebug --stacktrace
-
-      - name: Build debug APK
+      - name: Build debug test APK
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log
-      - name: Build signed release APK when signing secrets are configured
-        env:
-          ENTENMUSIC_KEYSTORE_BASE64: ${{ secrets.ENTENMUSIC_KEYSTORE_BASE64 }}
-          ENTENMUSIC_KEYSTORE_PASSWORD: ${{ secrets.ENTENMUSIC_KEYSTORE_PASSWORD }}
-          ENTENMUSIC_KEY_ALIAS: ${{ secrets.ENTENMUSIC_KEY_ALIAS }}
-          ENTENMUSIC_KEY_PASSWORD: ${{ secrets.ENTENMUSIC_KEY_PASSWORD }}
+          VERSION_CODE=$((2 + GITHUB_RUN_NUMBER))
+          gradle :app:assembleDebug \
+            -PappVersionCode="$VERSION_CODE" \
+            -PappVersionName="${APP_VERSION}-test.${GITHUB_RUN_NUMBER}" \
+            --stacktrace 2>&1 | tee build.log
+      - name: Verify and package debug test APK
+        shell: bash
         run: |
-          if [ -z "$ENTENMUSIC_KEYSTORE_BASE64" ] || [ -z "$ENTENMUSIC_KEYSTORE_PASSWORD" ] || [ -z "$ENTENMUSIC_KEY_ALIAS" ] || [ -z "$ENTENMUSIC_KEY_PASSWORD" ]; then
-            echo "Release signing is not configured; skipping signed release build."
-            exit 0
-          fi
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          apksigner verify --verbose --print-certs "$APK" | tee debug-signature.txt
+          mkdir -p dist
+          cp "$APK" "dist/EntenMusic-test-v${APP_VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          printf 'App: EntenMusic\nVersion: %s-test.%s\nVersion code: %s\nBuild: %s\nCommit: %s\nSigning key: %s\n' \
+            "$APP_VERSION" "$GITHUB_RUN_NUMBER" "$((2 + GITHUB_RUN_NUMBER))" \
+            "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" \
+            "$([[ "$ENTENMUSIC_SIGNING_CONFIGURED" == "true" ]] && echo permanent-app-key || echo temporary-runner-debug-key)" \
+            > dist/BUILD-INFO.txt
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+      - name: Build signed release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true
+        run: |
           set -o pipefail
-          gradle :app:assembleRelease --stacktrace 2>&1 | tee -a build.log
+          VERSION_CODE=$((2 + GITHUB_RUN_NUMBER))
+          gradle :app:assembleRelease \
+            -PappVersionCode="$VERSION_CODE" \
+            -PappVersionName="$APP_VERSION" \
+            --stacktrace 2>&1 | tee -a build.log
+      - name: Verify and package signed release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          apksigner verify --verbose --print-certs "$APK" | tee release-signature.txt
+          cp "$APK" "dist/EntenMusic-release-v${APP_VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+      - name: Upload test APK and installation information
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: EntenMusic-test-build-${{ github.run_number }}
+          path: |
+            dist/EntenMusic-test-*.apk
+            dist/BUILD-INFO.txt
+            dist/SHA256SUMS.txt
+            debug-signature.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload signed release APK
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.build_release == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: EntenMusic-release-build-${{ github.run_number }}
+          path: |
+            dist/EntenMusic-release-*.apk
+            release-signature.txt
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: EntenMusic-build-log
+          name: EntenMusic-build-log-${{ github.run_number }}
           path: build.log
           if-no-files-found: warn
           retention-days: 14
-      - name: Upload APK
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: EntenMusic-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-      - name: Upload signed release APK
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: EntenMusic-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
-          retention-days: 30
