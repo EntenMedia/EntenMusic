@@ -81,8 +81,8 @@ object RadioStationGenreCatalog {
 
     fun filter(stations: List<RadioStation>, genre: String): List<RadioStation> =
         if (genre.equals("Sonstiges", ignoreCase = true)) {
-            stations.filter { it.genre.isNullOrBlank() || it.genre.equals("Sonstiges", ignoreCase = true) }
+            stations.filter { it.genre.isNullOrBlank() || it.genre.trim().equals("Sonstiges", ignoreCase = true) }
         } else {
-            stations.filter { it.genre.equals(genre, ignoreCase = true) }
+            stations.filter { it.genre?.trim().equals(genre.trim(), ignoreCase = true) }
         }
 }
