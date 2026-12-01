@@ -149,7 +149,7 @@ internal object YouTubeApiRequest {
         val allParams = LinkedHashMap(params)
         apiKey?.takeIf(String::isNotBlank)?.let { allParams["key"] = it }
         val query = allParams.entries.joinToString("&") { (key, value) ->
-            "\${encode(key)}=\${encode(value)}"
+            "${encode(key)}=${encode(value)}"
         }
         return BASE_URL + resource + if (query.isEmpty()) "" else "?$query"
     }
