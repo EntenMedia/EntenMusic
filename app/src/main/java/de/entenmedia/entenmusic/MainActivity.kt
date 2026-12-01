@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
     private var recordListeningHistory by mutableStateOf(true)
     private var pendingCoverPlaylistId: Long? = null
     private var pendingRadioExportContent: String? = null
+    private var diagnosticsExportStatus by mutableStateOf("Noch kein Diagnoseexport erstellt.")
     private var pendingRadioStationListsBackupContent: String? = null
     private var pendingRadioStationListsBackupPreview by mutableStateOf<RadioStationBackupRestorePlan?>(null)
     private var libraryTracks by mutableStateOf<List<LibraryTrack>>(emptyList())
@@ -406,6 +407,19 @@ class MainActivity : ComponentActivity() {
             }
             listeningDurationJob = null
         }
+    }
+
+    private val createDiagnosticsExport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        if (uri != null) {
+            lifecycleScope.launch {
+                val exported = withContext(Dispatchers.IO) { DiagnosticLog.export(this@MainActivity, uri) }
+                diagnosticsExportStatus = if (exported) "Diagnoseprotokoll wurde exportiert." else "Diagnoseexport fehlgeschlagen."
+            }
+        }
+    }
+
+    private fun exportDiagnostics() {
+        createDiagnosticsExport.launch("entenmusic-diagnose-${System.currentTimeMillis()}.log")
     }
 
     private val openAudioPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
@@ -787,6 +801,8 @@ class MainActivity : ComponentActivity() {
                 onChooseAudio = { openAudioPicker.launch(arrayOf("audio/*")) },
                 onPlayTrack = { track -> playSelectedAudios(listOf(Uri.parse(track.uri))) },
                 onDeleteTrack = ::deleteTrack,
+                diagnosticsExportStatus = diagnosticsExportStatus,
+                onExportDiagnostics = ::exportDiagnostics,
                 onPlayPause = {
                     val controller = mediaController
                     if (controller == null) {
@@ -1879,7 +1895,9 @@ private fun EntenMusicApp(
     onChooseAudio: () -> Unit,
     onPlayTrack: (LibraryTrack) -> Unit,
     onDeleteTrack: (Long) -> Unit,
-    onPlayPause: () -> Unit
+    onPlayPause: () -> Unit,
+    diagnosticsExportStatus: String,
+    onExportDiagnostics: () -> Unit
 ) {
     MaterialTheme(colorScheme = darkColorScheme()) {
         Scaffold(
@@ -2011,7 +2029,9 @@ private fun EntenMusicApp(
                             topArtists = topArtists,
                             topAlbums = topAlbums,
                             onGenrePeriodSelected = onGenrePeriodSelected,
-                            onGenreSelected = onGenreSelected
+                            onGenreSelected = onGenreSelected,
+                            diagnosticsExportStatus = diagnosticsExportStatus,
+                            onExportDiagnostics = onExportDiagnostics
                         )
                     }
                 }
@@ -2045,7 +2065,9 @@ private fun ProfileContent(
     topArtists: List<MetadataListeningSummary>,
     topAlbums: List<MetadataListeningSummary>,
     onGenrePeriodSelected: (GenrePeriod) -> Unit,
-    onGenreSelected: (String) -> Unit
+    onGenreSelected: (String) -> Unit,
+    diagnosticsExportStatus: String,
+    onExportDiagnostics: () -> Unit
 ) {
     var editedName by remember(profileName) { mutableStateOf(profileName) }
     var newProfileName by remember { mutableStateOf("") }
@@ -2058,6 +2080,11 @@ private fun ProfileContent(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Benutzerprofile auf diesem Gerät", style = MaterialTheme.typography.headlineMedium)
         Text("Jede Person erhält ein eigenes lokales Profil mit eigenem Altersfilter. Das sind noch keine Online-Konten mit Passwort oder geräteübergreifender Anmeldung.", style = MaterialTheme.typography.bodyMedium)
+        Divider()
+        Text("Diagnose für Testversionen", style = MaterialTheme.typography.titleMedium)
+        Text("Exportiere technische Fehler- und Absturzmeldungen, damit sie bei der Fehlersuche ausgewertet werden können. Der Export enthält keine Musiktitel, Stream-URLs oder Profilnamen.", style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onExportDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Diagnoseprotokoll exportieren") }
+        Text(diagnosticsExportStatus, style = MaterialTheme.typography.bodySmall)
         profiles.forEach { profile ->
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.RadioButton(
