@@ -271,6 +271,7 @@ class MainActivity : ComponentActivity() {
             pendingPlaybackRecordJob = null
             pendingPlaybackMediaId = null
             lastRecordedPlaybackMediaId = null
+            lastPlaybackRestoreRequestId = null
             lastRecordedRadioAirplayKey = null
             radioRetryJob?.cancel()
             radioRetryJob = null
@@ -436,36 +437,47 @@ class MainActivity : ComponentActivity() {
         if (RadioMediaId.isRadio(mediaId) || !::trackDatabase.isInitialized) return
         val database = trackDatabase
         val profileId = activeProfileId
+        lifecycleScope.launch {
+            persistPlaybackPositionToDatabase(database, item, positionMs)
+            if (database !== trackDatabase || profileId != activeProfileId) return@launch
+        }
+    }
+
+    private suspend fun persistPlaybackPositionToDatabase(
+        database: TrackDatabase,
+        item: MediaItem,
+        positionMs: Long
+    ) {
+        val uri = item.localConfiguration?.uri ?: return
+        val mediaId = item.mediaId.ifBlank { uri.toString() }
+        if (RadioMediaId.isRadio(mediaId)) return
         val fallbackTitle = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
             ?: "Unbekannter Titel"
-        lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                val storedMetadata = database.getTrackPlaybackMetadata(uri.toString())
-                val metadata = TrackPlaybackMetadata(
-                    title = storedMetadata?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
-                    artist = storedMetadata?.artist
-                        ?: item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() },
-                    album = storedMetadata?.album
-                        ?: item.mediaMetadata.albumTitle?.toString()?.takeIf { it.isNotBlank() },
-                    durationMs = storedMetadata?.durationMs
+        withContext(Dispatchers.IO) {
+            val storedMetadata = database.getTrackPlaybackMetadata(uri.toString())
+            val metadata = TrackPlaybackMetadata(
+                title = storedMetadata?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+                artist = storedMetadata?.artist
+                    ?: item.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() },
+                album = storedMetadata?.album
+                    ?: item.mediaMetadata.albumTitle?.toString()?.takeIf { it.isNotBlank() },
+                durationMs = storedMetadata?.durationMs
+            )
+            val portableKey = PlaybackMediaKey.fromMetadata(metadata)
+            val key = portableKey ?: PlaybackMediaKey.localOnly(uri.toString())
+            database.savePlaybackPosition(
+                StoredPlaybackPosition(
+                    mediaKey = key,
+                    title = metadata.title,
+                    artist = metadata.artist,
+                    album = metadata.album,
+                    durationMs = metadata.durationMs,
+                    positionMs = positionMs,
+                    updatedAt = System.currentTimeMillis(),
+                    deviceId = PlaybackDeviceIdentity.get(this@MainActivity),
+                    syncable = portableKey != null
                 )
-                val portableKey = PlaybackMediaKey.fromMetadata(metadata)
-                val key = portableKey ?: PlaybackMediaKey.localOnly(uri.toString())
-                database.savePlaybackPosition(
-                    StoredPlaybackPosition(
-                        mediaKey = key,
-                        title = metadata.title,
-                        artist = metadata.artist,
-                        album = metadata.album,
-                        durationMs = metadata.durationMs,
-                        positionMs = positionMs,
-                        updatedAt = System.currentTimeMillis(),
-                        deviceId = PlaybackDeviceIdentity.get(this@MainActivity),
-                        syncable = portableKey != null
-                    )
-                )
-            }
-            if (database !== trackDatabase || profileId != activeProfileId) return@launch
+            )
         }
     }
 
@@ -1692,13 +1704,27 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (profileChanged && mediaController?.isPlaying == true) {
+            lastPlaybackRestoreRequestId = null
+            restorePlaybackPosition(mediaController?.currentMediaItem)
             scheduleCurrentTrackPlaybackRecord()
             updateRadioListeningTracking()
         }
     }
 
     private fun selectProfile(profileId: String) {
-        if (profileStore.setActiveProfile(profileId)) refreshActiveProfile()
+        if (profileId == activeProfileId) return
+        val previousDatabase = if (::trackDatabase.isInitialized) trackDatabase else null
+        val previousProfileId = activeProfileId
+        val currentItem = mediaController?.currentMediaItem
+        val currentPosition = mediaController?.currentPosition ?: 0L
+        lifecycleScope.launch {
+            if (previousDatabase != null && currentItem != null) {
+                persistPlaybackPositionToDatabase(previousDatabase, currentItem, currentPosition)
+            }
+            if (previousProfileId == activeProfileId && profileStore.setActiveProfile(profileId)) {
+                refreshActiveProfile()
+            }
+        }
     }
 
     private fun createProfile(name: String) {
