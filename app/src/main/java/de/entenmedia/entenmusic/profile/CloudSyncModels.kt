@@ -128,7 +128,7 @@ object CloudSyncPolicy {
 /** Versioned, bounded JSON format for personal playback metadata only. */
 object CloudSyncSnapshotCodec {
     const val CURRENT_SCHEMA_VERSION = 1
-    const val MAX_POSITION_COUNT = 5_000
+    const val MAX_POSITION_COUNT = 2_000
     const val MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
 
     fun encode(snapshot: ProfileCloudSnapshot): ByteArray {
