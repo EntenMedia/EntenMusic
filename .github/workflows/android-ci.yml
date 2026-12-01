@@ -37,10 +37,22 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Android 37 und Build-Werkzeuge installieren
+        shell: bash
         run: |
+          set -euo pipefail
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
           ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
-          echo "$ANDROID_HOME/build-tools/37.0.0" >> "$GITHUB_PATH"
+
+          # SDK-Installationen können Build-Tools in abweichenden Versionsordnern ablegen.
+          # Deshalb den tatsächlich installierten apksigner suchen, statt einen Pfad anzunehmen.
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit)"
+          if [[ -z "$APK_SIGNER" || ! -x "$APK_SIGNER" ]]; then
+            echo "::error::apksigner wurde nach der Build-Tools-Installation nicht gefunden."
+            find "$ANDROID_HOME/build-tools" -maxdepth 3 -type f -name 'apksigner*' -print || true
+            exit 1
+          fi
+          echo "$(dirname "$APK_SIGNER")" >> "$GITHUB_PATH"
+          "$APK_SIGNER" version
 
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v6
