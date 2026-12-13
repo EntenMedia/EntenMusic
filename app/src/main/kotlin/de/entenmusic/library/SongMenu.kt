@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import de.entenmusic.R
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import de.entenmusic.playback.PlayableSong
 import de.entenmusic.playback.PlayerControl
 import de.entenmusic.playback.PlayerConnection
@@ -173,8 +175,7 @@ fun SongMenuSheet(
             PlayerControl.RESET -> dialog = MenuDialog.RESET
             PlayerControl.DELETE -> dialog = MenuDialog.DELETE
             PlayerControl.DISLIKE -> {
-                if (!disliked && player.state.value.mediaId == song.id) player.next()
-                favorites.dislike(song.id, disliked)
+                dislikeWithGrace(context, player, favorites, song.id, disliked)
                 onDismiss()
             }
             else -> onDismiss()
@@ -274,10 +275,8 @@ fun SongMenuSheet(
             if (song.id in downloadState.downloaded) {
                 MenuRow(PlayerIcons.Export, R.string.menu_export) { exporter.launch(song.title.take(60)) }
             }
-            MenuRow(PlayerIcons.Block, if (disliked) R.string.menu_undislike else R.string.menu_dislike) {
-                // The song that plays is skipped, a song the person does not like should not go on
-                if (!disliked && player.state.value.mediaId == song.id) player.next()
-                favorites.dislike(song.id, disliked)
+            MenuRow(PlayerIcons.ThumbDown, if (disliked) R.string.menu_undislike else R.string.menu_dislike) {
+                dislikeWithGrace(context, player, favorites, song.id, disliked)
                 onDismiss()
             }
             MenuRow(PlayerIcons.Reset, R.string.menu_reset) { dialog = MenuDialog.RESET }
@@ -411,4 +410,41 @@ private fun ConfirmDialog(question: Int, onDismiss: () -> Unit, onConfirm: () ->
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+private val graceScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+/** How long the song that plays goes on after "Mag ich nicht", time to take it back. */
+private const val DISLIKE_GRACE_MS = 5_000L
+
+/**
+ * "Mag ich nicht" (or taking it back). The song that plays is not skipped at once but after
+ * [DISLIKE_GRACE_MS], and only if it is still disliked then and still the one playing: a second tap on the
+ * button in that time takes the dislike back and the song stays.
+ */
+internal fun dislikeWithGrace(
+    context: android.content.Context,
+    player: de.entenmusic.playback.PlayerConnection,
+    favorites: FavoritesViewModel,
+    songId: String,
+    currentlyDisliked: Boolean,
+) {
+    favorites.dislike(songId, currentlyDisliked)
+    if (currentlyDisliked) {
+        android.widget.Toast.makeText(context, R.string.dislike_taken_back, android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
+    if (player.state.value.mediaId != songId) return
+    android.widget.Toast.makeText(context, R.string.dislike_skips_soon, android.widget.Toast.LENGTH_LONG).show()
+    graceScope.launch {
+        kotlinx.coroutines.delay(DISLIKE_GRACE_MS)
+        val stillDisliked = try {
+            favorites.isDisliked(songId).first()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        if (stillDisliked && player.state.value.mediaId == songId) player.next()
+    }
 }

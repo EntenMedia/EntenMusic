@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import me.knighthat.kreate3.database.model.UserPlaylist
+import de.entenmusic.R
+import de.entenmusic.device.DeviceMusic
 import me.knighthat.kreate3.database.model.UserSongView
 import me.knighthat.kreate3.database.repository.HistoryRepository
 import me.knighthat.kreate3.database.repository.PlaylistRepository
@@ -34,7 +35,7 @@ import me.knighthat.kreate3.model.Origin
 import kotlin.time.Clock
 
 /** The smart playlists: lists that follow what the user listens to, worked out each time they are opened. */
-enum class SmartPreset { MOST_PLAYED, RECENT, FORGOTTEN, FAVORITES_MIX, DOWNLOADED }
+enum class SmartPreset { MOST_PLAYED, RECENT, FORGOTTEN, FAVORITES_MIX, DOWNLOADED, LIBRARY_MIX, DEVICE_MIX }
 
 data class SmartState(
     val preset: SmartPreset? = null,
@@ -49,6 +50,8 @@ class SmartPlaylistsViewModel(
     private val history: HistoryRepository,
     private val songs: UserSongRepository,
     private val playlists: PlaylistRepository,
+    private val saver: SongListSaver,
+    private val context: android.content.Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SmartState())
@@ -77,8 +80,7 @@ class SmartPlaylistsViewModel(
         if (list.isEmpty()) return
         viewModelScope.launch {
             try {
-                val id = playlists.save(UserPlaylist(origin = Origin.YOUTUBE, name = name))
-                list.forEach { playlists.addSong(id, it.songId) }
+                saver.save(name, list.map { it.songId })
                 _state.value = _state.value.copy(saved = name)
             } catch (e: CancellationException) {
                 throw e
@@ -101,12 +103,26 @@ class SmartPlaylistsViewModel(
             SmartPreset.FORGOTTEN -> SmartRules.forgotten(favorites().map { it.songId }, plays, now - 90 * DAY).take(LIMIT)
             SmartPreset.FAVORITES_MIX -> favorites().map { it.songId }.shuffled().take(LIMIT)
             SmartPreset.DOWNLOADED -> songs.downloadedIds().first().toList().take(LIMIT * 4)
+            SmartPreset.LIBRARY_MIX -> songs.list().filter { it.isAvailable }.map { it.songId }.shuffled().take(LIMIT)
+            SmartPreset.DEVICE_MIX -> emptyList()
         }
+        if (preset == SmartPreset.DEVICE_MIX) return deviceMix()
         if (ids.isEmpty()) return emptyList()
         val found = songs.inAnyLibrary(ids).associateBy { it.songId }
         // The order of the rule stays, songs that are gone or disliked drop out
         return ids.mapNotNull { found[it] }
             .filter { it.isAvailable && it.likedAt?.let { liked -> liked.toEpochMilliseconds() >= 0 } != false }
+    }
+
+    /** A mix of the music files of the device, stored so the playlist can hold them; needs the permission to read audio. */
+    private suspend fun deviceMix(): List<UserSongView> {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, DeviceMusic.permission) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) throw IllegalStateException(context.getString(R.string.smart_device_permission))
+        val chosen = DeviceMusic.list(context.contentResolver).shuffled().take(LIMIT)
+        saver.adopt(chosen)
+        val found = songs.inAnyLibrary(chosen.map { it.playable().id }).associateBy { it.songId }
+        return chosen.mapNotNull { found[it.playable().id] }
     }
 
     private suspend fun favorites(): List<UserSongView> = songs.listLiked(emptySet())

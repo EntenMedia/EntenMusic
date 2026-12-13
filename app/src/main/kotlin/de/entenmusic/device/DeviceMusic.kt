@@ -63,6 +63,17 @@ object DeviceMusic {
         get() = if (Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO
         else android.Manifest.permission.READ_EXTERNAL_STORAGE
 
+    private val collection: Uri
+        get() = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+
+    /** The address of the file of a song id [SongIds.FILE_PREFIX]ms<n>, `null` for any other id. */
+    fun uriOf(songId: String): Uri? {
+        val number = songId.removePrefix(SongIds.FILE_PREFIX + "ms").takeIf { songId.startsWith(SongIds.FILE_PREFIX + "ms") }
+            ?.toLongOrNull() ?: return null
+        return ContentUris.withAppendedId(collection, number)
+    }
+
     suspend fun list(resolver: ContentResolver): List<DeviceSong> = withContext(Dispatchers.IO) {
         val collection = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI

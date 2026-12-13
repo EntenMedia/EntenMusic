@@ -141,6 +141,15 @@ fun LibraryScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (hits.isNotEmpty()) {
+                val saver = koinInject<SongListSaver>()
+                val shown = hits
+                val base = stringResource(R.string.library_search_title)
+                SaveListButton(
+                    title = if (query.isBlank()) base else (base + ": " + query.trim()).take(60),
+                    enabled = true,
+                ) { name -> saver.save(name, shown.map { it.songId }) }
+            }
             if (loaded && hits.isEmpty()) {
                 Text(stringResource(if (query.isBlank()) R.string.library_empty else R.string.library_search_none))
             }

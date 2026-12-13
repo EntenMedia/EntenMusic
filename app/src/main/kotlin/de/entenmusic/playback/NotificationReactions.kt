@@ -57,7 +57,7 @@ internal class NotificationReactions(
                 .setDisplayName(likeName)
                 .setSessionCommand(SessionCommand(COMMAND_LIKE, Bundle.EMPTY))
                 .build(),
-            CommandButton.Builder(if (disliked) CommandButton.ICON_MINUS_CIRCLE_FILLED else CommandButton.ICON_MINUS_CIRCLE_UNFILLED)
+            CommandButton.Builder(if (disliked) CommandButton.ICON_THUMB_DOWN_FILLED else CommandButton.ICON_THUMB_DOWN_UNFILLED)
                 .setDisplayName(dislikeName)
                 .setSessionCommand(SessionCommand(COMMAND_DISLIKE, Bundle.EMPTY))
                 .build(),

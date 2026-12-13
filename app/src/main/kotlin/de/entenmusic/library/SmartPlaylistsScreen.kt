@@ -68,6 +68,8 @@ private fun SmartPreset.title(): Int = when (this) {
     SmartPreset.FORGOTTEN -> R.string.smart_forgotten
     SmartPreset.FAVORITES_MIX -> R.string.smart_favorites_mix
     SmartPreset.DOWNLOADED -> R.string.smart_downloaded
+    SmartPreset.LIBRARY_MIX -> R.string.smart_library_mix
+    SmartPreset.DEVICE_MIX -> R.string.smart_device_mix
 }
 
 private fun SmartPreset.hint(): Int = when (this) {
@@ -76,6 +78,8 @@ private fun SmartPreset.hint(): Int = when (this) {
     SmartPreset.FORGOTTEN -> R.string.smart_forgotten_hint
     SmartPreset.FAVORITES_MIX -> R.string.smart_favorites_mix_hint
     SmartPreset.DOWNLOADED -> R.string.smart_downloaded_hint
+    SmartPreset.LIBRARY_MIX -> R.string.smart_library_mix_hint
+    SmartPreset.DEVICE_MIX -> R.string.smart_device_mix_hint
 }
 
 /**

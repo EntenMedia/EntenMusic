@@ -136,7 +136,8 @@ internal fun songUri(songId: String): Uri =
     Uri.Builder().scheme(SCHEME).authority(HOST_YOUTUBE).appendPath(songId).build()
 
 /** The address a song of any source carries until the player opens it. */
-internal fun uriForId(id: String): Uri = SongIds.serverIdOf(id)?.let(::serverSongUri) ?: songUri(id)
+internal fun uriForId(id: String): Uri =
+    SongIds.serverIdOf(id)?.let(::serverSongUri) ?: de.entenmusic.device.DeviceMusic.uriOf(id) ?: songUri(id)
 
 /** The address a song of the OpenSubsonic server carries, the server is asked for its stream when it plays. */
 internal fun serverSongUri(songId: String): Uri =

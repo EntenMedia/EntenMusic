@@ -88,7 +88,7 @@ fun PlayerControl.icon(): ImageVector = when (this) {
     PlayerControl.EXPORT -> PlayerIcons.Export
     PlayerControl.RESET -> PlayerIcons.Reset
     PlayerControl.DELETE -> PlayerIcons.Delete
-    PlayerControl.DISLIKE -> PlayerIcons.Block
+    PlayerControl.DISLIKE -> PlayerIcons.ThumbDown
 }
 
 /** The text (string resource) that names the button of [this] control. */

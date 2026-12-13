@@ -31,3 +31,11 @@
   erst beim Hören (oder beim Öffnen von Verlauf und Ente) in die Bibliothek aufgenommen. Jetzt gleich beim Speichern.
 - **Hörverlauf:** ein Song steht im Verlauf, sobald er 10 Sekunden gespielt hat (nicht erst am Ende); seine Zeit wird
   alle 15 Sekunden nachgeführt. Die Seite liest alle 2 Sekunden neu (vorher nur beim ersten Öffnen).
+
+## 13.12.2026: Smart-Playlists aus Bibliothek und Gerät, Mag ich nicht
+
+- Neue Smart-Playlists „Bibliotheks-Mix“ und „Mix vom Gerät“; Musikdateien vom Gerät kommen dabei in die Bibliothek
+  und spielen auch aus einer Playlist.
+- „Als Playlist speichern“ auf der Bibliothek (auch für das Suchergebnis) und auf „Songs auf dem Gerät“.
+- „Mag ich nicht“ überspringt den laufenden Song erst nach 5 Sekunden; ein zweiter Tipp nimmt es zurück.
+  Das Symbol ist jetzt ein Daumen nach unten (App und Benachrichtigung), das Herz bleibt für Favoriten.

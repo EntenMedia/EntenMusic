@@ -485,6 +485,16 @@
     <string name="smart_favorites_mix_hint">50 Favoriten, bei jedem Öffnen neu gemischt.</string>
     <string name="smart_downloaded">Auf dem Gerät</string>
     <string name="smart_downloaded_hint">Songs, die du geladen hast und die ohne Netz spielen.</string>
+    <string name="smart_library_mix">Bibliotheks-Mix</string>
+    <string name="smart_library_mix_hint">50 Songs aus deiner ganzen Bibliothek, bei jedem Öffnen neu gemischt.</string>
+    <string name="smart_device_mix">Mix vom Gerät</string>
+    <string name="smart_device_mix_hint">50 Musikdateien von diesem Gerät, bei jedem Öffnen neu gemischt. Sie kommen dabei in deine Bibliothek.</string>
+    <string name="smart_device_permission">Dafür braucht die App die Erlaubnis, Audiodateien zu lesen. Gib sie unter „Songs auf dem Gerät“.</string>
+    <string name="list_save_playlist">Als Playlist speichern</string>
+    <string name="list_saved_playlist">Playlist „%1$s“ mit %2$d Songs angelegt.</string>
+    <string name="list_save_failed">Die Playlist konnte nicht angelegt werden: %1$s</string>
+    <string name="dislike_skips_soon">Mag ich nicht. Der Song wird in 5 Sekunden übersprungen, tippe noch einmal, um es zurückzunehmen.</string>
+    <string name="dislike_taken_back">Mag ich nicht zurückgenommen.</string>
     <string name="smart_empty">Dafür gibt es im Moment keine Songs.</string>
     <string name="smart_save">Als Playlist speichern</string>
     <string name="smart_saved">Playlist „%1$s“ gespeichert.</string>

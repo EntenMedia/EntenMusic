@@ -133,6 +133,13 @@ fun DeviceMusicScreen(onBack: () -> Unit) {
                     }
                     Text(stringResource(R.string.device_count, shown.size), style = MaterialTheme.typography.bodySmall)
                 }
+                if (shown.isNotEmpty()) {
+                    val saver = koinInject<de.entenmusic.library.SongListSaver>()
+                    de.entenmusic.library.SaveListButton(
+                        title = stringResource(R.string.device_title),
+                        enabled = true,
+                    ) { name -> saver.saveFiles(name, shown) }
+                }
                 LazyColumn {
                     itemsIndexed(shown, key = { _, song -> song.mediaId }) { index, song ->
                         Row(
