@@ -288,15 +288,21 @@ class YouTubeProvider internal constructor(
         query: String,
         filter: YouTubeSearchFilter,
         continuation: String? = null,
-        anonymous: Boolean = false,
+        anonymous: Boolean = true,
     ): YouTubePage<YouTubeItem> {
         if (continuation != null)
             return parser.searchPage(innerTube.continuation(Endpoint.SEARCH, continuation))
 
         // A search that finds nothing is asked again in three ways before it is believed: it was
         // seen that a session or a changed answer layout made every search come back empty
-        val first = innerTube.search(query, filter.params, anonymous)
-        val page = parser.searchPage(first)
+        // As a visitor by default: a signed-in session gets rows whose artists are not linked,
+        // so artists are missing and searches by artist fail. The session is the fallback.
+        var first = innerTube.search(query, filter.params, anonymous)
+        var page = parser.searchPage(first)
+        if (page.items.isEmpty() && anonymous) {
+            first = innerTube.search(query, filter.params, false)
+            page = parser.searchPage(first)
+        }
         if (page.items.isNotEmpty()) return page
 
         val loose = parser.anyListItems(first).filter { filter.accepts(it) }
