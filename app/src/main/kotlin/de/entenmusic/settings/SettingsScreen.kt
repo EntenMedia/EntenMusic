@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import de.entenmusic.ui.BackButton
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -125,70 +126,74 @@ fun SettingsScreen(
                 )
             }
 
-            Group(R.string.settings_section_profile, PlayerIcons.Person) {
-                Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount)
-                Entry(R.string.profiles_title, PlayerIcons.Person, onOpenProfiles)
-                Entry(R.string.home_order_entry, PlayerIcons.Sort, onOpenHomeOrder)
+            Category(R.string.cat_profile, PlayerIcons.Person) {
+                Group(R.string.settings_section_profile, PlayerIcons.Person) {
+                    Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount)
+                    Entry(R.string.profiles_title, PlayerIcons.Person, onOpenProfiles)
+                }
+                Group(R.string.settings_section_data, PlayerIcons.Cloud) {
+                    Entry(R.string.backup_title, PlayerIcons.Cloud, onOpenBackup)
+                    Entry(R.string.import_title, PlayerIcons.PlaylistAdd, onOpenImport)
+                    LibraryExportButton()
+                    de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
+                }
             }
 
-            Group(R.string.settings_section_genres, PlayerIcons.List) {
-                CustomGenresBlock()
+            Category(R.string.cat_playback, PlayerIcons.Play) {
+                Group(R.string.settings_section_playback, PlayerIcons.Play) {
+                    Entry(R.string.alarm_title, PlayerIcons.Alarm, onOpenAlarm)
+                    KeepQueueRow()
+                    PictureInPictureRow()
+                }
+                Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
+                    LyricsSettingsBlock()
+                }
+                Group(R.string.scrobble_title, PlayerIcons.Cloud) {
+                    ScrobbleSettingsBlock()
+                }
             }
 
-            Group(R.string.settings_section_playback, PlayerIcons.Play) {
-                Entry(R.string.alarm_title, PlayerIcons.Alarm, onOpenAlarm)
-                KeepQueueRow()
-                PictureInPictureRow()
+            Category(R.string.cat_design, PlayerIcons.Tune) {
+                Group(R.string.appearance_title, PlayerIcons.Tune) {
+                    AppearanceBlock()
+                }
+                Group(R.string.player_look_title, PlayerIcons.Tune) {
+                    PlayerLookBlock()
+                }
+                Group(R.string.settings_section_home, PlayerIcons.Home) {
+                    Entry(R.string.home_order_entry, PlayerIcons.Sort, onOpenHomeOrder)
+                    CustomGenresBlock()
+                }
             }
 
-            Group(R.string.appearance_title, PlayerIcons.Tune) {
-                AppearanceBlock()
+            Category(R.string.cat_ai, PlayerIcons.Similar) {
+                Group(R.string.settings_section_ente, PlayerIcons.Similar) {
+                    EnteSettingsBlock(onOpenCloudAi)
+                }
             }
 
-            Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
-                LyricsSettingsBlock()
+            Category(R.string.cat_sources, PlayerIcons.Cloud) {
+                Group(R.string.yt_settings_title, PlayerIcons.Cloud) {
+                    YouTubeSettingsBlock()
+                }
+                Group(R.string.settings_entry_sources, PlayerIcons.Cloud) {
+                    Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic)
+                }
+                Group(R.string.settings_section_connected, PlayerIcons.Home) {
+                    Entry(R.string.smarthome_title, PlayerIcons.Home, onOpenSmartHome)
+                }
             }
 
-            Group(R.string.player_look_title, PlayerIcons.Tune) {
-                PlayerLookBlock()
+            Category(R.string.cat_storage, PlayerIcons.Download) {
+                Group(R.string.download_settings_title, PlayerIcons.Download) {
+                    DownloadSettingsBlock()
+                }
+                Group(R.string.cache_title, PlayerIcons.Download) {
+                    CacheSettingsBlock()
+                }
             }
 
-            Group(R.string.download_settings_title, PlayerIcons.Download) {
-                DownloadSettingsBlock()
-            }
-
-            Group(R.string.scrobble_title, PlayerIcons.Cloud) {
-                ScrobbleSettingsBlock()
-            }
-
-            Group(R.string.yt_settings_title, PlayerIcons.Cloud) {
-                YouTubeSettingsBlock()
-            }
-
-            Group(R.string.cache_title, PlayerIcons.Download) {
-                CacheSettingsBlock()
-            }
-
-            Group(R.string.settings_section_ente, PlayerIcons.Similar) {
-                EnteSettingsBlock(onOpenCloudAi)
-            }
-
-            Group(R.string.settings_section_data, PlayerIcons.Cloud) {
-                Entry(R.string.backup_title, PlayerIcons.Cloud, onOpenBackup)
-                Entry(R.string.import_title, PlayerIcons.PlaylistAdd, onOpenImport)
-                LibraryExportButton()
-                de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
-            }
-
-            Group(R.string.settings_entry_sources, PlayerIcons.Cloud) {
-                Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic)
-            }
-
-            Group(R.string.settings_section_connected, PlayerIcons.Home) {
-                Entry(R.string.smarthome_title, PlayerIcons.Home, onOpenSmartHome)
-            }
-
-            Group(R.string.settings_section_app, PlayerIcons.Settings) {
+            Category(R.string.cat_app, PlayerIcons.Settings) {
                 Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
                 Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
             }
@@ -377,6 +382,34 @@ private fun Group(title: Int, icon: ImageVector, content: @Composable () -> Unit
             content()
             HorizontalDivider()
         }
+    }
+}
+
+/** A top-level category of the settings: its own topics are the groups inside, a little indented. */
+@Composable
+private fun Category(title: Int, icon: ImageVector, content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { open = !open }
+                .padding(vertical = 14.dp, horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(title),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            Text(if (open) "▲" else "▼", color = MaterialTheme.colorScheme.secondary)
+        }
+        if (open) Column(modifier = Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
     }
 }
 

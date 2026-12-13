@@ -767,4 +767,12 @@
     <string name="liked_empty">Noch nichts mit dem Daumen nach oben markiert. Im Song-Menü gibt es "Mag ich".</string>
     <string name="menu_like">Mag ich</string>
     <string name="menu_unlike">Mag ich entfernen</string>
+    <string name="cat_profile">Profil und Daten</string>
+    <string name="cat_playback">Wiedergabe</string>
+    <string name="cat_design">Design und Startseite</string>
+    <string name="cat_ai">KI (Ente)</string>
+    <string name="cat_sources">Quellen und Dienste</string>
+    <string name="cat_storage">Speicher und Downloads</string>
+    <string name="cat_app">App</string>
+    <string name="settings_section_home">Startseite</string>
 </resources>
