@@ -65,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.lazy.items
 import de.entenmusic.R
 import de.entenmusic.playback.PlayerConnection
 import org.koin.androidx.compose.koinViewModel
@@ -88,6 +89,7 @@ fun RemoteListScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(kind, id) { viewModel.load(kind, id) }
     val downloads = koinInject<SongDownloads>()
+    val navigator = koinInject<RemoteNavigator>()
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
     var placeIndex by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf(false) }
@@ -179,7 +181,11 @@ fun RemoteListScreen(
             if (!state.loading && state.error == null && state.songs.isEmpty()) {
                 item { Text(stringResource(R.string.remote_list_empty)) }
             }
-            itemsIndexed(state.entries, key = { index, entry -> "$index:${entry.remote.song.id}" }) { index, entry ->
+            if (kind == RemoteKind.ARTIST && state.entries.isNotEmpty()) {
+                item { Text(stringResource(R.string.artist_top_songs), style = MaterialTheme.typography.titleMedium) }
+            }
+            val shownEntries = state.songLimit?.let { state.entries.take(it) } ?: state.entries
+            itemsIndexed(shownEntries, key = { index, entry -> "$index:${entry.remote.song.id}" }) { index, entry ->
                 val remote = entry.remote
                 Row(
                     modifier = Modifier
@@ -221,6 +227,54 @@ fun RemoteListScreen(
                     }
                 }
                 HorizontalDivider()
+            }
+            if (kind == RemoteKind.ARTIST) {
+                if (state.moreSongs && state.songLimit != null) {
+                    item {
+                        TextButton(enabled = !state.loadingMore, onClick = { viewModel.showMoreSongs() }) {
+                            Text(stringResource(R.string.artist_more_songs))
+                        }
+                    }
+                }
+                if (state.albums.isNotEmpty()) {
+                    item { Text(stringResource(R.string.artist_top_albums), style = MaterialTheme.typography.titleMedium) }
+                    val shownAlbums = state.albumLimit?.let { state.albums.take(it) } ?: state.albums
+                    items(shownAlbums, key = { "album:" + it.id }) { album ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { navigator.open(RemoteKind.ALBUM, album.id, album.name.orEmpty(), album.thumbnail?.toString()) }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = album.thumbnail,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)),
+                            )
+                            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(album.name ?: album.id, maxLines = 1)
+                                Text(
+                                    listOfNotNull(album.releaseType?.name?.lowercase()?.replaceFirstChar { it.uppercase() }, album.year?.toString())
+                                        .joinToString(" - "),
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    if (state.moreAlbums && state.albumLimit != null) {
+                        item {
+                            TextButton(enabled = !state.loadingMore, onClick = { viewModel.showMoreAlbums() }) {
+                                Text(stringResource(R.string.artist_more_albums))
+                            }
+                        }
+                    }
+                }
+                if (state.loadingMore) item { Text(stringResource(R.string.home_loading)) }
             }
     }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

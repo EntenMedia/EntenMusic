@@ -22,8 +22,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -75,10 +81,24 @@ fun QueueScreen(onBack: () -> Unit) {
     val resources = LocalResources.current
     val context = LocalContext.current
     var filling by remember { mutableStateOf(false) }
+    var addEntry by remember { mutableStateOf<de.entenmusic.playback.QueueEntry?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     // The list opens at the song that plays
     LaunchedEffect(Unit) { if (state.queueIndex > 0) listState.scrollToItem((state.queueIndex - 1).coerceAtLeast(0)) }
+
+    addEntry?.let { entry ->
+        SongMenuSheet(
+            song = MenuSong(
+                entry.id,
+                entry.title,
+                entry.artist.split(", ").filter { it.isNotBlank() },
+                entry.artwork?.let { android.net.Uri.parse(it) },
+            ),
+            onDismiss = { addEntry = null },
+            directAction = de.entenmusic.playback.PlayerControl.PLAYLIST_ADD,
+        )
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -136,11 +156,20 @@ fun QueueScreen(onBack: () -> Unit) {
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            if (current) PlayerIcons.Play else PlayerIcons.MusicNote,
-                            null,
-                            tint = if (current) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))) {
+                            AsyncImage(
+                                model = entry.artwork,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (current) Icon(
+                                PlayerIcons.Play,
+                                null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(
                                 entry.title.ifBlank { entry.id },
@@ -156,6 +185,9 @@ fun QueueScreen(onBack: () -> Unit) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        IconButton(onClick = { addEntry = entry }) {
+                            Icon(PlayerIcons.PlaylistAdd, stringResource(R.string.queue_add_playlist))
                         }
                         IconButton(
                             enabled = entry.index > 0,

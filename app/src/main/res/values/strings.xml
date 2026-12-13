@@ -495,6 +495,10 @@
     <string name="list_save_failed">Die Playlist konnte nicht angelegt werden: %1$s</string>
     <string name="dislike_skips_soon">Mag ich nicht. Der Song wird in 5 Sekunden übersprungen, tippe noch einmal, um es zurückzunehmen.</string>
     <string name="dislike_taken_back">Mag ich nicht zurückgenommen.</string>
+    <string name="artist_top_songs">Top-Songs</string>
+    <string name="artist_more_songs">Mehr Songs anzeigen</string>
+    <string name="artist_top_albums">Top-Alben</string>
+    <string name="artist_more_albums">Mehr Alben anzeigen</string>
     <string name="smart_empty">Dafür gibt es im Moment keine Songs.</string>
     <string name="smart_save">Als Playlist speichern</string>
     <string name="smart_saved">Playlist „%1$s“ gespeichert.</string>
@@ -706,6 +710,7 @@
     <string name="queue_fill_failed">Auffüllen hat nicht geklappt: %1$s</string>
     <string name="queue_move_up">Nach oben</string>
     <string name="queue_move_down">Nach unten</string>
+    <string name="queue_add_playlist">Zu Playlist hinzufügen</string>
     <string name="queue_remove">Aus der Warteschlange nehmen</string>
     <string name="queue_keep">Warteschlange beim nächsten Start wiederherstellen</string>
     <string name="player_lyrics_import">Eigene Lyrics-Datei laden</string>

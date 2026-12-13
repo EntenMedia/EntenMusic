@@ -89,7 +89,7 @@ data class PlayerState(
 )
 
 /** A song of the queue, as the strip of the next songs shows it. [index] is its place in the queue. */
-data class QueueEntry(val index: Int, val id: String, val title: String, val artist: String)
+data class QueueEntry(val index: Int, val id: String, val title: String, val artist: String, val artwork: String? = null)
 
 /**
  * The screens' way to the player in [PlaybackService]. It connects while the app is in front
@@ -189,6 +189,7 @@ class PlayerConnection(private val context: Context) {
                 item.mediaId,
                 item.mediaMetadata.title?.toString().orEmpty(),
                 item.mediaMetadata.artist?.toString().orEmpty(),
+                item.mediaMetadata.artworkUri?.toString(),
             )
         }
     }

@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.knighthat.kreate3.database.model.Album
+import me.knighthat.kreate3.provider.youtube.YouTubeItem
 import me.knighthat.kreate3.database.repository.RemoteSong
 import me.knighthat.kreate3.provider.youtube.PlaylistPrivacy
 import me.knighthat.kreate3.provider.youtube.YouTubeProvider
@@ -50,6 +52,15 @@ data class RemoteListState(
     val privacy: PlaylistPrivacy? = null,
     val name: String? = null,
     val message: String? = null,
+    /** How many songs show, `null` for all; an artist's page starts with the top five. */
+    val songLimit: Int? = null,
+    /** Whether the artist has more songs than are loaded. */
+    val moreSongs: Boolean = false,
+    /** The albums, singles and EPs of an artist, the top ones first. */
+    val albums: List<Album> = emptyList(),
+    val albumLimit: Int? = null,
+    val moreAlbums: Boolean = false,
+    val loadingMore: Boolean = false,
 ) {
     val songs: List<RemoteSong> get() = entries.map { it.remote }
 }
@@ -68,6 +79,9 @@ class RemoteListViewModel(
 
     // The id of the album's playlist, which is what saving an album needs
     private var albumPlaylistId: String? = null
+
+    // The playlist of all the songs of the artist, for "show more"
+    private var artistSongsPlaylist: String? = null
 
     fun load(kind: RemoteKind, id: String) {
         val key = kind.name + ":" + id
@@ -89,10 +103,23 @@ class RemoteListViewModel(
                             saved = if (page?.playlistId != null) page.saved else null,
                         )
                     }
-                    RemoteKind.ARTIST -> RemoteListState(
-                        loading = false,
-                        entries = youTube.artistPage(id)?.topSongs.orEmpty().map { RemoteEntry(it) },
-                    )
+                    RemoteKind.ARTIST -> {
+                        val page = youTube.artistPage(id)
+                        artistSongsPlaylist = page?.songsPlaylistId
+                        val albums = page?.sections.orEmpty().flatMap { it.items }
+                            .filterIsInstance<YouTubeItem.AlbumItem>().map { it.album }.distinctBy { it.id }
+                        RemoteListState(
+                            loading = false,
+                            entries = page?.topSongs.orEmpty().map { RemoteEntry(it) },
+                            description = page?.description,
+                            songLimit = TOP_SHOWN,
+                            moreSongs = page?.songsPlaylistId != null,
+                            albums = albums,
+                            albumLimit = TOP_SHOWN,
+                            // An artist's row of albums is often cut short, the whole discography is asked for
+                            moreAlbums = albums.isNotEmpty(),
+                        )
+                    }
                     RemoteKind.PLAYLIST -> loadPlaylist(id)
                 }
             } catch (e: CancellationException) {
@@ -100,6 +127,49 @@ class RemoteListViewModel(
             } catch (e: Exception) {
                 loaded = null
                 _state.value = RemoteListState(loading = false, error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Shows all songs of the artist: the whole list of songs is loaded the first time. */
+    fun showMoreSongs() {
+        val playlistId = artistSongsPlaylist
+        if (playlistId == null || _state.value.loadingMore) return
+        _state.value = _state.value.copy(loadingMore = true)
+        viewModelScope.launch {
+            try {
+                val all = loadPlaylist(playlistId).entries
+                _state.value = _state.value.copy(
+                    entries = all.ifEmpty { _state.value.entries },
+                    songLimit = null,
+                    moreSongs = false,
+                    loadingMore = false,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loadingMore = false, error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Shows the whole discography: albums, singles and EPs. */
+    fun showMoreAlbums() {
+        if (_state.value.loadingMore) return
+        _state.value = _state.value.copy(loadingMore = true)
+        viewModelScope.launch {
+            try {
+                val all = youTube.albumsOf(id)
+                _state.value = _state.value.copy(
+                    albums = all.ifEmpty { _state.value.albums },
+                    albumLimit = null,
+                    moreAlbums = false,
+                    loadingMore = false,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loadingMore = false, error = e.message ?: e.javaClass.simpleName)
             }
         }
     }
@@ -254,6 +324,7 @@ class RemoteListViewModel(
     )
 
     private companion object {
+        const val TOP_SHOWN = 5
         const val MAX_PAGES = 50
     }
 }

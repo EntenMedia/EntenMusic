@@ -141,7 +141,8 @@ class ListenBrainzScrobbler(
                 val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
                 val valid = json?.get("valid")?.toString() == "true"
                 val name = json?.get("user_name")?.toString()?.trim('"')
-                if (valid) "Token gültig${name?.let { ", Konto $it" }.orEmpty()}." else "Der Token ist ungültig."
+                (if (valid) "Token gültig${name?.let { ", Konto $it" }.orEmpty()}." else "Der Token ist ungültig.") +
+                    lastResult().let { if (it.isBlank()) "" else "\n$it" }
             }
         } catch (e: CancellationException) {
             throw e
@@ -169,22 +170,36 @@ class ListenBrainzScrobbler(
             try {
                 client.newCall(request).execute().use { response ->
                     when {
-                        response.isSuccessful -> save(emptyList())
+                        response.isSuccessful -> {
+                            save(emptyList())
+                            lastResult("Zuletzt gesendet: ${waiting.size} Titel, ok.")
+                        }
                         // The token is wrong or the listens are refused: sending them again would not help
                         response.code in 400..499 && response.code != 429 -> {
-                            DebugLog.w("Scrobble", "refused ${response.code}") // DEBUGLOG-TEMP
+                            val detail = response.body.string().orEmpty().take(200)
+                            DebugLog.w("Scrobble", "refused ${response.code} $detail") // DEBUGLOG-TEMP
+                            lastResult("Zuletzt abgelehnt: ${response.code} $detail")
                             save(emptyList())
                         }
-                        else -> DebugLog.w("Scrobble", "will retry, ${response.code}") // DEBUGLOG-TEMP
+                        else -> {
+                            DebugLog.w("Scrobble", "will retry, ${response.code}") // DEBUGLOG-TEMP
+                            lastResult("Zuletzt: Server meldet ${response.code}, es wird erneut versucht.")
+                        }
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 DebugLog.w("Scrobble", "waiting: ${e.javaClass.simpleName}") // DEBUGLOG-TEMP
+                lastResult("Zuletzt nicht erreichbar: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }
+
+    private fun lastResult(text: String) = store.edit { putString("last", text) }
+
+    /** What the last attempt to send listens ended in, empty when none was made. */
+    fun lastResult(): String = store.getString("last", "").orEmpty()
 
     private fun pending(): List<JsonObject> =
         runCatching {

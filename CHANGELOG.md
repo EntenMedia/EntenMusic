@@ -39,3 +39,5 @@
 - „Als Playlist speichern“ auf der Bibliothek (auch für das Suchergebnis) und auf „Songs auf dem Gerät“.
 - „Mag ich nicht“ überspringt den laufenden Song erst nach 5 Sekunden; ein zweiter Tipp nimmt es zurück.
   Das Symbol ist jetzt ein Daumen nach unten (App und Benachrichtigung), das Herz bleibt für Favoriten.
+
+- Künstlerseite: 5 Top-Songs und 5 Top-Alben mit "Mehr anzeigen"; Warteschlange mit Covern und "Zu Playlist hinzufügen"; Scrobbling zeigt die Antwort des Servers im Test.
