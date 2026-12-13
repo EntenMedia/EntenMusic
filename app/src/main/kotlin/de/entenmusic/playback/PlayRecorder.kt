@@ -62,7 +62,7 @@ class PlayRecorder(
     private suspend fun continuesLast(songId: String): Boolean {
         if (lastSong != songId || lastId == null) return false
         if (System.currentTimeMillis() - lastAt > RESUME_WINDOW_MILLIS) return false
-        val duration = runCatching { userSongs.find(songId).first().duration?.inWholeMilliseconds }.getOrNull()
+        val duration = runCatching { userSongs.find(songId).first()?.duration?.inWholeMilliseconds }.getOrNull()
         return duration == null || lastTotal < duration * 85 / 100
     }
 
