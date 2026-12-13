@@ -43,37 +43,42 @@ import java.time.format.FormatStyle
 fun SaveListButton(title: String, enabled: Boolean, make: suspend (name: String) -> Int) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var savedCount by remember { mutableStateOf<Int?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
     val day = remember { LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }
     val name = "$title, $day"
-    val context = androidx.compose.ui.platform.LocalContext.current
     Column {
         OutlinedButton(
             enabled = enabled && !busy,
             onClick = {
                 busy = true
-                message = null
+                savedCount = null
+                failure = null
                 scope.launch {
                     try {
                         val count = make(name)
-                        failed = false
-                        message = context.getString(R.string.list_saved_playlist, name, count)
+                        savedCount = count
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        failed = true
-                        message = e.message ?: e.javaClass.simpleName
+                        failure = e.message ?: e.javaClass.simpleName
                     }
                     busy = false
                 }
             },
         ) { Text(stringResource(R.string.list_save_playlist)) }
-        message?.let {
+        savedCount?.let {
             Text(
-                it,
+                stringResource(R.string.list_saved_playlist, name, it),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+        failure?.let {
+            Text(
+                stringResource(R.string.list_save_failed, it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
             )
         }
     }
