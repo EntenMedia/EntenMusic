@@ -73,8 +73,6 @@ data class EnteState(
     val model: ModelStatus = ModelStatus.UNAVAILABLE,
     /** The recap on show, `null` when none is. */
     val recap: ListeningRecap? = null,
-    /** `true` when the model runs on a server: its answers cost mobile data. */
-    val modelOnline: Boolean = false,
     val wishWorking: Boolean = false,
     /** What the Ente said to the last wish, and the songs she found. */
     val wishReply: String? = null,
@@ -144,7 +142,7 @@ class EnteViewModel(
     /** Asks again which model there is, the settings may have changed since. */
     fun refreshModel() {
         viewModelScope.launch {
-            _state.value = _state.value.copy(model = model.status(), modelOnline = model.isOnline())
+            _state.value = _state.value.copy(model = model.status())
         }
     }
 
