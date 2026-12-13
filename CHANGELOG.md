@@ -41,3 +41,5 @@
   Das Symbol ist jetzt ein Daumen nach unten (App und Benachrichtigung), das Herz bleibt für Favoriten.
 
 - Künstlerseite: 5 Top-Songs und 5 Top-Alben mit "Mehr anzeigen"; Warteschlange mit Covern und "Zu Playlist hinzufügen"; Scrobbling zeigt die Antwort des Servers im Test.
+
+- 14.12.: Ente mit bis zu 50 Titeln, Playlist daraus und Spracheingabe (auch in der Suche und auf der Startseite); Verlauf zählt Pause und Weiterhören als einen Eintrag; Songtext mit Versatz-Knöpfen; Playlist aus Künstler- und Albumseite; Scrobble-Token wird beim Start sicher gelesen; Lautstärke-Verstärkung bis 300 % im Tempo-Dialog; "Mag ich" als eigene Liste; Startseite mit Neue Alben und Angesagte Songs; Einstellungen in Oberkategorien.
