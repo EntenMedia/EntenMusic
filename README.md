@@ -23,4 +23,6 @@ die vier Secrets stehen im Kopf der Datei.
 - `docs/ARCHITECTURE.md`: Module und Entscheidungen
 - `docs/KREATE_INTEGRATION.md`: was aus Kreate kam, was nicht, offene Punkte
 - `docs/FEATURE_STATUS.md`: Funktionsstand
+- `docs/AI_ARCHITECTURE.md`: KI (Gemini), Modelle, KI-Modus, Schlüssel
+- `CHANGELOG.md`: Änderungen
 - `NOTICE.md`: Herkunft und Lizenz (GPL-3.0-or-later)

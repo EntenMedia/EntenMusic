@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
+import de.entenmusic.ai.AiMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -50,19 +54,20 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
- * The online model of the Ente (Google's Gemini API): off by default, with the user's own key and
- * the choice to use it only on Wi-Fi. See [GeminiCloudModel] for what leaves the phone.
+ * The online model of the Ente (Google's Gemini API): off by default, with the user's own key, the "KI-Modus" and
+ * the choice to use it only on Wi-Fi. See [GeminiService] for what leaves the phone.
  */
 @Composable
 fun CloudAiScreen(onBack: () -> Unit) {
     val settings = koinInject<CloudAiSettings>()
-    val model = koinInject<GeminiCloudModel>()
+    val model = koinInject<GeminiService>()
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(settings.enabled) }
     var key by remember { mutableStateOf(settings.apiKey) }
-    var modelName by remember { mutableStateOf(settings.model) }
+    var mode by remember { mutableStateOf(settings.mode) }
     var wifiOnly by remember { mutableStateOf(settings.wifiOnly) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<GeminiException?>(null) }
+    var tested by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -103,40 +108,68 @@ fun CloudAiScreen(onBack: () -> Unit) {
                 onValueChange = {
                     key = it
                     settings.apiKey = it
-                    result = null
+                    tested = false
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 label = { Text(stringResource(R.string.cloudai_key)) },
             )
-            OutlinedTextField(
-                value = modelName,
-                onValueChange = {
-                    modelName = it
-                    settings.model = it
-                    result = null
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.cloudai_model)) },
+            Text(
+                stringResource(R.string.cloudai_key_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(stringResource(R.string.cloudai_mode_title), style = MaterialTheme.typography.titleMedium)
+            AiMode.entries.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = mode == option, role = Role.RadioButton) {
+                            mode = option
+                            settings.mode = option
+                            tested = false
+                        },
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RadioButton(selected = mode == option, onClick = null)
+                    Column {
+                        Text(stringResource(aiModeTitle(option)))
+                        Text(
+                            stringResource(aiModeNote(option)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             Button(
                 enabled = !testing && key.isNotBlank(),
                 onClick = {
                     testing = true
                     scope.launch {
-                        result = model.test() ?: "OK"
+                        result = model.test()
+                        tested = true
                         testing = false
                     }
                 },
             ) { Text(stringResource(R.string.cloudai_test)) }
-            result?.let {
-                Text(
-                    if (it == "OK") stringResource(R.string.cloudai_test_ok)
-                    else stringResource(R.string.cloudai_test_failed, it),
-                    color = if (it == "OK") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                )
+            if (testing) Text(stringResource(R.string.cloudai_test_running), style = MaterialTheme.typography.bodySmall)
+            if (tested) {
+                val error = result
+                if (error == null) {
+                    Text(stringResource(R.string.cloudai_test_ok), color = MaterialTheme.colorScheme.tertiary)
+                } else {
+                    Text(stringResource(aiErrorText(error.kind)), color = MaterialTheme.colorScheme.error)
+                    error.detail?.let {
+                        Text(
+                            stringResource(R.string.cloudai_test_failed, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

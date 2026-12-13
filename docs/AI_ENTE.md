@@ -40,15 +40,12 @@ Gleicher-Künstler-Quelle mit Künstlerseite statt Suche, Stufe 3 (Online). Die 
 (`EnteScreen`) ist gebaut, aber nur kompiliert und nicht auf einem Gerät gesehen. Radio wird nicht
 aufgezeichnet und fließt deshalb nicht in Statistik und Empfehlungen ein.
 
-## Gerätemodell (ersetzt Stufe 2)
+## Sprachmodell
 
-„Frag die Ente“ nutzt das Modell, das Android selbst mitbringt (Gemini Nano über AICore, ML Kit GenAI
-Prompt API `genai-prompt:1.0.0-beta4`). Die App erkennt per `checkStatus()`, ob es da ist, lädt es bei
-Bedarf und zeigt den Bereich sonst gar nicht. Ein Wunsch wird zu Suchanfragen bei YouTube Music, die
-Ente antwortet kurz dazu. Grenzen: Beta-Bibliothek, nur Geräte mit AICore (vor allem neuere
-Pixel- und Galaxy-Modelle), etwa 4000 Token Eingabe, Kontingent pro App, **minSdk 26**. Das Modell
-ist nicht auf einem Gerät ausprobiert, nur Prompt-Bau und Aufbereitung der Antwort laufen als Tests in CI.
-Ohne Modell fällt die Antwort auf einen festen Text zurück (`fallbackReply`).
+Seit 13.12.2026 ist Googles Gemini-API die einzige KI, das Gerätemodell (Gemini Nano) ist entfernt.
+Alles dazu in `docs/AI_ARCHITECTURE.md`. „Frag die Ente“ wandelt einen Wunsch in Suchanfragen bei
+YouTube Music um und die Ente antwortet kurz; ohne Schlüssel oder bei einem Fehler wird der Wunsch
+so gesucht, wie er geschrieben wurde, mit einem festen Text (`fallbackReply`).
 
 ## Rückblick (Slideshow)
 
@@ -63,25 +60,7 @@ Hörhistorie reicht (bis zu 10 Jahre). Monat sind 30 und Jahr 365 Tage rückwär
 Kalendermonate oder -jahre. Rechnung und Seitenauswahl sind getestet, das Aussehen nicht auf einem
 Gerät. Kein Teilen als Bild, keine Musik zur Show.
 
-## Online-Stufe (Stufe 3)
+## Online-Stufe (Gemini)
 
-Hat das Gerät kein eigenes Modell (Gemini Nano), kann die Ente stattdessen Googles Gemini-API im
-Internet fragen (`GeminiCloudModel`, `FallbackLanguageModel`). Regeln:
-- **Standardmäßig aus.** Der Nutzer schaltet sie unter „Profil und Einstellungen › Online-KI (Gemini)“
-  ein und trägt **seinen eigenen API-Schlüssel** ein (im Quelltext steht keiner). Der Schlüssel liegt
-  nur auf dem Gerät und ist nicht im Backup.
-- **Nur im WLAN** ist vorgewählt (Schalter), damit kein Mobilfunk-Datenvolumen verbraucht wird.
-- **Reihenfolge:** erst das Gerätemodell, nur wenn das fehlt die Online-KI, sonst die festen Regeln.
-- **Was das Gerät verlässt:** der Wunsch und die Titel der dazu gefundenen Songs gehen an Google.
-  Die Hörhistorie selbst wird nicht gesendet. In der Ente steht dann ein Hinweis „läuft online“.
-- **Modell:** Voreinstellung `gemini-3.5-flash-lite`; Google ersetzt Modelle alle paar Monate, deshalb
-  ist der Name einstellbar. Ob und wie viel kostenlos nutzbar ist, bestimmt Google (AI Studio zeigt es).
-- **Getestet:** Anfrage- und Antwortformat und die Reihenfolge der Modelle laufen als Tests in CI;
-  **ein echter Aufruf bei Google ist nicht getestet** (kein Schlüssel hier), ebenso nichts auf einem Gerät.
-
-## Avatar
-
-Der Avatar der KI-Ente ist eine gelbe Gummiente mit Brille, Kopfhörern, Fliege und einem Buch
-„Music: Rock, Pop, Techno, Eurodance“ (vom Nutzer geliefert). Die Datei liegt in
-`app/src/main/res/drawable-nodpi/ente_avatar.jpg` und wird oben im KI-Ente-Bildschirm angezeigt (64 dp). Sie dient auch als Vorlage für das
-Maskottchen, ein Launcher-Symbol daraus ist noch offen.
+Siehe `docs/AI_ARCHITECTURE.md` (Modelle, KI-Modus, Schlüssel, Fehler). Standardmäßig aus, eigener
+Schlüssel, nur WLAN voreingestellt, der Wunsch und die Titel der gefundenen Songs gehen an Google.

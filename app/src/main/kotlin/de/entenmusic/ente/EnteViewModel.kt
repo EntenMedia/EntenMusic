@@ -19,6 +19,7 @@ package de.entenmusic.ente
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.entenmusic.ai.AiTask
 import de.entenmusic.ai.AutoPeriod
 import kotlinx.coroutines.withTimeout
 import de.entenmusic.ai.TasteProfile
@@ -28,6 +29,7 @@ import de.entenmusic.ai.Recommender
 import de.entenmusic.ai.EntePrompts
 import de.entenmusic.ai.Candidate
 import de.entenmusic.ai.AutoPlaylist
+import de.entenmusic.ai.AiTask
 import de.entenmusic.ai.AutoPlaylistBuilder
 import de.entenmusic.ai.AutoVariant
 import de.entenmusic.ai.Discoverer
@@ -70,7 +72,6 @@ data class EnteState(
     val working: String? = null,
     val notice: EnteNotice? = null,
     val model: ModelStatus = ModelStatus.UNAVAILABLE,
-    val modelDownloading: Boolean = false,
     /** The recap on show, `null` when none is. */
     val recap: ListeningRecap? = null,
     /** `true` when the model runs on a server: its answers cost mobile data. */
@@ -81,6 +82,8 @@ data class EnteState(
     val wishTracks: List<Track> = emptyList(),
     /** `true` when the last wish was answered without the model, because it failed. */
     val wishWithoutModel: Boolean = false,
+    /** Why Gemini failed on the last wish, `null` when it did not (or failed in a way with no advice). */
+    val wishModelError: AiErrorKind? = null,
 )
 
 /** A best-of list of the last [days] days, [tracks] the most played first. */
@@ -190,26 +193,6 @@ class EnteViewModel(
         }
     }
 
-    /** Loads Gemini Nano through the system, which asks nothing of the app but waiting. */
-    fun downloadModel() {
-        if (_state.value.modelDownloading) return
-        _state.value = _state.value.copy(modelDownloading = true)
-        viewModelScope.launch {
-            try {
-                model.download().collect { step ->
-                    if (step is ModelDownload.Failed) {
-                        _state.value = _state.value.copy(notice = EnteNotice.Failed(step.reason))
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(notice = EnteNotice.Failed(e.message))
-            }
-            _state.value = _state.value.copy(modelDownloading = false, model = model.status())
-        }
-    }
-
     /**
      * A wish in the user's own words. The model turns it into search terms, the songs found are
      * ranked by the same rules as every recommendation, and the model words the reply. When the
@@ -218,16 +201,18 @@ class EnteViewModel(
     fun wish(text: String) {
         val wish = text.trim().take(EntePrompts.MAX_WISH_CHARS)
         if (wish.isEmpty() || _state.value.wishWorking) return
-        _state.value = _state.value.copy(wishWorking = true, wishReply = null, wishTracks = emptyList())
+        _state.value = _state.value.copy(wishWorking = true, wishReply = null, wishTracks = emptyList(), wishModelError = null)
         viewModelScope.launch {
             guarded {
                 var modelFailed = false
+                var modelError: AiErrorKind? = null
                 val terms = try {
-                    EntePrompts.queries(withTimeout(MODEL_TIMEOUT_MS) { model.generate(EntePrompts.wishPrompt(wish)) })
+                    EntePrompts.queries(withTimeout(MODEL_TIMEOUT_MS) { model.generate(EntePrompts.wishPrompt(wish), AiTask.NATURAL_LANGUAGE_SEARCH) })
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     modelFailed = true
+                    modelError = (e as? GeminiException)?.kind
                     emptyList()
                 }.ifEmpty { listOf(wish) }
 
@@ -254,17 +239,19 @@ class EnteViewModel(
                 }
 
                 val said = if (ranked.isEmpty() || modelFailed) null else try {
-                    EntePrompts.reply(withTimeout(MODEL_TIMEOUT_MS) { model.generate(EntePrompts.replyPrompt(wish, ranked)) })
+                    EntePrompts.reply(withTimeout(MODEL_TIMEOUT_MS) { model.generate(EntePrompts.replyPrompt(wish, ranked), AiTask.SHORT_SUMMARY) })
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
                     modelFailed = true
+                    modelError = (e as? GeminiException)?.kind
                     null
                 }
                 _state.value = _state.value.copy(
                     wishReply = said ?: EntePrompts.fallbackReply(wish, ranked),
                     wishTracks = ranked,
                     wishWithoutModel = modelFailed,
+                    wishModelError = modelError,
                 )
             }
             _state.value = _state.value.copy(wishWorking = false)

@@ -17,65 +17,18 @@
  */
 package de.entenmusic.ente
 
-import com.google.mlkit.genai.common.DownloadStatus
-import com.google.mlkit.genai.common.FeatureStatus
-import com.google.mlkit.genai.prompt.Generation
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import de.entenmusic.ai.AiTask
 
-/** Whether the phone has a language model the Ente can use. */
-enum class ModelStatus { UNAVAILABLE, DOWNLOADABLE, DOWNLOADING, AVAILABLE }
-
-sealed interface ModelDownload {
-    data object Running : ModelDownload
-    data object Done : ModelDownload
-    data class Failed(val reason: String?) : ModelDownload
-}
-
-/** A language model the Ente can use: the phone's own, or the online one when the user allowed it. */
-interface EnteLanguageModel {
-    suspend fun status(): ModelStatus
-    fun download(): Flow<ModelDownload>
-
-    /** Whether the model runs on a server (the answer then costs mobile data and leaves the phone). */
-    suspend fun isOnline(): Boolean = false
-
-    /** The model's answer, `null` when there is none. @throws Exception when the model fails */
-    suspend fun generate(prompt: String): String?
-}
+/** Whether the Ente has a language model right now. */
+enum class ModelStatus { UNAVAILABLE, AVAILABLE }
 
 /**
- * Gemini Nano through Android's AICore (ML Kit GenAI Prompt API, in beta). Only some phones have
- * it, [status] says whether this one does. The model belongs to the system, the app has no
- * copy of it.
+ * The language model of the Ente: Google's Gemini API ([GeminiService]) and nothing else. There is no
+ * on-device model and no second provider to fall back to; without a model the Ente keeps to her rules.
  */
-class GeminiNanoModel : EnteLanguageModel {
+interface EnteLanguageModel {
+    suspend fun status(): ModelStatus
 
-    private val client by lazy { Generation.getClient() }
-
-    override suspend fun status(): ModelStatus = try {
-        when (client.checkStatus()) {
-            FeatureStatus.AVAILABLE -> ModelStatus.AVAILABLE
-            FeatureStatus.DOWNLOADABLE -> ModelStatus.DOWNLOADABLE
-            FeatureStatus.DOWNLOADING -> ModelStatus.DOWNLOADING
-            else -> ModelStatus.UNAVAILABLE
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        // No AICore, an unlocked phone, or a setup that isn't finished: no model
-        ModelStatus.UNAVAILABLE
-    }
-
-    override fun download(): Flow<ModelDownload> = client.download().map { status ->
-        when (status) {
-            is DownloadStatus.DownloadCompleted -> ModelDownload.Done
-            is DownloadStatus.DownloadFailed -> ModelDownload.Failed(status.e.message)
-            else -> ModelDownload.Running
-        }
-    }
-
-    override suspend fun generate(prompt: String): String? =
-        client.generateContent(prompt).candidates.firstOrNull()?.text
+    /** The model's answer, null when there is none. [task] picks the model. @throws GeminiException when Gemini refuses */
+    suspend fun generate(prompt: String, task: AiTask, json: Boolean = false): String?
 }

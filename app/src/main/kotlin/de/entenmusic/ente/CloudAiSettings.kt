@@ -19,11 +19,12 @@ package de.entenmusic.ente
 
 import android.content.Context
 import androidx.core.content.edit
+import de.entenmusic.ai.AiMode
 
 /**
- * What the user decided about the online model (Google's Gemini API), in a small file of its own.
- * It is kept out of the backup, the key never leaves the device. The model is off until the user
- * turns it on and enters a key.
+ * What the user decided about the AI (Google's Gemini API), in a small file of its own. It is kept
+ * out of the backup, the key never leaves the device and is never part of the source or the APK.
+ * The AI is off until the user turns it on and enters a key.
  */
 class CloudAiSettings(context: Context) {
 
@@ -37,17 +38,13 @@ class CloudAiSettings(context: Context) {
         get() = store.getString("key", "").orEmpty()
         set(value) = store.edit { putString("key", value.trim()) }
 
-    /** The name of the model, Google replaces its models every few months, so the user can change it. */
-    var model: String
-        get() = store.getString("model", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL
-        set(value) = store.edit { putString("model", value.trim()) }
+    /** The "KI-Modus": which of the two Gemini models a task gets, see [de.entenmusic.ai.getModelForTask]. */
+    var mode: AiMode
+        get() = AiMode.fromName(store.getString("mode", null))
+        set(value) = store.edit { putString("mode", value.name) }
 
-    /** Only use the online model on a network that is not metered (Wi-Fi), to spare the mobile data. */
+    /** Only use the AI on a network that is not metered (Wi-Fi), to spare the mobile data. */
     var wifiOnly: Boolean
         get() = store.getBoolean("wifi_only", true)
         set(value) = store.edit { putBoolean("wifi_only", value) }
-
-    companion object {
-        const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
-    }
 }

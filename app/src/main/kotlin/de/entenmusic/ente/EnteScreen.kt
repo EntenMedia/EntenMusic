@@ -123,45 +123,39 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
             item { Text(stringResource(R.string.ente_stage_note), style = MaterialTheme.typography.bodySmall) }
             state.notice?.let { notice -> item { NoticeRow(notice, viewModel::noticeShown, viewModel::showRecap) } }
 
-            // Only a phone with a language model gets this, the others see nothing of it
+            // The wish works with Gemini only; without a key the section says where to set it up
             item { Text(stringResource(R.string.ente_settings_moved), style = MaterialTheme.typography.bodySmall) }
-            if (state.model != ModelStatus.UNAVAILABLE) {
-                item { SectionTitle(R.string.ente_ask_title) }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.ente_ask_note), style = MaterialTheme.typography.bodySmall)
-                        if (state.modelOnline) {
-                            Text(stringResource(R.string.ente_model_online), style = MaterialTheme.typography.bodySmall)
-                        }
-                        when {
-                            state.model == ModelStatus.AVAILABLE -> {
-                                var wish by rememberSaveable { mutableStateOf("") }
-                                OutlinedTextField(
-                                    value = wish,
-                                    onValueChange = { wish = it.take(EntePrompts.MAX_WISH_CHARS) },
-                                    label = { Text(stringResource(R.string.ente_ask_hint)) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Button(
-                                    enabled = wish.isNotBlank() && !state.wishWorking,
-                                    onClick = { viewModel.wish(wish) },
-                                ) { Text(stringResource(R.string.ente_ask_button)) }
-                            }
-
-                            state.modelDownloading || state.model == ModelStatus.DOWNLOADING ->
-                                Text(stringResource(R.string.ente_model_downloading))
-
-                            else -> Button(onClick = viewModel::downloadModel) {
-                                Text(stringResource(R.string.ente_model_download))
-                            }
-                        }
-                        if (state.wishWorking) Text(stringResource(R.string.ente_loading))
-                        state.wishReply?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
-                        if (state.wishWithoutModel) {
-                            Text(stringResource(R.string.ente_model_failed), style = MaterialTheme.typography.bodySmall)
-                        }
+            item { SectionTitle(R.string.ente_ask_title) }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.ente_ask_note), style = MaterialTheme.typography.bodySmall)
+                    if (state.model == ModelStatus.AVAILABLE) {
+                        Text(stringResource(R.string.ente_model_online), style = MaterialTheme.typography.bodySmall)
+                        var wish by rememberSaveable { mutableStateOf("") }
+                        OutlinedTextField(
+                            value = wish,
+                            onValueChange = { wish = it.take(EntePrompts.MAX_WISH_CHARS) },
+                            label = { Text(stringResource(R.string.ente_ask_hint)) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(
+                            enabled = wish.isNotBlank() && !state.wishWorking,
+                            onClick = { viewModel.wish(wish) },
+                        ) { Text(stringResource(R.string.ente_ask_button)) }
+                    } else {
+                        Text(stringResource(R.string.ente_model_setup), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (state.wishWorking) Text(stringResource(R.string.ente_loading))
+                    state.wishReply?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
+                    if (state.wishWithoutModel) {
+                        Text(
+                            state.wishModelError?.let { stringResource(aiErrorText(it)) }
+                                ?: stringResource(R.string.ente_model_failed),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
+            }
                 itemsIndexed(state.wishTracks, key = { _, track -> "wish-" + track.id }) { index, track ->
                     Row(
                         modifier = Modifier
@@ -180,7 +174,6 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
                         }
                     }
                 }
-            }
 
             item { SectionTitle(R.string.ente_stats_title) }
             item {
