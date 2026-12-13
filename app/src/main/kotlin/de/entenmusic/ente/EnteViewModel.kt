@@ -19,7 +19,6 @@ package de.entenmusic.ente
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import de.entenmusic.ai.AiTask
 import de.entenmusic.ai.AutoPeriod
 import kotlinx.coroutines.withTimeout
 import de.entenmusic.ai.TasteProfile
