@@ -52,6 +52,26 @@ internal class YouTubeParser(private val uri: (String) -> Uri?) {
         return queueSong(wrapper)?.let { SongItem(it.first, it.second) }
     }
 
+    /**
+     * Artists a row names without a link (a signed-in session gets such rows): the first part
+     * between the bullets that is not a kind label, an album, a length or a play count. They get
+     * an id made of the name, so the song is still matched by artist.
+     */
+    private fun unlinkedArtists(details: List<Run>): List<Artist> {
+        val parts = mutableListOf<MutableList<Run>>(mutableListOf())
+        for (run in details) if (run.text.trim() == "•") parts += mutableListOf<Run>() else parts.last() += run
+        val kinds = setOf("song", "video", "single", "ep", "album", "titel", "musikvideo")
+        val part = parts.firstOrNull { segment ->
+            val text = segment.joinToString("") { it.text }.trim()
+            text.isNotEmpty() && segment.none { it.isAlbum } && text.lowercase() !in kinds &&
+                parseDuration(text) == null && !text.first().isDigit()
+        } ?: return emptyList()
+        return part.map { it.text }.joinToString("").split(Regex("\\s*(?:,|&|\\band\\b|\\bund\\b)\\s*"))
+            .map { it.trim() }.filter { it.isNotEmpty() }
+            .map { Artist("name:$it", Origin.YOUTUBE, it) }
+            .distinctBy { it.id }
+    }
+
     /** A row of a list, like a search result or a song of an album. */
     private fun listItem(renderer: JsonObject): YouTubeItem? {
         val columns = renderer["flexColumns"].asArray.orEmpty().map {
@@ -196,6 +216,7 @@ internal class YouTubeParser(private val uri: (String) -> Uri?) {
         val artists = details.filter { it.isArtist }
             .map { Artist(it.browse!!.browseId, Origin.YOUTUBE, it.text) }
             .distinctBy { it.id }
+            .ifEmpty { unlinkedArtists(details) }
         val albumRun = details.firstOrNull { it.isAlbum }
         val album = albumRun?.browse?.browseId?.let { albumId ->
             Album(
