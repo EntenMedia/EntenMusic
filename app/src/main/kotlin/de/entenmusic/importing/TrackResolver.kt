@@ -72,6 +72,7 @@ class TrackResolver(
         val loose = TrackMatcher.bestLoose(wanted, seen.values.mapNotNull { it.toTrack() })
         val song = loose?.let { seen[it.id] }
         DebugLog.i("Resolve", "${wanted.title} / ${wanted.artists}: ${if (song != null) "loose match ${song.song.name}" else "not found, ${seen.size} candidates"}") // DEBUGLOG-TEMP
+        if (song == null) DebugLog.i("Resolve", "  candidates: " + seen.values.take(6).joinToString { c -> "${c.song.name} / ${c.artists.map { it.name }} / ${c.song.duration?.inWholeSeconds}s" } + " wanted ${wanted.durationSeconds}s") // DEBUGLOG-TEMP
         if (song != null) store.store(song)
         return song
     }
@@ -219,7 +220,7 @@ class TrackResolver(
             val title = wanted.title
             val cleanTitle = clean(title)
             val artists = wanted.artists.joinToString(" ")
-            return listOf("$title $artist", "$cleanTitle $artist", "$cleanTitle $artists")
+            return listOf("$title $artist", "$cleanTitle $artist", "$cleanTitle $artists", cleanTitle, "$artist $cleanTitle")
                 .map { it.trim().replace(Regex("\\s+"), " ") }
                 .filter { it.isNotBlank() }
                 .distinct()

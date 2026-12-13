@@ -82,14 +82,14 @@ class TrackMatcherTest {
     }
 
     @Test
-    fun `a far length rules a song out and a close one wins`() {
+    fun `a far length only ranks lower and a close one wins`() {
         val candidates = listOf(
             track("long", "Song", "Band", seconds = 400),
             track("near", "Song", "Band", seconds = 205),
             track("exact", "Song", "Band", seconds = 200),
         )
         assertEquals("exact", TrackMatcher.best(want("Song", "Band", seconds = 200), candidates)?.id)
-        assertNull(TrackMatcher.best(want("Song", "Band", seconds = 100), candidates.take(1)))
+        assertEquals("long", TrackMatcher.best(want("Song", "Band", seconds = 100), candidates.take(1))?.id)
     }
 
     @Test
@@ -120,7 +120,7 @@ class TrackMatcherTest {
         val candidates = listOf(
             track("a", "Song (Live)", "Band"),
             track("b", "Song", "Somebody Else"),
-            track("c", "Song", "Band", seconds = 400),
+            track("c", "Song (Karaoke)", "Band", seconds = 400),
         )
         assertNull(TrackMatcher.bestLoose(want("Song", "Band", seconds = 200), candidates))
     }

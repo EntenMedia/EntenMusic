@@ -68,8 +68,10 @@ object TrackMatcher {
             if (titleKey(candidate.title) != wantedTitle) continue
             if (!sharesArtist(wantedArtists, candidate)) continue
 
+            // A length far off only ranks lower: title and artist are the same, and Spotify and
+            // YouTube Music often differ by more than half a minute for the same song
             val score = durationScore(wanted.durationSeconds, candidate.durationSeconds)
-                ?: continue
+                ?: (-abs(wanted.durationSeconds!! - candidate.durationSeconds!!))
             // Strictly better only, so the first of equals (the search's own order) stays
             if (score > bestScore) {
                 best = candidate
@@ -110,7 +112,6 @@ object TrackMatcher {
             if (!looseArtist(wantedArtists, candidate)) continue
             val seconds = if (wanted.durationSeconds == null || candidate.durationSeconds == null) 0
             else abs(wanted.durationSeconds - candidate.durationSeconds)
-            if (seconds > LOOSE_DURATION_DIFF_SECONDS) continue
             val score = (shared * 100 / words.size) * 10 - seconds
             if (score > bestScore) {
                 best = candidate
