@@ -262,6 +262,7 @@ class MainActivity : ComponentActivity() {
                         onOpenFavorites = { stack.push(Screen.FAVORITES) },
                         onOpenHistory = { stack.push(Screen.HISTORY) },
                         onOpenDownloads = { stack.push(Screen.DOWNLOADS) },
+                        onOpenLiked = { stack.push(Screen.LIKED) },
                         onOpenRecognition = { stack.push(Screen.RECOGNIZE) },
                         onOpenLibrarySearch = { stack.push(Screen.LIBRARY_SEARCH) },
                         onOpenSmartPlaylists = { stack.push(Screen.SMART) },
@@ -311,6 +312,7 @@ class MainActivity : ComponentActivity() {
                     Screen.FAVORITES -> FavoritesScreen(onBack = back)
                     Screen.HISTORY -> de.entenmusic.library.HistoryScreen(onBack = back)
                     Screen.DOWNLOADS -> de.entenmusic.library.DownloadsScreen(onBack = back)
+                    Screen.LIKED -> de.entenmusic.library.LikedScreen(onBack = back)
 
                     Screen.REMOTE -> {
                         val route = stack.top

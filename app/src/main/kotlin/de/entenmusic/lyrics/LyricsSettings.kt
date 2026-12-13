@@ -32,6 +32,11 @@ class LyricsSettings(context: Context) {
         get() = store.getInt("size_sp", DEFAULT_SIZE).coerceIn(MIN_SIZE, MAX_SIZE)
         set(value) = store.edit { putInt("size_sp", value.coerceIn(MIN_SIZE, MAX_SIZE)) }
 
+    /** Shifts the lyrics against the song in milliseconds: positive shows them later, negative earlier. */
+    var offsetMs: Int
+        get() = store.getInt("offset_ms", 0).coerceIn(-OFFSET_MAX, OFFSET_MAX)
+        set(value) = store.edit { putInt("offset_ms", value.coerceIn(-OFFSET_MAX, OFFSET_MAX)) }
+
     /** Ask the sources every time, a copy kept on the device is not used. */
     var alwaysLive: Boolean
         get() = store.getBoolean("always_live", false)
@@ -56,6 +61,7 @@ class LyricsSettings(context: Context) {
         const val DEFAULT_SIZE = 16
         const val MIN_SIZE = 12
         const val MAX_SIZE = 30
+        const val OFFSET_MAX = 10_000
 
         /** The sources that can be chosen, [LyricsProvider.FILE] and YouTube are no sources to ask here. */
         val CHOOSABLE = listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LYRICS_PLUS, LyricsProvider.LRCLIB)

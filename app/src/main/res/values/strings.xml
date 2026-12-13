@@ -756,4 +756,15 @@
     <string name="downloads_empty">Noch nichts heruntergeladen. Im Player oder im Song-Menü auf Download tippen.</string>
     <string name="home_ask_ente">Ente fragen (z. B. ruhige Musik zum Lernen)</string>
     <string name="storage_overview">Speicher gesamt %4$s: Downloads %1$s, Song-Zwischenspeicher %2$s, Bilder %3$s</string>
+    <string name="lyrics_earlier">Text früher</string>
+    <string name="lyrics_later">Text später</string>
+    <string name="voice_prompt">Jetzt sprechen</string>
+    <string name="voice_button">Spracheingabe</string>
+    <string name="ente_wish_playlist_name">Ente-Wunsch</string>
+    <string name="boost_title">Verstärkung über Geräte-Maximum: %1$d %%</string>
+    <string name="boost_warning">Hohe Verstärkung kann verzerren und das Gehör belasten.</string>
+    <string name="liked_title">Mag ich</string>
+    <string name="liked_empty">Noch nichts mit dem Daumen nach oben markiert. Im Song-Menü gibt es "Mag ich".</string>
+    <string name="menu_like">Mag ich</string>
+    <string name="menu_unlike">Mag ich entfernen</string>
 </resources>

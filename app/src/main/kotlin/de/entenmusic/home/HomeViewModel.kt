@@ -62,6 +62,9 @@ data class HomeRow(val title: String, val cards: List<HomeCard>)
  */
 data class HomeState(
     val seasonal: List<HomeRow> = emptyList(),
+    /** New albums and the songs of the moment in the country that is set, `null` until they are there. */
+    val newAlbums: HomeRow? = null,
+    val trending: HomeRow? = null,
     val rows: List<HomeRow> = emptyList(),
     val loading: Boolean = true,
     val error: String? = null,
@@ -106,6 +109,8 @@ class HomeViewModel(
                 coroutineScope {
                     val seasonal = async { seasonal() }
                     val home = async { rows() }
+                    launch { _state.value = _state.value.copy(newAlbums = newAlbums()) }
+                    launch { _state.value = _state.value.copy(trending = trending()) }
                     // The season's rows are shown when they are there, the home page may take longer
                     _state.value = _state.value.copy(seasonal = seasonal.await())
                     _state.value = _state.value.copy(rows = home.await(), loading = false)
@@ -301,6 +306,36 @@ class HomeViewModel(
         }.map { it.await() }.filter { it.cards.isNotEmpty() }
     }
 
+    /** The new albums of the week for the country, from YouTube Music's page of new releases. */
+    private suspend fun newAlbums(): HomeRow? = try {
+        val cards = youTube.explore(YouTubeProvider.NEW_RELEASES)
+            .flatMap { it.items }
+            .filterIsInstance<YouTubeItem.AlbumItem>()
+            .mapNotNull { it.toCard() }
+            .distinctBy { it.key }
+            .take(MAX_NEW)
+        if (cards.isEmpty()) null else HomeRow("Neue Alben", cards)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The songs of the moment for the country: the song rows of the charts page, in the order YouTube gives them. */
+    private suspend fun trending(): HomeRow? = try {
+        val cards = youTube.explore(YouTubeProvider.CHARTS)
+            .flatMap { it.items }
+            .filterIsInstance<YouTubeItem.SongItem>()
+            .mapNotNull { it.toCard() }
+            .distinctBy { it.key }
+            .take(MAX_NEW)
+        if (cards.isEmpty()) null else HomeRow("Angesagte Songs", cards)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
     private suspend fun rows(): List<HomeRow> =
         youTube.home().items
             .mapNotNull { section ->
@@ -352,6 +387,7 @@ class HomeViewModel(
         const val FOLLOWING_MAX = 20
         const val CHART_SIZE = 20
         const val MAX_ROWS = 8
+        const val MAX_NEW = 25
 
         /** Styles that come from another country by nature, their playlists are not pushed back. */
         val REGIONAL_STYLES = setOf("K-Pop", "Latin", "Anime", "Reggae", "Dancehall")

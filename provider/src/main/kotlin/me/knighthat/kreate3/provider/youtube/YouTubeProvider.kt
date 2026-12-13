@@ -898,6 +898,13 @@ class YouTubeProvider internal constructor(
     }
 
     /**
+     * The rows of a page of YouTube Music's explore part, like [NEW_RELEASES] or [CHARTS], asked as a
+     * visitor so they follow the country that is set.
+     */
+    suspend fun explore(browseId: String): List<YouTubeSection> =
+        parser.homePage(innerTube.browse(browseId, anonymous = true)).items
+
+    /**
      * A page of any kind, like the list behind "See all" of a [YouTubeSection], or its next part.
      *
      * @param continuation the token of the previous part, `null` for the first one
@@ -1121,6 +1128,8 @@ class YouTubeProvider internal constructor(
         suspend fun profilePageId(): String = Secrets.YOUTUBE_PAGE_ID.current()
 
         const val HOME = "FEmusic_home"
+        const val NEW_RELEASES = "FEmusic_new_releases_albums"
+        const val CHARTS = "FEmusic_charts"
 
         /**
          * What YouTube Music's subscribe button sends, a page asked outside the session doesn't

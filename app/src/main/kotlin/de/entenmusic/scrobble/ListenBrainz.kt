@@ -106,9 +106,11 @@ class ListenBrainzScrobbler(
 
     /** Counts the play when it was long enough and sends it, with what waited. */
     fun scrobble(songId: String, playedMillis: Long): Job? {
-        if (!active) return null
+        if (!Preferences.SCROBBLE_LISTENBRAINZ.value) return null
         return scope.launch {
             try {
+                // The token is read from its file here: right after the start it is not there yet
+                if (Secrets.LISTENBRAINZ_TOKEN.current().isBlank()) return@launch
                 val song = withTimeoutOrNull(3_000) { userSongs.find(songId).first() } ?: return@launch
                 val title = song.name ?: return@launch
                 val artist = song.artists.joinToString(", ").ifEmpty { return@launch }
@@ -128,7 +130,7 @@ class ListenBrainzScrobbler(
 
     /** Sends a test listen that is no real song, tells the result in words. */
     suspend fun check(): String = withContext(Dispatchers.IO) {
-        val token = Secrets.LISTENBRAINZ_TOKEN.value.trim()
+        val token = Secrets.LISTENBRAINZ_TOKEN.current().trim()
         if (token.isEmpty()) return@withContext "Kein Token eingetragen."
         try {
             val request = Request.Builder()
@@ -161,7 +163,7 @@ class ListenBrainzScrobbler(
         lock.withLock {
             val waiting = pending()
             if (waiting.isEmpty()) return@withLock
-            val token = Secrets.LISTENBRAINZ_TOKEN.value.trim()
+            val token = Secrets.LISTENBRAINZ_TOKEN.current().trim()
             val request = Request.Builder()
                 .url("https://api.listenbrainz.org/1/submit-listens")
                 .header("Authorization", "Token $token")

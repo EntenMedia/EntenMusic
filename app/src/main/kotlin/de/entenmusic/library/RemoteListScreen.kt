@@ -162,6 +162,12 @@ fun RemoteListScreen(
                         }
                     }
                 }
+                val saver = koinInject<SongListSaver>()
+                val songStore = koinInject<SongStore>()
+                SaveListButton(state.name.orEmpty(), enabled) { name ->
+                    state.songs.forEach { runCatching { songStore.store(it) } }
+                    saver.save(name, state.songs.map { it.song.id })
+                }
             }
             state.message?.let { reason ->
                 item {

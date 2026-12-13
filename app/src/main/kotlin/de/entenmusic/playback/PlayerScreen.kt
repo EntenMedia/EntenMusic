@@ -589,7 +589,8 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                     )
 
                     is LyricsState.Timed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val now = (dragging ?: position.toFloat()).toLong()
+                        var offset by remember { mutableStateOf(lyricsSettings.offsetMs) }
+                        val now = (dragging ?: position.toFloat()).toLong() - offset
                         val lines = shown.lyrics.lines.sortedBy { it.start }
                         // The line sung now is the last main line that has started
                         val active = lines.indexOfLast { !it.background && it.start.inWholeMilliseconds <= now }
@@ -630,6 +631,19 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                                 fontStyle = if (line.background) FontStyle.Italic else null,
                                 color = if (current) lit else dim,
                             )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { offset -= 250; lyricsSettings.offsetMs = offset }) {
+                                Text(stringResource(R.string.lyrics_earlier))
+                            }
+                            Text(
+                                "%+.2f s".format(offset / 1000f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = { offset += 250; lyricsSettings.offsetMs = offset }) {
+                                Text(stringResource(R.string.lyrics_later))
+                            }
                         }
                         LyricsFooter(shown.credit, shown.provider, importLyrics, id) {
                             scope.launch {

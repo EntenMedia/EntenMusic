@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.entenmusic.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 
 /** Speed, pitch and the skipping of silences of the sound, in a small dialog opened by one button. */
@@ -44,6 +45,9 @@ import org.koin.compose.koinInject
 internal fun TempoControl(state: PlayerState) {
     val player = koinInject<PlayerConnection>()
     val settings = koinInject<PlayerSettings>()
+    val audio = koinInject<de.entenmusic.audio.AudioSettings>()
+    val audioState by audio.state.collectAsStateWithLifecycle()
+    var boost by remember(audioState.boostPercent) { mutableStateOf(audioState.boostPercent.toFloat()) }
     var open by remember { mutableStateOf(false) }
     var speed by remember(state.speed) { mutableStateOf(state.speed) }
     var pitch by remember(state.pitch) { mutableStateOf(state.pitch) }
@@ -82,6 +86,18 @@ internal fun TempoControl(state: PlayerState) {
                     onValueChangeFinished = { apply(speed, pitch, state.skipSilence) },
                     valueRange = 0.5f..1.5f,
                 )
+                Text(stringResource(R.string.boost_title, boost.toInt()), style = MaterialTheme.typography.bodyMedium)
+                Slider(
+                    value = boost,
+                    onValueChange = { boost = it },
+                    onValueChangeFinished = { audio.setBoostPercent(boost.toInt()) },
+                    valueRange = 100f..de.entenmusic.audio.MAX_BOOST_PERCENT.toFloat(),
+                )
+                if (boost > 150f) Text(
+                    stringResource(R.string.boost_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Switch(checked = state.skipSilence, onCheckedChange = { apply(speed, pitch, it) })
                     Text(stringResource(R.string.tempo_skip_silence))
@@ -94,6 +110,7 @@ internal fun TempoControl(state: PlayerState) {
                 speed = 1f
                 pitch = 1f
                 apply(1f, 1f, false)
+                audio.setBoostPercent(100)
             }) { Text(stringResource(R.string.tempo_reset)) }
         },
     )

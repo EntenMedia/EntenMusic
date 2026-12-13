@@ -97,6 +97,8 @@ fun SongMenuSheet(
     val details by viewModel.details.collectAsStateWithLifecycle()
     val favorite by remember(song.id) { favorites.isFavorite(song.id) }.collectAsStateWithLifecycle(false)
     val disliked by remember(song.id) { favorites.isDisliked(song.id) }.collectAsStateWithLifecycle(false)
+    val likedStore = koinInject<LikedStore>()
+    val likedIds by likedStore.ids.collectAsStateWithLifecycle()
     val playlists by playlistsModel.list.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<MenuDialog?>(null) }
 
@@ -175,6 +177,7 @@ fun SongMenuSheet(
             PlayerControl.RESET -> dialog = MenuDialog.RESET
             PlayerControl.DELETE -> dialog = MenuDialog.DELETE
             PlayerControl.DISLIKE -> {
+                if (!disliked) likedStore.remove(song.id)
                 dislikeWithGrace(context, player, favorites, song.id, disliked)
                 onDismiss()
             }
@@ -274,6 +277,10 @@ fun SongMenuSheet(
             MenuRow(PlayerIcons.Info, R.string.menu_details) { dialog = MenuDialog.DETAILS }
             if (song.id in downloadState.downloaded) {
                 MenuRow(PlayerIcons.Export, R.string.menu_export) { exporter.launch(song.title.take(60)) }
+            }
+            MenuRow(PlayerIcons.ThumbUp, if (song.id in likedIds) R.string.menu_unlike else R.string.menu_like) {
+                likedStore.toggle(song.id)
+                onDismiss()
             }
             MenuRow(PlayerIcons.ThumbDown, if (disliked) R.string.menu_undislike else R.string.menu_dislike) {
                 dislikeWithGrace(context, player, favorites, song.id, disliked)

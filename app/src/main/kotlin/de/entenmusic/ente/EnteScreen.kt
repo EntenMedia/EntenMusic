@@ -146,6 +146,7 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
                             enabled = wish.isNotBlank() && !state.wishWorking,
                             onClick = { viewModel.wish(wish) },
                         ) { Text(stringResource(R.string.ente_ask_button)) }
+                        de.entenmusic.ui.VoiceButton { spoken -> wish = spoken; viewModel.wish(spoken) }
                     } else {
                         Text(stringResource(R.string.ente_model_setup), style = MaterialTheme.typography.bodySmall)
                     }
@@ -160,6 +161,12 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
                     }
                 }
             }
+                if (state.wishTracks.isNotEmpty()) item {
+                    val saver = koinInject<de.entenmusic.library.SongListSaver>()
+                    de.entenmusic.library.SaveListButton(stringResource(R.string.ente_wish_playlist_name), true) { name ->
+                        saver.save(name, viewModel.wishSongIds())
+                    }
+                }
                 itemsIndexed(state.wishTracks, key = { _, track -> "wish-" + track.id }) { index, track ->
                     Row(
                         modifier = Modifier

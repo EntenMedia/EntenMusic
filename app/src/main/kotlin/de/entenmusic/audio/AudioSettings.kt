@@ -35,7 +35,11 @@ data class AudioState(
     val dataSaver: DataSaver = DataSaver.OFF,
     /** `false` when the device refused the equalizer for the player (set by the player's service). */
     val equalizerAvailable: Boolean = true,
+    /** Volume above the device's maximum in percent: 100 is none, up to [MAX_BOOST_PERCENT]. */
+    val boostPercent: Int = 100,
 )
+
+const val MAX_BOOST_PERCENT = 300
 
 /**
  * The sound settings, kept on the device. The player's service and the screens share this one
@@ -53,6 +57,7 @@ class AudioSettings(context: Context) {
             endlessMix = store.getBoolean(KEY_ENDLESS, true),
             dataSaver = DataSaver.named(store.getString(KEY_DATA_SAVER, null)),
             fadeSeconds = store.getInt(KEY_FADE, 0).takeIf { it in SongFade.CHOICES } ?: 0,
+            boostPercent = store.getInt(KEY_BOOST, 100).coerceIn(100, MAX_BOOST_PERCENT),
         )
     )
     val state: StateFlow<AudioState> = _state.asStateFlow()
@@ -90,6 +95,12 @@ class AudioSettings(context: Context) {
         _state.value = _state.value.copy(fadeSeconds = seconds)
     }
 
+    fun setBoostPercent(percent: Int) {
+        val value = percent.coerceIn(100, MAX_BOOST_PERCENT)
+        store.edit { putInt(KEY_BOOST, value) }
+        _state.value = _state.value.copy(boostPercent = value)
+    }
+
     fun setDataSaver(mode: DataSaver) {
         store.edit { putString(KEY_DATA_SAVER, mode.name) }
         _state.value = _state.value.copy(dataSaver = mode)
@@ -102,5 +113,6 @@ class AudioSettings(context: Context) {
         const val KEY_PRESET = "equalizer_preset"
         const val KEY_LOUDNESS = "loudness_leveling"
         const val KEY_ENDLESS = "endless_mix"
+        const val KEY_BOOST = "boost_percent"
     }
 }

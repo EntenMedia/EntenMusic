@@ -531,7 +531,10 @@ private fun LibraryExportButton() {
 private fun ScrobbleSettingsBlock() {
     val scrobbler = koinInject<de.entenmusic.scrobble.ListenBrainzScrobbler>()
     var on by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.value) }
-    var token by remember { mutableStateOf(me.knighthat.kreate3.preferences.Secrets.LISTENBRAINZ_TOKEN.value) }
+    val stored by me.knighthat.kreate3.preferences.Secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
+    var token by remember { mutableStateOf(stored) }
+    // The saved token arrives when the profile's file is read, after the first frame
+    androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
     var result by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 

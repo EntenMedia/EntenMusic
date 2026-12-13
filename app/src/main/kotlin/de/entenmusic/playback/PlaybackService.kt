@@ -621,7 +621,9 @@ class PlaybackService : MediaLibraryService() {
         levelVolume = level.volume
         // While the sleep timer fades the music out it sets the volume itself
         if (!sleepTimer.isActive) player.volume = levelVolume * fadeGain
-        effects.applyBoost(level.boostMb)
+        // The user's own boost above the device maximum, in millibels: 20 * log10(percent / 100) dB
+        val userMb = (2000 * kotlin.math.log10(state.boostPercent / 100.0)).toInt()
+        effects.applyBoost(level.boostMb + userMb)
     }
 
     /** Sets the fade again whenever the position or the playing state jumps. */

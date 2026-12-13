@@ -154,6 +154,7 @@ fun StatusScreen(
     onOpenFavorites: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenLiked: () -> Unit,
     onOpenRecognition: () -> Unit,
     onOpenLibrarySearch: () -> Unit,
     onOpenSmartPlaylists: () -> Unit,
@@ -197,6 +198,7 @@ fun StatusScreen(
         NavItem(R.string.favorites_title, PlayerIcons.Heart, onOpenFavorites, false),
         NavItem(R.string.history_title, PlayerIcons.History, onOpenHistory, false),
         NavItem(R.string.downloads_title, PlayerIcons.Download, onOpenDownloads, false),
+        NavItem(R.string.liked_title, PlayerIcons.ThumbUp, onOpenLiked, false),
         NavItem(R.string.recognize_title, PlayerIcons.Mic, onOpenRecognition, false),
         NavItem(R.string.smart_title, PlayerIcons.Similar, onOpenSmartPlaylists, false),
         NavItem(R.string.device_title, PlayerIcons.Album, onOpenDeviceMusic, false),
@@ -235,6 +237,7 @@ fun StatusScreen(
             ) {
                 Icon(PlayerIcons.Search, stringResource(R.string.search_button))
             }
+            VoiceButton { spoken -> searchModel.setQuery(spoken); searchModel.search() }
         }
 
         if (serverOn) {
@@ -277,6 +280,7 @@ fun StatusScreen(
                     enabled = wish.isNotBlank(),
                     onClick = { de.entenmusic.ente.PendingWish.set(wish); wish = ""; onOpenEnte() },
                 ) { Icon(PlayerIcons.Similar, stringResource(R.string.ente_ask_button)) }
+                VoiceButton { spoken -> de.entenmusic.ente.PendingWish.set(spoken); onOpenEnte() }
             }
         }
 

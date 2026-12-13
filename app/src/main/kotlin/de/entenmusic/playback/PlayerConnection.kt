@@ -364,4 +364,4 @@ internal fun PlayableSong.toMediaItem(): MediaItem =
 private const val QUEUE_PAGE_MAX = 1000
 
 /** How many songs after the current one the queue in [PlayerState] holds. */
-private const val QUEUE_SHOWN = 30
+private const val QUEUE_SHOWN = 500

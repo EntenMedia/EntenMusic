@@ -128,8 +128,8 @@ class EnteViewModel(
             Triple("Best-of der letzten 3 Monate", 90, AutoPeriod.MONTH),
         )
         const val MODEL_TIMEOUT_MS = 30_000L
-        const val WISH_PER_TERM = 15
-        const val WISH_RESULTS = 10
+        const val WISH_PER_TERM = 30
+        const val WISH_RESULTS = 50
     }
 
     init {
@@ -272,6 +272,9 @@ class EnteViewModel(
     }
 
     /** The song of a recommendation to play, stored first. `null` when it left the cache. */
+    /** The ids of the songs of the wish, stored on the way, for a playlist made of them. */
+    suspend fun wishSongIds(): List<String> = _state.value.wishTracks.mapNotNull { playable(it)?.id }
+
     suspend fun playable(track: Track): PlayableSong? {
         val remote = candidates.remoteSong(track.id)
         if (remote == null) {

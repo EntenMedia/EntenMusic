@@ -255,7 +255,11 @@ fun HomeFeed(
 
                 HomeSection.SEASONAL -> state.seasonal.forEach { row -> rowItem(row, onCard) }
 
-                HomeSection.FEATURED -> state.rows.forEach { row -> rowItem(row, onCard) }
+                HomeSection.FEATURED -> {
+                    state.trending?.let { rowItem(it, onCard) }
+                    state.newAlbums?.let { rowItem(it, onCard) }
+                    state.rows.forEach { row -> rowItem(row, onCard) }
+                }
 
                 HomeSection.MINE -> {
                     val own = playlists.filter { PeriodCover.periodOf(it.name) == null }

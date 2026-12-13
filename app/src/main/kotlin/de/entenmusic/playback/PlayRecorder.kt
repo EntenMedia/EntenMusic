@@ -21,6 +21,7 @@ import co.touchlab.kermit.Logger
 import de.entenmusic.radio.RadioIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,7 +47,31 @@ class PlayRecorder(
     private var openId: Long? = null
     private var openSong: String? = null
     private var openWritten = 0L
+
+    /** Time already in the row when a pause was resumed: the pieces of one listen are one entry. */
+    private var openBase = 0L
+
+    /** The play written last, a resume after a pause continues it. */
+    private var lastId: Long? = null
+    private var lastSong: String? = null
+    private var lastTotal = 0L
+    private var lastAt = 0L
     private val lock = Mutex()
+
+    /** Whether [songId] goes on with the entry written last: same song, a short pause, not played to its end. */
+    private suspend fun continuesLast(songId: String): Boolean {
+        if (lastSong != songId || lastId == null) return false
+        if (System.currentTimeMillis() - lastAt > RESUME_WINDOW_MILLIS) return false
+        val duration = runCatching { userSongs.find(songId).first().duration?.inWholeMilliseconds }.getOrNull()
+        return duration == null || lastTotal < duration * 85 / 100
+    }
+
+    private fun wrote(id: Long, songId: String, total: Long) {
+        lastId = id
+        lastSong = songId
+        lastTotal = total
+        lastAt = System.currentTimeMillis()
+    }
 
     /**
      * The play going on, called every few seconds while a song plays. Once it passed
@@ -60,13 +85,22 @@ class PlayRecorder(
                 try {
                     if (openSong != current.songId || openId == null) {
                         userSongs.update(current.songId) { it }
-                        openId = history.recordPlay(current.songId, current.millis.milliseconds)
+                        if (continuesLast(current.songId)) {
+                            openId = lastId
+                            openBase = lastTotal
+                            history.updatePlay(openId!!, (openBase + current.millis).milliseconds)
+                        } else {
+                            openBase = 0
+                            openId = history.recordPlay(current.songId, current.millis.milliseconds)
+                        }
                         openSong = current.songId
                         openWritten = current.millis
+                        wrote(openId!!, current.songId, openBase + current.millis)
                         DebugLog.i("History", "live ${current.songId} ${current.millis} ms") // DEBUGLOG-TEMP
                     } else if (current.millis - openWritten >= LIVE_UPDATE_MILLIS) {
-                        history.updatePlay(openId!!, current.millis.milliseconds)
+                        history.updatePlay(openId!!, (openBase + current.millis).milliseconds)
                         openWritten = current.millis
+                        wrote(openId!!, current.songId, openBase + current.millis)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -85,6 +119,8 @@ class PlayRecorder(
             lock.withLock {
                 val open = openId
                 val openFor = openSong
+                val base = openBase
+                openBase = 0
                 openId = null
                 openSong = null
                 if (finished == null || finished.millis < MIN_PLAYED_MILLIS) return@withLock
@@ -93,12 +129,16 @@ class PlayRecorder(
                 try {
                     if (open != null && openFor == finished.songId) {
                         // Already in the history since it passed the minimum, only its time is final now
-                        history.updatePlay(open, finished.millis.milliseconds)
+                        history.updatePlay(open, (base + finished.millis).milliseconds)
+                        wrote(open, finished.songId, base + finished.millis)
+                    } else if (continuesLast(finished.songId)) {
+                        history.updatePlay(lastId!!, (lastTotal + finished.millis).milliseconds)
+                        wrote(lastId!!, finished.songId, lastTotal + finished.millis)
                     } else {
                         // The history is read through the user's library (a play of a song that is not in it
                         // is never listed), so the song gets its library entry first, left as it is if it has one
                         userSongs.update(finished.songId) { it }
-                        history.recordPlay(finished.songId, finished.millis.milliseconds)
+                        wrote(history.recordPlay(finished.songId, finished.millis.milliseconds), finished.songId, finished.millis)
                     }
                     DebugLog.i("History", "recorded ${finished.songId} ${finished.millis} ms") // DEBUGLOG-TEMP
                 } catch (e: CancellationException) {
@@ -114,5 +154,6 @@ class PlayRecorder(
     companion object {
         const val MIN_PLAYED_MILLIS = 10_000L
         const val LIVE_UPDATE_MILLIS = 15_000L
+        const val RESUME_WINDOW_MILLIS = 10 * 60_000L
     }
 }
