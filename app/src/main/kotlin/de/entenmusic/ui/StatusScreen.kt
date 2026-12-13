@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -255,6 +256,27 @@ fun StatusScreen(
                         },
                     )
                 }
+            }
+        }
+
+        if (search is SearchState.Idle) {
+            var wish by rememberSaveable { mutableStateOf("") }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = wish,
+                    onValueChange = { wish = it.take(de.entenmusic.ai.EntePrompts.MAX_WISH_CHARS) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.home_ask_ente)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = {
+                        if (wish.isNotBlank()) { de.entenmusic.ente.PendingWish.set(wish); wish = ""; onOpenEnte() }
+                    }),
+                )
+                FilledIconButton(
+                    enabled = wish.isNotBlank(),
+                    onClick = { de.entenmusic.ente.PendingWish.set(wish); wish = ""; onOpenEnte() },
+                ) { Icon(PlayerIcons.Similar, stringResource(R.string.ente_ask_button)) }
             }
         }
 

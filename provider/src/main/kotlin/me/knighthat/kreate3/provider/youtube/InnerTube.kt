@@ -216,9 +216,10 @@ internal class InnerTube(
     suspend fun browse(
         browseId: String,
         params: String? = null,
-        signedIn: Boolean = false
+        signedIn: Boolean = false,
+        anonymous: Boolean = false,
     ): JsonObject =
-        post("browse", signedIn) {
+        post("browse", signedIn, anonymous) {
             put("browseId", browseId)
             params?.let { put("params", it) }
         }

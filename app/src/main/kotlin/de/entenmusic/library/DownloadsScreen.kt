@@ -86,6 +86,14 @@ fun DownloadsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val state by downloads.state.collectAsStateWithLifecycle()
     var rows by remember { mutableStateOf<List<DownloadRow>>(emptyList()) }
+    // The folders of the song cache and the picture cache, summed up next to the downloads
+    var cacheBytes by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    LaunchedEffect(state.usedBytes) {
+        cacheBytes = withContext(Dispatchers.IO) {
+            context.cacheDir.resolve("song_cache").walkTopDown().filter { it.isFile }.sumOf { it.length() } to
+                context.cacheDir.resolve("image_cache").walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }
+    }
 
     LaunchedEffect(state.downloaded) {
         rows = withContext(Dispatchers.IO) {
@@ -117,6 +125,19 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            cacheBytes?.let { (songs, images) ->
+                Text(
+                    stringResource(
+                        R.string.storage_overview,
+                        Formatter.formatShortFileSize(context, state.usedBytes),
+                        Formatter.formatShortFileSize(context, songs),
+                        Formatter.formatShortFileSize(context, images),
+                        Formatter.formatShortFileSize(context, state.usedBytes + songs + images),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
             Text(
                 stringResource(R.string.downloads_where),
                 modifier = Modifier.padding(vertical = 4.dp),

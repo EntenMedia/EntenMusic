@@ -69,7 +69,11 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
-    LaunchedEffect(Unit) { viewModel.refreshModel() }
+    LaunchedEffect(Unit) {
+        viewModel.refreshModel()
+        // A wish typed on the home screen is asked here, once
+        PendingWish.take()?.let { viewModel.wish(it) }
+    }
     val player = koinInject<PlayerConnection>()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -309,4 +313,17 @@ private fun NoticeRow(notice: EnteNotice, onShown: () -> Unit, onRecap: (AutoPer
         }
         TextButton(onClick = onShown) { Text(stringResource(R.string.action_ok)) }
     }
+}
+
+
+/** A wish the user typed on the home screen, handed to the Ente's page when it opens. */
+object PendingWish {
+    @Volatile
+    private var text: String? = null
+
+    fun set(wish: String) {
+        text = wish.trim().takeIf { it.isNotEmpty() }
+    }
+
+    fun take(): String? = text.also { text = null }
 }

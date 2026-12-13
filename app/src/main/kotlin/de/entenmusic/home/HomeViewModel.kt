@@ -31,6 +31,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import me.knighthat.kreate3.database.repository.RemoteSong
 import me.knighthat.kreate3.provider.youtube.YouTubeItem
@@ -92,6 +93,10 @@ class HomeViewModel(
 
     init {
         load()
+        // A new country brings the other rows of YouTube Music at once
+        viewModelScope.launch {
+            me.knighthat.kreate3.preferences.Preferences.YOUTUBE_REGION.state.drop(1).collect { load() }
+        }
     }
 
     fun load() {

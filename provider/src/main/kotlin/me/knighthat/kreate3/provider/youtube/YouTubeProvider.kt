@@ -918,13 +918,20 @@ class YouTubeProvider internal constructor(
      *
      * @param continuation the token of the previous rows, `null` for the first ones
      */
-    suspend fun home(continuation: String? = null): YouTubePage<YouTubeSection> =
-        parser.homePage(
-            if (continuation == null)
-                innerTube.browse(HOME)
-            else
-                innerTube.continuation(Endpoint.BROWSE, continuation)
-        )
+    suspend fun home(continuation: String? = null): YouTubePage<YouTubeSection> {
+        if (continuation != null)
+            return parser.homePage(innerTube.continuation(Endpoint.BROWSE, continuation))
+        // As a visitor first: the rows then follow the country that is set (new songs, albums,
+        // charts); a signed-in session gets a home page of its own, the fallback when that is empty
+        val visitor = try {
+            parser.homePage(innerTube.browse(HOME, anonymous = true))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return visitor?.takeIf { it.items.isNotEmpty() } ?: parser.homePage(innerTube.browse(HOME))
+    }
 
     /**
      * The songs YouTube Music plays after [songId] or the songs of [playlistId], like the radio of
