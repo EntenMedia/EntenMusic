@@ -903,10 +903,12 @@ private fun AppearanceBlock() {
 private fun FontChoices(selected: String?, includeApp: Boolean, onChoose: (String?) -> Unit) {
     val names = mapOf(
         de.entenmusic.ui.AppFont.SYSTEM to R.string.font_system,
-        de.entenmusic.ui.AppFont.SANS to R.string.font_sans,
-        de.entenmusic.ui.AppFont.SERIF to R.string.font_serif,
-        de.entenmusic.ui.AppFont.MONO to R.string.font_mono,
-        de.entenmusic.ui.AppFont.CURSIVE to R.string.font_cursive,
+        de.entenmusic.ui.AppFont.INTER to R.string.font_inter,
+        de.entenmusic.ui.AppFont.SPACE_GROTESK to R.string.font_space_grotesk,
+        de.entenmusic.ui.AppFont.POPPINS to R.string.font_poppins,
+        de.entenmusic.ui.AppFont.NUNITO to R.string.font_nunito,
+        de.entenmusic.ui.AppFont.JETBRAINS_MONO to R.string.font_jetbrains_mono,
+        de.entenmusic.ui.AppFont.CAVEAT to R.string.font_caveat,
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (includeApp) {

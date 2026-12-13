@@ -35,3 +35,11 @@ auf JitPack veröffentlicht wird. Die Repositories dafür sind in `settings.grad
 diese Gruppen beschränkt.
 
 - Module `shazam` (Songerkennung): unverändert aus Kreate (GPL-3.0-or-later) übernommen; `recognition/SongRecognizer.kt` und `ShazamSongRecognizer.kt` daraus angepasst.
+
+## Schriften
+
+Im App-Paket liegen sechs Schriften unter der SIL Open Font License 1.1 (Lizenztext je Schrift in
+`app/src/main/assets/licenses/`): Inter (The Inter Project Authors), Space Grotesk (The Space Grotesk
+Project Authors), Poppins (The Poppins Project Authors), Nunito (The Nunito Project Authors),
+JetBrains Mono (The JetBrains Mono Project Authors) und Caveat (The Caveat Project Authors).
+Quelle: github.com/google/fonts, Ordner `ofl/`. Die Schriftdateien sind unverändert.

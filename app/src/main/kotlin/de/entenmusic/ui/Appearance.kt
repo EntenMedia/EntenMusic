@@ -24,26 +24,50 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import de.entenmusic.R
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The typefaces to choose from. They are the ones every Android phone has: no font file is part
- * of the app and none is loaded from the internet.
+ * The typefaces to choose from: the system's own and six that are part of the app (Inter, Space
+ * Grotesk, Poppins, Nunito, JetBrains Mono, Caveat; all under the SIL Open Font License, see NOTICE.md).
+ * Nothing is loaded from the internet. The family is built on first use, so the list can be read
+ * in unit tests without Android resources.
  */
-enum class AppFont(val family: FontFamily) {
-    SYSTEM(FontFamily.Default),
-    SANS(FontFamily.SansSerif),
-    SERIF(FontFamily.Serif),
-    MONO(FontFamily.Monospace),
-    CURSIVE(FontFamily.Cursive);
+enum class AppFont(private val make: () -> FontFamily) {
+    SYSTEM({ FontFamily.Default }),
+    INTER({ variable(R.font.inter) }),
+    SPACE_GROTESK({ variable(R.font.spacegrotesk) }),
+    POPPINS({
+        FontFamily(
+            Font(R.font.poppins_regular, FontWeight.Normal),
+            Font(R.font.poppins_medium, FontWeight.Medium),
+            Font(R.font.poppins_semibold, FontWeight.SemiBold),
+            Font(R.font.poppins_bold, FontWeight.Bold),
+        )
+    }),
+    NUNITO({ variable(R.font.nunito) }),
+    JETBRAINS_MONO({ variable(R.font.jetbrainsmono) }),
+    CAVEAT({ variable(R.font.caveat) });
+
+    val family: FontFamily by lazy(make)
 
     companion object {
-        /** The font saved as [name], the system's for a name that isn't one. */
+        /** The font saved as [name], the system's for a name that isn't one (also the old ones of earlier versions). */
         fun fromName(name: String?): AppFont = entries.firstOrNull { it.name == name } ?: SYSTEM
+
+        /** One variable font file used at the four weights the app's text styles ask for. */
+        private fun variable(res: Int): FontFamily = FontFamily(
+            listOf(400, 500, 600, 700).map {
+                Font(res, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
+            },
+        )
     }
 }
 

@@ -10,3 +10,10 @@
 - Neu: `LibraryPlaylist` (Playlist als JSON aus eigenen Songs, nur vorhandene Ids; noch ohne Oberfläche).
 - Doku: `docs/AI_ARCHITECTURE.md`, Hinweise in `docs/AI_ENTE.md`.
 - Der Schlüssel bleibt Eingabe des Nutzers (nicht in der APK).
+
+## 13.12.2026: eigene Schriften
+
+- Sechs Schriften im App-Paket: Inter, Space Grotesk, Poppins, Nunito, JetBrains Mono, Caveat (SIL OFL 1.1,
+  Lizenzen in `NOTICE.md` und `app/src/main/assets/licenses/`). Die alten System-Familien Serifen, Festbreite
+  und Schreibschrift sind weg; wer sie gewählt hatte, bekommt die Systemschrift.
+- Gilt für die ganze App und die Songtext-Schrift. Nicht auf einem Gerät angesehen.
