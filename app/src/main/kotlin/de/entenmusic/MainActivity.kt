@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
 
                     Screen.PLAYER -> PlayerScreen(onBack = back, onOpenQueue = { stack.push(Screen.QUEUE) })
                     Screen.RECOGNIZE -> de.entenmusic.recognition.RecognitionScreen(onBack = back)
-                    Screen.LIBRARY_SEARCH -> de.entenmusic.library.LibrarySearchScreen(onBack = back)
+                    Screen.LIBRARY_SEARCH -> de.entenmusic.library.LibraryScreen(onBack = back)
                     Screen.SMART -> de.entenmusic.library.SmartPlaylistsScreen(onBack = back)
                     Screen.DEVICE_MUSIC -> de.entenmusic.device.DeviceMusicScreen(onBack = back)
                     Screen.QUEUE -> de.entenmusic.library.QueueScreen(onBack = back)

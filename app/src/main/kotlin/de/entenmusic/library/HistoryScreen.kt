@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import de.entenmusic.playback.PlayerIcons
 import de.entenmusic.playback.PlayerControl
 import de.entenmusic.ui.BackButton
 import me.knighthat.kreate3.database.model.PeriodPlay
+import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.time.Instant
@@ -71,6 +73,13 @@ import java.time.format.FormatStyle
 @Composable
 fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The list is read again every few seconds: a song heard just now (10 seconds are enough) shows up
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2_000)
+            viewModel.refresh()
+        }
+    }
     val player = koinInject<PlayerConnection>()
     var adding by remember { mutableStateOf<PeriodPlay?>(null) }
     val zone = remember { ZoneId.systemDefault() }

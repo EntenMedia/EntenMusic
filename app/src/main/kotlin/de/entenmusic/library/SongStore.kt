@@ -22,12 +22,13 @@ import me.knighthat.kreate3.database.repository.RemoteSong
 import me.knighthat.kreate3.database.repository.SongRepository
 
 /**
- * Puts a song from YouTube Music into the database, so a playlist can hold it. A playlist only
- * links to stored songs.
+ * Puts a song from YouTube Music into the database, so a playlist can hold it, and into the
+ * user's library. A playlist only links to stored songs.
  */
 class SongStore(
     private val songs: SongRepository,
     private val artists: ArtistRepository,
+    private val userSongs: me.knighthat.kreate3.database.repository.UserSongRepository,
 ) {
 
     /**
@@ -38,5 +39,8 @@ class SongStore(
         remote.artists.forEach { artists.save(it) }
         songs.save(remote.song.copy(albumId = null, albumPosition = null))
         remote.artists.forEach { songs.linkArtist(remote.song.id, it.id) }
+        // The library lists the user's own entries, without one a stored song stays out of it
+        // until it is played; left as it is when there is one
+        userSongs.update(remote.song.id) { it }
     }
 }

@@ -30,7 +30,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import me.knighthat.kreate3.database.paging.SortOrder
+import me.knighthat.kreate3.database.paging.UserSongSort
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -58,31 +61,40 @@ import me.knighthat.kreate3.database.repository.UserSongRepository
 import org.koin.compose.koinInject
 
 /**
- * Searches the songs the user has in the library, whatever source they come from: title, artists
- * and album. It does not ask YouTube, that is the search of the home screen.
+ * The library: every song the user has, whatever source it comes from, with a search field on top
+ * (title, artists and album). It does not ask YouTube, that is the search of the home screen. The
+ * list follows the database, songs added or played elsewhere show up within seconds.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LibrarySearchScreen(onBack: () -> Unit) {
+fun LibraryScreen(onBack: () -> Unit) {
     val songs = koinInject<UserSongRepository>()
     val player = koinInject<PlayerConnection>()
     var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(UserSongSort.NAME) }
     var hits by remember { mutableStateOf<List<UserSongView>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
 
-    // Waits for a pause in typing, so each letter does not start a search
-    LaunchedEffect(query) {
-        if (query.isBlank()) {
-            hits = emptyList()
-        } else {
-            delay(250)
-            hits = try {
-                songs.listSearch(query.trim()).filter { it.isAvailable }
+    // Reads again and again while the screen is open: the database has no way to tell this screen
+    // about a song stored elsewhere. A search waits for a pause in typing, the first load is at once.
+    LaunchedEffect(query, sort) {
+        if (loaded && query.isNotBlank()) delay(250)
+        while (true) {
+            try {
+                // Songs played or stored without a library entry get theirs first
+                runCatching { songs.adoptPlayedSongs() }
+                val order = SortOrder(sort)
+                val found = (if (query.isBlank()) songs.list(order) else songs.listSearch(query.trim(), order))
+                    .filter { it.isAvailable }
+                if (found != hits) hits = found
+                loaded = true
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                emptyList()
+                loaded = true
             }
+            delay(REFRESH_MS)
         }
     }
 
@@ -114,7 +126,24 @@ fun LibrarySearchScreen(onBack: () -> Unit) {
                 singleLine = true,
                 label = { Text(stringResource(R.string.library_search_hint)) },
             )
-            if (query.isNotBlank() && hits.isEmpty()) Text(stringResource(R.string.library_search_none))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(
+                    UserSongSort.NAME to R.string.library_sort_title,
+                    UserSongSort.ARTISTS to R.string.library_sort_artist,
+                    UserSongSort.ALBUM to R.string.library_sort_album,
+                    UserSongSort.DURATION to R.string.library_sort_length,
+                ).forEach { (option, label) ->
+                    FilterChip(selected = sort == option, onClick = { sort = option }, label = { Text(stringResource(label)) })
+                }
+            }
+            if (loaded) Text(
+                stringResource(R.string.library_count, hits.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (loaded && hits.isEmpty()) {
+                Text(stringResource(if (query.isBlank()) R.string.library_empty else R.string.library_search_none))
+            }
             LazyColumn {
                 itemsIndexed(hits, key = { index, song -> "$index:${song.songId}" }) { index, song ->
                     Row(
@@ -152,3 +181,5 @@ fun LibrarySearchScreen(onBack: () -> Unit) {
     }
     menuSong?.let { SongMenuSheet(it, onDismiss = { menuSong = null }) }
 }
+
+private const val REFRESH_MS = 2_500L

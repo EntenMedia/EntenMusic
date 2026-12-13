@@ -22,6 +22,8 @@ import de.entenmusic.radio.RadioIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import me.knighthat.kreate3.database.repository.HistoryRepository
 import me.knighthat.kreate3.database.repository.UserSongRepository
@@ -40,28 +42,77 @@ class PlayRecorder(
     private val scrobbler: de.entenmusic.scrobble.ListenBrainzScrobbler? = null,
 ) {
 
-    fun record(finished: PlayTimer.Finished?) {
-        if (finished == null || finished.millis < MIN_PLAYED_MILLIS) return
-        // Radio is no music of the library, its titles never count into the statistics
-        if (RadioIds.isRadio(finished.songId)) return
-        scrobbler?.scrobble(finished.songId, finished.millis)
+    /** The row written for the play going on, set once it passed [MIN_PLAYED_MILLIS], see [live]. */
+    private var openId: Long? = null
+    private var openSong: String? = null
+    private var openWritten = 0L
+    private val lock = Mutex()
+
+    /**
+     * The play going on, called every few seconds while a song plays. Once it passed
+     * [MIN_PLAYED_MILLIS] it is written at once, so the history shows it while the song still plays,
+     * and its time is brought up to date every [LIVE_UPDATE_MILLIS]. [record] closes it at the end.
+     */
+    fun live(current: PlayTimer.Finished?) {
+        if (current == null || current.millis < MIN_PLAYED_MILLIS || RadioIds.isRadio(current.songId)) return
         scope.launch {
-            try {
-                // The history is read through the user's library (a play of a song that is not in it
-                // is never listed), so the song gets its library entry first, left as it is if it has one
-                userSongs.update(finished.songId) { it }
-                history.recordPlay(finished.songId, finished.millis.milliseconds)
-                DebugLog.i("History", "recorded ${finished.songId} ${finished.millis} ms") // DEBUGLOG-TEMP
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.w(e, "PlayRecorder") { "Play of ${finished.songId} not recorded" }
-                DebugLog.e("History", "NOT recorded ${finished.songId}: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
+            lock.withLock {
+                try {
+                    if (openSong != current.songId || openId == null) {
+                        userSongs.update(current.songId) { it }
+                        openId = history.recordPlay(current.songId, current.millis.milliseconds)
+                        openSong = current.songId
+                        openWritten = current.millis
+                        DebugLog.i("History", "live ${current.songId} ${current.millis} ms") // DEBUGLOG-TEMP
+                    } else if (current.millis - openWritten >= LIVE_UPDATE_MILLIS) {
+                        history.updatePlay(openId!!, current.millis.milliseconds)
+                        openWritten = current.millis
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.w(e, "PlayRecorder") { "Live play of ${current.songId} not written" }
+                }
+            }
+        }
+    }
+
+    fun record(finished: PlayTimer.Finished?) {
+        if (finished != null && finished.millis >= MIN_PLAYED_MILLIS && !RadioIds.isRadio(finished.songId)) {
+            scrobbler?.scrobble(finished.songId, finished.millis)
+        }
+        scope.launch {
+            lock.withLock {
+                val open = openId
+                val openFor = openSong
+                openId = null
+                openSong = null
+                if (finished == null || finished.millis < MIN_PLAYED_MILLIS) return@withLock
+                // Radio is no music of the library, its titles never count into the statistics
+                if (RadioIds.isRadio(finished.songId)) return@withLock
+                try {
+                    if (open != null && openFor == finished.songId) {
+                        // Already in the history since it passed the minimum, only its time is final now
+                        history.updatePlay(open, finished.millis.milliseconds)
+                    } else {
+                        // The history is read through the user's library (a play of a song that is not in it
+                        // is never listed), so the song gets its library entry first, left as it is if it has one
+                        userSongs.update(finished.songId) { it }
+                        history.recordPlay(finished.songId, finished.millis.milliseconds)
+                    }
+                    DebugLog.i("History", "recorded ${finished.songId} ${finished.millis} ms") // DEBUGLOG-TEMP
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.w(e, "PlayRecorder") { "Play of ${finished.songId} not recorded" }
+                    DebugLog.e("History", "NOT recorded ${finished.songId}: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
+                }
             }
         }
     }
 
     companion object {
         const val MIN_PLAYED_MILLIS = 10_000L
+        const val LIVE_UPDATE_MILLIS = 15_000L
     }
 }

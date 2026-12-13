@@ -22,3 +22,12 @@
 
 - YouTube-Suche: findet sie nichts, wird sie dreimal anders versucht (Zeilen irgendwo in der Antwort suchen,
   als Besucher ohne Anmeldung, ohne Filter) und die Ursache steht im Debug-Log unter „Search“.
+
+## 13.12.2026: Bibliothek, Verlauf sofort
+
+- **Bibliothek** ist jetzt eine eigene Seite (erster Punkt der Startseite): alle Songs, oben das Suchfeld,
+  Sortierung nach Titel, Künstler, Album und Länge, Anzahl. Sie liest alle 2,5 Sekunden neu. „Bibliothek durchsuchen“ gibt es nicht mehr.
+- Ursache der Verzögerung: Songs, die in eine Playlist oder per Import kamen, wurden nur gespeichert, aber
+  erst beim Hören (oder beim Öffnen von Verlauf und Ente) in die Bibliothek aufgenommen. Jetzt gleich beim Speichern.
+- **Hörverlauf:** ein Song steht im Verlauf, sobald er 10 Sekunden gespielt hat (nicht erst am Ende); seine Zeit wird
+  alle 15 Sekunden nachgeführt. Die Seite liest alle 2 Sekunden neu (vorher nur beim ersten Öffnen).

@@ -194,6 +194,7 @@ class PlaybackService : MediaLibraryService() {
 
         /** A pause this long ends the play for the history, a later start is a new play. */
         private const val PAUSE_ENDS_PLAY_MS = 20_000L
+        private const val LIVE_TICK_MS = 2_000L
 
         /** How long a new headset gets before the audio output is built again for it. */
         private const val ROUTE_SETTLE_MS = 700L
@@ -543,12 +544,24 @@ class PlaybackService : MediaLibraryService() {
         }
 
         private var pauseJob: Job? = null
+        private var liveJob: Job? = null
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             timer.playingChanged(isPlaying, SystemClock.elapsedRealtime())
             pauseJob?.cancel()
             pauseJob = null
-            if (isPlaying) return
+            liveJob?.cancel()
+            liveJob = null
+            if (isPlaying) {
+                // The history shows a song as soon as it played 10 seconds, not when it ends
+                liveJob = mainScope.launch {
+                    while (true) {
+                        delay(LIVE_TICK_MS)
+                        recorder.live(timer.peek(SystemClock.elapsedRealtime()))
+                    }
+                }
+                return
+            }
             // A song that stays paused is over for the history: the system can end the app while the
             // player is paused without the service being told, and the play would be lost. A short
             // pause stays one play; a play after a long pause counts as a new one

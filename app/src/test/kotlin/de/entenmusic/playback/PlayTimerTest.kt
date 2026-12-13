@@ -73,4 +73,14 @@ class PlayTimerTest {
         timer.playingChanged(false, 50_000)
         assertEquals(PlayTimer.Finished("a", 10_000), timer.finish(60_000))
     }
+
+    @Test
+    fun `peek shows the play so far and ends nothing`() {
+        val timer = PlayTimer()
+        timer.songChanged("a", 0)
+        timer.playingChanged(true, 1_000)
+        assertEquals(PlayTimer.Finished("a", 4_000), timer.peek(5_000))
+        assertEquals(PlayTimer.Finished("a", 9_000), timer.peek(10_000))
+        assertEquals(PlayTimer.Finished("a", 9_000), timer.finish(10_000))
+    }
 }

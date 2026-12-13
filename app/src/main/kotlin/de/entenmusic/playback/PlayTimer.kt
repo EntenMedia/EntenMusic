@@ -58,6 +58,13 @@ class PlayTimer {
         }
     }
 
+    /** The play so far, without ending it, `null` when no song is current. */
+    fun peek(now: Long): Finished? {
+        val id = songId ?: return null
+        val running = playingSince?.let { (now - it).coerceAtLeast(0) } ?: 0L
+        return Finished(id, accumulated + running)
+    }
+
     /**
      * Ends the current play, the song stays the current one with nothing played of it yet.
      *

@@ -190,11 +190,11 @@ fun StatusScreen(
     val wide = rememberIsWide()
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
     val nav = listOf(
+        NavItem(R.string.library_search_title, PlayerIcons.Queue, onOpenLibrarySearch, true),
         NavItem(R.string.ente_title, PlayerIcons.Similar, onOpenEnte, true),
         NavItem(R.string.favorites_title, PlayerIcons.Heart, onOpenFavorites, false),
         NavItem(R.string.history_title, PlayerIcons.History, onOpenHistory, false),
         NavItem(R.string.recognize_title, PlayerIcons.Mic, onOpenRecognition, false),
-        NavItem(R.string.library_search_title, PlayerIcons.Search, onOpenLibrarySearch, false),
         NavItem(R.string.smart_title, PlayerIcons.Similar, onOpenSmartPlaylists, false),
         NavItem(R.string.device_title, PlayerIcons.Album, onOpenDeviceMusic, false),
         NavItem(R.string.playlists_open, PlayerIcons.Queue, onOpenPlaylists, false),
