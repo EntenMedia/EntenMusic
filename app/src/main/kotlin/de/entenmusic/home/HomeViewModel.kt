@@ -308,7 +308,7 @@ class HomeViewModel(
 
     /** The new albums of the week for the country, from YouTube Music's page of new releases. */
     private suspend fun newAlbums(): HomeRow? = try {
-        val cards = youTube.explore(YouTubeProvider.NEW_RELEASES)
+        val cards = youTube.newReleases()
             .flatMap { it.items }
             .filterIsInstance<YouTubeItem.AlbumItem>()
             .mapNotNull { it.toCard() }
@@ -323,7 +323,7 @@ class HomeViewModel(
 
     /** The songs of the moment for the country: the song rows of the charts page, in the order YouTube gives them. */
     private suspend fun trending(): HomeRow? = try {
-        val cards = youTube.explore(YouTubeProvider.CHARTS)
+        val cards = youTube.charts()
             .flatMap { it.items }
             .filterIsInstance<YouTubeItem.SongItem>()
             .mapNotNull { it.toCard() }

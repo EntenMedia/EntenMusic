@@ -901,8 +901,14 @@ class YouTubeProvider internal constructor(
      * The rows of a page of YouTube Music's explore part, like [NEW_RELEASES] or [CHARTS], asked as a
      * visitor so they follow the country that is set.
      */
-    suspend fun explore(browseId: String): List<YouTubeSection> =
+    private suspend fun explore(browseId: String): List<YouTubeSection> =
         parser.homePage(innerTube.browse(browseId, anonymous = true)).items
+
+    /** The new albums of the country that is set. */
+    suspend fun newReleases(): List<YouTubeSection> = explore(NEW_RELEASES)
+
+    /** The charts of the country that is set: the songs of the moment among them. */
+    suspend fun charts(): List<YouTubeSection> = explore(CHARTS)
 
     /**
      * A page of any kind, like the list behind "See all" of a [YouTubeSection], or its next part.
