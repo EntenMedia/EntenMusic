@@ -607,6 +607,21 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                                             append(word.text)
                                         }
                                     }
+                                } else if (current && line.text.isNotBlank()) {
+                                    // Only the line is timed: the words are spread over it by their length
+                                    val startMs = line.start.inWholeMilliseconds
+                                    val endMs = (line.end?.inWholeMilliseconds ?: lines.getOrNull(active + 1)?.start?.inWholeMilliseconds
+                                        ?: (startMs + 4_000)).coerceIn(startMs + 500, startMs + 10_000)
+                                    val done = ((now - startMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f)
+                                    val parts = Regex("\\S+\\s*").findAll(line.text).map { it.value }.toList()
+                                    val total = parts.sumOf { it.trim().length }.coerceAtLeast(1)
+                                    var before = 0
+                                    buildAnnotatedString {
+                                        parts.forEach { part ->
+                                            withStyle(SpanStyle(color = if (before.toFloat() / total <= done) lit else dim)) { append(part) }
+                                            before += part.trim().length
+                                        }
+                                    }
                                 } else AnnotatedString(line.text.ifBlank { "♪" }),
                                 modifier = Modifier.padding(vertical = 2.dp),
                                 textAlign = TextAlign.Center,
