@@ -51,6 +51,7 @@ class SmartPlaylistsViewModel(
     private val songs: UserSongRepository,
     private val playlists: PlaylistRepository,
     private val saver: SongListSaver,
+    private val downloads: de.entenmusic.download.SongDownloads,
     private val context: android.content.Context,
 ) : ViewModel() {
 
@@ -102,7 +103,9 @@ class SmartPlaylistsViewModel(
             SmartPreset.RECENT -> SmartRules.recent(plays, LIMIT)
             SmartPreset.FORGOTTEN -> SmartRules.forgotten(favorites().map { it.songId }, plays, now - 90 * DAY).take(LIMIT)
             SmartPreset.FAVORITES_MIX -> favorites().map { it.songId }.shuffled().take(LIMIT)
-            SmartPreset.DOWNLOADED -> songs.downloadedIds().first().toList().take(LIMIT * 4)
+            // The files in the download folder are the truth: the library's own mark is not set by downloads
+            SmartPreset.DOWNLOADED -> downloads.state.value.downloaded.toList().take(LIMIT * 4)
+                .also { held -> held.forEach { songs.update(it) { row -> row } } }
             SmartPreset.LIBRARY_MIX -> songs.list().filter { it.isAvailable }.map { it.songId }.shuffled().take(LIMIT)
             SmartPreset.DEVICE_MIX -> emptyList()
         }

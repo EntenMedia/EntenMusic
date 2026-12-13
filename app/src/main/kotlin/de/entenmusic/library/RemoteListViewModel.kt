@@ -230,6 +230,8 @@ class RemoteListViewModel(
                     RemoteKind.PLAYLIST -> youTube.savePlaylist(id, !now)
                     RemoteKind.ARTIST -> return@launch
                 }
+                // Saved to the library: every song of it comes into the app's library, not only the first
+                if (!now) _state.value.songs.forEach { runCatching { store.store(it) } }
                 _state.update { it.copy(saved = !now) }
             } catch (e: CancellationException) {
                 throw e
