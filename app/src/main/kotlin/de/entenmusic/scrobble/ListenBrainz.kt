@@ -106,17 +106,34 @@ class ListenBrainzScrobbler(
 
     /** Counts the play when it was long enough and sends it, with what waited. */
     fun scrobble(songId: String, playedMillis: Long): Job? {
-        if (!Preferences.SCROBBLE_LISTENBRAINZ.value) return null
         return scope.launch {
             try {
+                if (!Preferences.SCROBBLE_LISTENBRAINZ.value) {
+                    lastResult("Übersprungen: Scrobbling ist ausgeschaltet.")
+                    return@launch
+                }
                 // The token is read from its file here: right after the start it is not there yet
-                if (Secrets.LISTENBRAINZ_TOKEN.current().isBlank()) return@launch
-                val song = withTimeoutOrNull(3_000) { userSongs.find(songId).first() } ?: return@launch
-                val title = song.name ?: return@launch
-                val artist = song.artists.joinToString(", ").ifEmpty { return@launch }
+                if (Secrets.LISTENBRAINZ_TOKEN.current().isBlank()) {
+                    lastResult("Übersprungen: kein Token eingetragen.")
+                    return@launch
+                }
+                val song = withTimeoutOrNull(3_000) { userSongs.find(songId).first() }
+                if (song == null) {
+                    lastResult("Übersprungen: Song $songId nicht in der Bibliothek gefunden.")
+                    return@launch
+                }
+                val title = song.name
+                val artist = song.artists.joinToString(", ")
+                if (title.isNullOrBlank() || artist.isBlank()) {
+                    lastResult("Übersprungen: Titel oder Künstler fehlen (${title ?: "?"}).")
+                    return@launch
+                }
                 val duration = song.duration?.inWholeSeconds
                 val played = playedMillis / 1000
-                if (!ListenRules.counts(played, duration)) return@launch
+                if (!ListenRules.counts(played, duration)) {
+                    lastResult("Übersprungen: $title nur $played s gehört, zu kurz zum Zählen.")
+                    return@launch
+                }
                 val at = System.currentTimeMillis() / 1000 - played
                 enqueue(ListenRules.listen(title, artist, song.albumName, at, duration))
                 flush()
@@ -124,6 +141,7 @@ class ListenBrainzScrobbler(
                 throw e
             } catch (e: Exception) {
                 DebugLog.w("Scrobble", "${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
+                lastResult("Fehler beim Senden: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
             }
         }
     }

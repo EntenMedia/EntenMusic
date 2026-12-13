@@ -591,6 +591,10 @@ private fun ScrobbleSettingsBlock() {
     }
     result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     Text(
+        stringResource(R.string.scrobble_last, scrobbler.lastResult().ifBlank { "-" }),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Text(
         stringResource(R.string.scrobble_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

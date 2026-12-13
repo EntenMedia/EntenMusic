@@ -775,4 +775,5 @@
     <string name="cat_storage">Speicher und Downloads</string>
     <string name="cat_app">App</string>
     <string name="settings_section_home">Startseite</string>
+    <string name="scrobble_last">Letzter Versuch: %1$s</string>
 </resources>
