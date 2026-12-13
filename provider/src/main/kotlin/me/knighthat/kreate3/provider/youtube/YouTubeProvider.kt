@@ -288,13 +288,14 @@ class YouTubeProvider internal constructor(
         query: String,
         filter: YouTubeSearchFilter,
         continuation: String? = null,
+        anonymous: Boolean = false,
     ): YouTubePage<YouTubeItem> {
         if (continuation != null)
             return parser.searchPage(innerTube.continuation(Endpoint.SEARCH, continuation))
 
         // A search that finds nothing is asked again in three ways before it is believed: it was
         // seen that a session or a changed answer layout made every search come back empty
-        val first = innerTube.search(query, filter.params)
+        val first = innerTube.search(query, filter.params, anonymous)
         val page = parser.searchPage(first)
         if (page.items.isNotEmpty()) return page
 

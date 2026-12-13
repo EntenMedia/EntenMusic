@@ -84,9 +84,7 @@ class TrackResolver(
             try {
                 // The pace the user chose in the settings: searches per second
                 delay(1_000L / Preferences.YOUTUBE_SEARCHES_PER_SECOND.value.coerceIn(1, 20))
-                return provider.search(query, YouTubeSearchFilter.SONGS).items
-                    .filterIsInstance<YouTubeItem.SongItem>()
-                    .map { it.song }
+                return anonymousSongs(query)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -98,10 +96,25 @@ class TrackResolver(
     }
 
     /** The songs YouTube Music finds for the free text [query], for a search by hand. */
-    suspend fun search(query: String): List<RemoteSong> =
-        provider.search(query, YouTubeSearchFilter.SONGS).items
-            .filterIsInstance<YouTubeItem.SongItem>()
-            .map { it.song }
+    suspend fun search(query: String): List<RemoteSong> = anonymousSongs(query)
+
+    /**
+     * Songs of a search asked as a visitor: a signed-in session gets rows whose artists are not
+     * linked (seen in the debug log), and then nothing matches by artist. The session is the
+     * fallback for when the visitor's answer is empty.
+     */
+    private suspend fun anonymousSongs(query: String): List<RemoteSong> {
+        fun songs(page: me.knighthat.kreate3.provider.youtube.YouTubePage<YouTubeItem>) =
+            page.items.filterIsInstance<YouTubeItem.SongItem>().map { it.song }
+        val visitor = try {
+            songs(provider.search(query, YouTubeSearchFilter.SONGS, anonymous = true))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return visitor.ifEmpty { songs(provider.search(query, YouTubeSearchFilter.SONGS)) }
+    }
 
     /**
      * The search by hand: the text is searched in several spellings (as typed, without brackets and
