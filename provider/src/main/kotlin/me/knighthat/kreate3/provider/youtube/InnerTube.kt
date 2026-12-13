@@ -345,8 +345,12 @@ internal class InnerTube(
             params?.let { put("params", it) }
         }
 
-    suspend fun search(query: String, params: String?): JsonObject =
-        post("search") {
+    /**
+     * @param anonymous ask as a visitor, without the session's cookies, for when the session makes
+     * YouTube answer a search with nothing
+     */
+    suspend fun search(query: String, params: String?, anonymous: Boolean = false): JsonObject =
+        post("search", anonymous = anonymous) {
             put("query", query)
             params?.let { put("params", it) }
         }
@@ -422,9 +426,10 @@ internal class InnerTube(
     private suspend fun post(
         path: String,
         signedIn: Boolean = false,
+        anonymous: Boolean = false,
         body: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
-        val session = session()
+        val session = if (anonymous) null else session()
         if (signedIn && session == null)
             throw YouTubeException("Nobody is signed in to YouTube", signedOut = true)
         // A visitor id belongs to the session it was given to

@@ -288,12 +288,50 @@ class YouTubeProvider internal constructor(
         query: String,
         filter: YouTubeSearchFilter,
         continuation: String? = null,
-    ): YouTubePage<YouTubeItem> = parser.searchPage(
-        if (continuation == null)
-            innerTube.search(query, filter.params)
-        else
-            innerTube.continuation(Endpoint.SEARCH, continuation)
-    )
+    ): YouTubePage<YouTubeItem> {
+        if (continuation != null)
+            return parser.searchPage(innerTube.continuation(Endpoint.SEARCH, continuation))
+
+        // A search that finds nothing is asked again in three ways before it is believed: it was
+        // seen that a session or a changed answer layout made every search come back empty
+        val first = innerTube.search(query, filter.params)
+        val page = parser.searchPage(first)
+        if (page.items.isNotEmpty()) return page
+
+        val loose = parser.anyListItems(first).filter { filter.accepts(it) }
+        if (loose.isNotEmpty()) {
+            Logger.w(tag = "Search") { "shelf not found for '$query', ${loose.size} rows found by scanning: ${parser.describe(first)}" }
+            return YouTubePage(loose, null)
+        }
+
+        val visitor = try {
+            innerTube.search(query, filter.params, anonymous = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val visitorPage = parser.searchPage(visitor).takeIf { it.items.isNotEmpty() }
+            ?: YouTubePage(parser.anyListItems(visitor).filter { filter.accepts(it) }, null)
+        if (visitorPage.items.isNotEmpty()) {
+            Logger.w(tag = "Search") { "'$query' found nothing in the session, ${visitorPage.items.size} as a visitor" }
+            return visitorPage
+        }
+
+        // Without the filter: songs are in the answer of a plain search too
+        val plain = try {
+            innerTube.search(query, null, anonymous = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val unfiltered = parser.anyListItems(plain).filter { filter.accepts(it) }
+        Logger.w(tag = "Search") {
+            "'$query' empty (filter ${filter.name}); session answer: ${parser.describe(first)}; plain: ${unfiltered.size} rows"
+        }
+        return YouTubePage(unfiltered, null)
+    }
 
     /**
      * Songs, albums and artists, searched at once. YouTube gives 20 results of a kind per

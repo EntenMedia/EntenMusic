@@ -368,6 +368,48 @@ internal class YouTubeParser(private val uri: (String) -> Uri?) {
     }
 
     /**
+     * Every list row anywhere in [response], whatever shelf holds it. The last resort of a search
+     * when YouTube changed where the shelf is and [searchPage] finds none.
+     */
+    fun anyListItems(response: JsonElement?): List<YouTubeItem> {
+        val found = ArrayList<JsonElement>()
+        fun walk(node: JsonElement?, depth: Int) {
+            if (depth > 40) return
+            when (node) {
+                is JsonObject -> node.forEach { (key, value) ->
+                    if (key == "musicResponsiveListItemRenderer") {
+                        found += JsonObject(mapOf(key to value))
+                    } else walk(value, depth + 1)
+                }
+                is kotlinx.serialization.json.JsonArray -> node.forEach { walk(it, depth + 1) }
+                else -> Unit
+            }
+        }
+        walk(response, 0)
+        return found.mapNotNull(::item)
+    }
+
+    /** A short description of what [response] holds, for the debug log: its keys and the renderers on its pages. */
+    fun describe(response: JsonElement?): String {
+        val names = java.util.TreeMap<String, Int>()
+        fun walk(node: JsonElement?, depth: Int) {
+            if (depth > 40) return
+            when (node) {
+                is JsonObject -> node.forEach { (key, value) ->
+                    if (key.endsWith("Renderer")) names.merge(key, 1, Int::plus)
+                    walk(value, depth + 1)
+                }
+                is kotlinx.serialization.json.JsonArray -> node.forEach { walk(it, depth + 1) }
+                else -> Unit
+            }
+        }
+        walk(response, 0)
+        return "keys=" + response.asObject?.keys?.joinToString(",") + " renderers=" +
+                names.entries.filter { it.key.startsWith("music") || it.key.contains("Shelf") || it.key.contains("Message") }
+                    .joinToString(",") { "${it.key}:${it.value}" }
+    }
+
+    /**
      * The items of a page of any kind, like the list behind "See all" or its continuation. A
      * playlist gives its songs.
      */

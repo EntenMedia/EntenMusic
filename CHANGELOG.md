@@ -17,3 +17,8 @@
   Lizenzen in `NOTICE.md` und `app/src/main/assets/licenses/`). Die alten System-Familien Serifen, Festbreite
   und Schreibschrift sind weg; wer sie gewählt hatte, bekommt die Systemschrift.
 - Gilt für die ganze App und die Songtext-Schrift. Nicht auf einem Gerät angesehen.
+
+## 13.12.2026: Suche robuster
+
+- YouTube-Suche: findet sie nichts, wird sie dreimal anders versucht (Zeilen irgendwo in der Antwort suchen,
+  als Besucher ohne Anmeldung, ohne Filter) und die Ursache steht im Debug-Log unter „Search“.
