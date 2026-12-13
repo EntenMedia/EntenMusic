@@ -104,7 +104,15 @@ enum class YouTubeSearchFilter(internal val params: String) {
     FEATURED_PLAYLISTS("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D"),
 
     /** Playlists made by users. */
-    COMMUNITY_PLAYLISTS("EgeKAQQoAEABagwQDhAKEAMQBRAJEAQ%3D"),
+    COMMUNITY_PLAYLISTS("EgeKAQQoAEABagwQDhAKEAMQBRAJEAQ%3D");
+
+    /** Whether [item] is of the kind this filter asks for, for answers that came without the filter. */
+    internal fun accepts(item: YouTubeItem): Boolean = when (this) {
+        SONGS, VIDEOS -> item is YouTubeItem.SongItem
+        ALBUMS -> item is YouTubeItem.AlbumItem
+        ARTISTS -> item is YouTubeItem.ArtistItem
+        FEATURED_PLAYLISTS, COMMUNITY_PLAYLISTS -> item is YouTubeItem.PlaylistItem
+    }
 }
 
 /** What the user thinks of a song on YouTube, see [YouTubeProvider.rate]. */
