@@ -32,9 +32,9 @@ class AppearanceTest {
     fun `unknown names give the defaults`() {
         assertEquals(AppFont.SYSTEM, AppFont.fromName(null))
         assertEquals(AppFont.SYSTEM, AppFont.fromName("Comic"))
-        assertEquals(AppFont.SYSTEM, AppFont.fromName("SERIF")
+        assertEquals(AppFont.SYSTEM, AppFont.fromName("SERIF"))
         assertEquals(AppFont.POPPINS, AppFont.fromName("POPPINS"))
-        assertEquals(AppFont.JETBRAINS_MONO, AppFont.fromName("JETBRAINS_MONO")))
+        assertEquals(AppFont.JETBRAINS_MONO, AppFont.fromName("JETBRAINS_MONO"))
         assertEquals(ContrastLevel.STANDARD, ContrastLevel.fromName("x"))
         assertEquals(ContrastLevel.HIGH, ContrastLevel.fromName("HIGH"))
     }

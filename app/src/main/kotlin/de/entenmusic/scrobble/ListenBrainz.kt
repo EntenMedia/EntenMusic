@@ -136,7 +136,7 @@ class ListenBrainzScrobbler(
                 .header("Authorization", "Token $token")
                 .build()
             client.newCall(request).execute().use { response ->
-                val text = response.body?.string().orEmpty()
+                val text = response.body.string().orEmpty()
                 if (!response.isSuccessful) return@use "ListenBrainz antwortet mit ${response.code}."
                 val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
                 val valid = json?.get("valid")?.toString() == "true"
