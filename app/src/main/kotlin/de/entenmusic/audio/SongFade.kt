@@ -20,8 +20,9 @@ package de.entenmusic.audio
 /**
  * Fading out the end of a song and fading in the start of the next one.
  *
- * This is a dip, not a crossfade: the songs don't play over each other, the first goes quiet and
- * the second comes up. A real crossfade needs two players at once.
+ * The fade of one song. The crossfade between two songs uses it for the fade in of the next song,
+ * the fading out of the old one is done by a short second player (see `PlaybackService`); when that
+ * can't be used the song goes quiet at its end and the next one comes up after it.
  */
 object SongFade {
 

@@ -194,7 +194,7 @@
     <string name="sound_data_always">Immer</string>
     <string name="output_title">Ausgabe</string>
     <string name="output_failed">Das System bietet keine Geräteauswahl an.</string>
-    <string name="sound_fade">Ein- und Ausblenden zwischen Songs (kein Überblenden)</string>
+    <string name="sound_fade">Überblenden zwischen Songs (ohne nächsten Song blendet der Song nur aus)</string>
     <string name="sound_fade_off">Aus</string>
     <string name="sound_equalizer">Equalizer</string>
     <string name="sound_equalizer_unavailable">Dieses Gerät stellt für die Wiedergabe keinen Equalizer bereit, er lässt sich hier nicht einschalten.</string>

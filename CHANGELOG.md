@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Überblenden)
+- Überblenden: kurzer zweiter Player nur für die Dauer der Überblendung (Einstellung Überblenden 3/6/10 s, Standard aus). Ungetestet.
+
 ## 14.12.2026 (Discord)
 - Discord-Status "Hört EntenMusic" über das Gateway mit dem eigenen Token (aus, mit ToS-Warnung). Ungetestet.
 
