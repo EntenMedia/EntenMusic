@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Nachtrag)
+- Verlauf: Export als CSV (Zeitpunkt, Titel, Interpreten, Album, Quelle, Video-ID, Link) oben rechts im Verlauf.
+
 ## 13.12.2026: Gemini als einzige KI
 
 - Gemini-API ist die einzige KI. Entfernt: Gemini Nano über ML Kit GenAI (`GeminiNanoModel`, Abhängigkeit

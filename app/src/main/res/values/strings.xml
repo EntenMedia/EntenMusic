@@ -776,4 +776,5 @@
     <string name="cat_app">App</string>
     <string name="settings_section_home">Startseite</string>
     <string name="scrobble_last">Letzter Versuch: %1$s</string>
+    <string name="history_export">Verlauf als CSV speichern</string>
 </resources>

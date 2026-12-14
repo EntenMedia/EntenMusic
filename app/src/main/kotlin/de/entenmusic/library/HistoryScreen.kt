@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -107,10 +108,37 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = koinViewMode
                 BackButton(onBack)
                 Text(
                     stringResource(R.string.history_title),
-                    modifier = Modifier.padding(start = 12.dp),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val done = stringResource(R.string.library_export_done)
+                val failed = stringResource(R.string.library_export_failed)
+                val exportScope = androidx.compose.runtime.rememberCoroutineScope()
+                val saver = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv"),
+                ) { uri ->
+                    if (uri != null) exportScope.launch {
+                        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            try {
+                                val text = historyCsv(state.plays)
+                                // A byte order mark so Excel reads the umlauts as UTF-8
+                                context.contentResolver.openOutputStream(uri, "wt")?.use {
+                                    it.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.toByteArray())
+                                } != null
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                false
+                            }
+                        }
+                        android.widget.Toast.makeText(context, if (ok) done else failed, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                IconButton(enabled = state.plays.isNotEmpty(), onClick = { saver.launch("EntenMusic-Verlauf.csv") }) {
+                    Icon(PlayerIcons.Download, stringResource(R.string.history_export))
+                }
             }
             when {
                 state.loading -> Text(stringResource(R.string.history_loading))

@@ -50,3 +50,25 @@ internal fun libraryCsv(songs: List<UserSongView>): String {
     }
     return lines.joinToString("\r\n", postfix = "\r\n")
 }
+
+/** The listening history as a CSV text: when, title, artists, album, the video id and link of a YouTube song. */
+internal fun historyCsv(plays: List<me.knighthat.kreate3.database.model.PeriodPlay>): String {
+    val zone = java.time.ZoneId.systemDefault()
+    val format = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+    val lines = ArrayList<String>(plays.size + 1)
+    lines += listOf("Zeitpunkt", "Titel", "Interpreten", "Album", "Quelle", "Video-ID", "Link").joinToString(",")
+    plays.forEach { play ->
+        val song = play.song
+        val youtube = song.origin == Origin.YOUTUBE
+        lines += listOf(
+            java.time.Instant.ofEpochMilli(play.playedAt.toEpochMilliseconds()).atZone(zone).format(format),
+            song.name.orEmpty(),
+            song.artists.joinToString(", "),
+            song.albumName.orEmpty(),
+            song.origin.name,
+            if (youtube) song.songId else "",
+            if (youtube) "https://music.youtube.com/watch?v=${song.songId}" else "",
+        ).joinToString(",") { csvField(it) }
+    }
+    return lines.joinToString("\r\n", postfix = "\r\n")
+}
