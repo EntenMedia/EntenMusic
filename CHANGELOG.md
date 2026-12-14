@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Geräte-Musik)
+- Musik auf dem Gerät: Schalter, der die Dateien dauerhaft in die Bibliothek aufnimmt.
+
 ## 14.12.2026 (Einstellungen-Suche)
 - Einstellungen: Suchfeld, das die Themen nach Namen filtert.
 

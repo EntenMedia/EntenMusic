@@ -272,6 +272,9 @@ object Preferences : KoinComponent {
      */
     val SCROBBLE_LISTENBRAINZ by lazy { boolean("scrobble_listenbrainz", false) }
 
+    /** Whether the music files of the device are part of the library, read again each time the library opens. */
+    val DEVICE_IN_LIBRARY by lazy { boolean("device_in_library", false) }
+
     /** Whether the song that plays is shown on the Discord profile. Off by default, Discord's terms forbid it. */
     val DISCORD_PRESENCE by lazy { boolean("discord_presence", false) }
 

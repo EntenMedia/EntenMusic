@@ -80,6 +80,15 @@ fun LibraryScreen(onBack: () -> Unit) {
 
     // Reads again and again while the screen is open: the database has no way to tell this screen
     // about a song stored elsewhere. A search waits for a pause in typing, the first load is at once.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val listSaver = koinInject<SongListSaver>()
+    // The music files of the device join the library once when it opens, if that is asked for
+    LaunchedEffect(Unit) {
+        if (me.knighthat.kreate3.preferences.Preferences.DEVICE_IN_LIBRARY.value &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, de.entenmusic.device.DeviceMusic.permission) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) runCatching { listSaver.adopt(de.entenmusic.device.DeviceMusic.list(context.contentResolver)) }
+    }
     LaunchedEffect(query, sort) {
         if (loaded && query.isNotBlank()) delay(250)
         while (true) {

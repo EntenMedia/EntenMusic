@@ -91,6 +91,14 @@ fun DeviceMusicScreen(onBack: () -> Unit) {
             }
         }
     }
+    val preference = me.knighthat.kreate3.preferences.Preferences.DEVICE_IN_LIBRARY
+    var inLibrary by remember { mutableStateOf(preference.value) }
+    val saverForLibrary = koinInject<de.entenmusic.library.SongListSaver>()
+    // As a fixed source the files come into the library, the library shows them with the rest
+    LaunchedEffect(songs, inLibrary) {
+        val files = songs
+        if (inLibrary && files != null) runCatching { saverForLibrary.adopt(files) }
+    }
     val shown = remember(songs, query) { songs.orEmpty().filter { it.matches(query) } }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -106,6 +114,13 @@ fun DeviceMusicScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.secondary,
                 )
+            }
+            if (allowed) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.device_in_library), modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = inLibrary, onCheckedChange = {
+                    inLibrary = it
+                    preference.update(it)
+                })
             }
             if (!allowed) {
                 Text(stringResource(R.string.device_permission_hint))
