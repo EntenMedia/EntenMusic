@@ -40,13 +40,13 @@ import java.time.format.FormatStyle
  * returns how many songs went in. The result, or why it failed, is shown under the button.
  */
 @Composable
-fun SaveListButton(title: String, enabled: Boolean, make: suspend (name: String) -> Int) {
+fun SaveListButton(title: String, enabled: Boolean, withDate: Boolean = true, make: suspend (name: String) -> Int) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var savedCount by remember { mutableStateOf<Int?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     val day = remember { LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }
-    val name = "$title, $day"
+    val name = if (withDate) "$title, $day" else title
     Column {
         OutlinedButton(
             enabled = enabled && !busy,

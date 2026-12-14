@@ -65,6 +65,7 @@ class Recommender {
         seeds: List<Track> = emptyList(),
         allowHeard: Boolean = level.allowHeard,
         failedSources: Int = 0,
+        maxPerArtist: Int = level.maxPerArtist,
     ): Recommendation {
         require(count > 0) { "Ask for at least one song" }
 
@@ -103,7 +104,7 @@ class Recommender {
                 if (scored.track.id in chosenIds) continue
 
                 val artist = scored.track.artistKeys.firstOrNull() ?: scored.track.id
-                if ((perArtist[artist] ?: 0) >= level.maxPerArtist) continue
+                if ((perArtist[artist] ?: 0) >= maxPerArtist) continue
 
                 chosen += scored
                 chosenIds += scored.track.id

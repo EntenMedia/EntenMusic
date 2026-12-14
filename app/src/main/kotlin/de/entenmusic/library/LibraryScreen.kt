@@ -75,6 +75,8 @@ fun LibraryScreen(onBack: () -> Unit) {
     var hits by remember { mutableStateOf<List<UserSongView>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
+    var albumsView by remember { mutableStateOf(false) }
+    val navigator = koinInject<RemoteNavigator>()
 
     // Reads again and again while the screen is open: the database has no way to tell this screen
     // about a song stored elsewhere. A search waits for a pause in typing, the first load is at once.
@@ -135,6 +137,11 @@ fun LibraryScreen(onBack: () -> Unit) {
                 ).forEach { (option, label) ->
                     FilterChip(selected = sort == option, onClick = { sort = option }, label = { Text(stringResource(label)) })
                 }
+                FilterChip(
+                    selected = albumsView,
+                    onClick = { albumsView = !albumsView },
+                    label = { Text(stringResource(R.string.library_albums_view)) },
+                )
             }
             if (loaded) Text(
                 stringResource(R.string.library_count, hits.size),
@@ -153,7 +160,51 @@ fun LibraryScreen(onBack: () -> Unit) {
             if (loaded && hits.isEmpty()) {
                 Text(stringResource(if (query.isBlank()) R.string.library_empty else R.string.library_search_none))
             }
-            LazyColumn {
+            if (albumsView) {
+                // One row per album: cover, album title and the artists
+                val albums = remember(hits) {
+                    hits.filter { !it.albumName.isNullOrBlank() }
+                        .groupBy { it.albumId ?: ("name:" + it.albumName) }
+                        .values.toList()
+                }
+                LazyColumn {
+                    itemsIndexed(albums, key = { _, group -> group.first().albumId ?: group.first().albumName.orEmpty() }) { _, group ->
+                        val first = group.first()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(onClick = {
+                                    if (first.albumId != null && first.origin == me.knighthat.kreate3.model.Origin.YOUTUBE) {
+                                        navigator.open(
+                                            RemoteKind.ALBUM, first.albumId!!, first.albumName.orEmpty(), first.thumbnail?.toString(),
+                                        )
+                                    } else {
+                                        player.play(group.map(::playable), 0)
+                                    }
+                                })
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = first.thumbnail,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)),
+                            )
+                            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(first.albumName.orEmpty(), maxLines = 1)
+                                Text(
+                                    first.artists.joinToString(", ") + " - " + group.size,
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            } else LazyColumn {
                 itemsIndexed(hits, key = { index, song -> "$index:${song.songId}" }) { index, song ->
                     Row(
                         modifier = Modifier

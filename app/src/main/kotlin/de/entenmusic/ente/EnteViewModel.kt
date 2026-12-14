@@ -232,6 +232,8 @@ class EnteViewModel(
                         candidates = found,
                         count = WISH_RESULTS,
                         allowHeard = true,
+                        // A wish asks for what it names, one artist may fill the list
+                        maxPerArtist = WISH_RESULTS,
                     ).tracks
                 }
 

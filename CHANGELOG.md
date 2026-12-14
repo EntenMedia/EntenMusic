@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Testergebnisse)
+- Bibliothek: Alben-Ansicht; Künstler- und Albumseite: Playlist heißt wie Künstler bzw. "Künstler - Album"; Künstlerbild; "Auf dem Gerät" liest Downloads frisch; Ente-Wünsche ohne Pro-Künstler-Grenze (50 Titel).
+
 ## 14.12.2026 (Überblenden)
 - Überblenden: kurzer zweiter Player nur für die Dauer der Überblendung (Einstellung Überblenden 3/6/10 s, Standard aus). Ungetestet.
 

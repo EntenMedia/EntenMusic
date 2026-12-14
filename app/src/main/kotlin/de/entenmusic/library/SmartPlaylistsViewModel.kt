@@ -104,13 +104,18 @@ class SmartPlaylistsViewModel(
             SmartPreset.FORGOTTEN -> SmartRules.forgotten(favorites().map { it.songId }, plays, now - 90 * DAY).take(LIMIT)
             SmartPreset.FAVORITES_MIX -> favorites().map { it.songId }.shuffled().take(LIMIT)
             // The files in the download folder are the truth: the library's own mark is not set by downloads
-            SmartPreset.DOWNLOADED -> downloads.state.value.downloaded.toList().take(LIMIT * 4)
-                .also { held -> held.forEach { songs.update(it) { row -> row } } }
+            SmartPreset.DOWNLOADED -> {
+                downloads.reload()
+                downloads.state.value.downloaded.toList().take(LIMIT * 4)
+                    .also { held -> held.forEach { songs.update(it) { row -> row } } }
+            }
             SmartPreset.LIBRARY_MIX -> songs.list().filter { it.isAvailable }.map { it.songId }.shuffled().take(LIMIT)
             SmartPreset.DEVICE_MIX -> emptyList()
         }
         if (preset == SmartPreset.DEVICE_MIX) return deviceMix()
         if (ids.isEmpty()) return emptyList()
+        // Downloads are read as the downloads screen does, a song of it counts even without a mark
+        if (preset == SmartPreset.DOWNLOADED) return ids.mapNotNull { runCatching { songs.find(it).first() }.getOrNull() }
         val found = songs.inAnyLibrary(ids).associateBy { it.songId }
         // The order of the rule stays, songs that are gone or disliked drop out
         return ids.mapNotNull { found[it] }

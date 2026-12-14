@@ -246,6 +246,9 @@ class SongDownloads(
         it.copy(active = batch.active, queued = batch.queued, done = batch.done, failed = batch.failed)
     }
 
+    /** Reads what the download folder holds again, for a screen that needs it now. */
+    fun reload() = refresh()
+
     private fun refresh() {
         val ids = cache.keys.filter { cache.holdsWhole(it) }.mapNotNull(::songIdOfKey).toSet()
         _state.update { it.copy(downloaded = ids, usedBytes = cache.cacheSpace) }

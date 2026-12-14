@@ -103,7 +103,7 @@ fun RemoteListScreen(
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    PlaylistCoverImage(image?.let(Uri::parse), emptyList(), 120.dp)
+                    PlaylistCoverImage((state.image ?: image)?.let(Uri::parse), emptyList(), 120.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             state.name ?: title,
@@ -164,7 +164,13 @@ fun RemoteListScreen(
                 }
                 val saver = koinInject<SongListSaver>()
                 val songStore = koinInject<SongStore>()
-                SaveListButton(state.name.orEmpty(), enabled) { name ->
+                // A playlist of an artist is named for the artist, one of an album "artist - album"
+                val listName = when (kind) {
+                    RemoteKind.ALBUM -> state.songs.firstOrNull()?.artists?.mapNotNull { it.name }?.joinToString(", ")
+                        .orEmpty().let { who -> if (who.isBlank()) state.name.orEmpty() else who + " - " + state.name.orEmpty() }
+                    else -> state.name.orEmpty()
+                }
+                SaveListButton(listName, enabled, withDate = kind == RemoteKind.PLAYLIST) { name ->
                     state.songs.forEach { runCatching { songStore.store(it) } }
                     saver.save(name, state.songs.map { it.song.id })
                 }

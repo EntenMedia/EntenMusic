@@ -61,6 +61,8 @@ data class RemoteListState(
     val albumLimit: Int? = null,
     val moreAlbums: Boolean = false,
     val loadingMore: Boolean = false,
+    /** The picture of the artist, when the page knows one. */
+    val image: String? = null,
 ) {
     val songs: List<RemoteSong> get() = entries.map { it.remote }
 }
@@ -112,6 +114,7 @@ class RemoteListViewModel(
                             loading = false,
                             entries = page?.topSongs.orEmpty().map { RemoteEntry(it) },
                             description = page?.description,
+                            image = (page?.artist?.thumbnail ?: page?.topSongs?.firstOrNull()?.song?.thumbnail)?.toString(),
                             songLimit = TOP_SHOWN,
                             moreSongs = page?.songsPlaylistId != null,
                             albums = albums,
