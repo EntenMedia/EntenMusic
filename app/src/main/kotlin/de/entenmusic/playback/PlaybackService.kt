@@ -185,6 +185,10 @@ class PlaybackService : MediaLibraryService() {
     private var tempoPitch = 1f
     private var skipSilence = false
 
+    /** 0 while a Cast device plays the sound, the phone's player then runs without it. */
+    private var castMute = 1f
+    private var cast: CastBridge? = null
+
     private val library: BrowseLibrary by inject()
     private val voice: VoiceSearch by inject()
     private var session: MediaLibrarySession? = null
@@ -244,6 +248,10 @@ class PlaybackService : MediaLibraryService() {
                 it.start()
             }
         watchOutputDevices()
+        cast = CastBridge(this, player, picker, mainScope) { active ->
+            castMute = if (active) 0f else 1f
+            applySound()
+        }.also { it.start() }
     }
 
     private var deviceCallback: AudioDeviceCallback? = null
@@ -439,6 +447,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         deviceCallback?.let { getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(it) }
         deviceCallback = null
+        cast?.release()
+        cast = null
         queuePersistence?.saveNow()
         queuePersistence?.stop()
         queuePersistence = null
@@ -620,7 +630,7 @@ class PlaybackService : MediaLibraryService() {
             LoudnessLeveler.Level.NONE
         levelVolume = level.volume
         // While the sleep timer fades the music out it sets the volume itself
-        if (!sleepTimer.isActive) player.volume = levelVolume * fadeGain
+        if (!sleepTimer.isActive) player.volume = castMute * levelVolume * fadeGain
         // The user's own boost above the device maximum, in millibels: 20 * log10(percent / 100) dB
         val userMb = (2000 * kotlin.math.log10(state.boostPercent / 100.0)).toInt()
         effects.applyBoost(level.boostMb + userMb)
@@ -670,7 +680,7 @@ class PlaybackService : MediaLibraryService() {
         fadeGain = gain
         val player = session?.player ?: return
         // The sleep timer sets the volume on its own tick and includes the fade
-        if (!sleepTimer.isActive) player.volume = levelVolume * fadeGain
+        if (!sleepTimer.isActive) player.volume = castMute * levelVolume * fadeGain
     }
 
     /** The sound is set again for each song, and when the player gets another audio session. */
@@ -712,7 +722,7 @@ class PlaybackService : MediaLibraryService() {
     /** Starts the sleep timer for [minutes], turns it off for `0`. */
     private fun setSleepTimer(minutes: Int) {
         sleepJob?.cancel()
-        session?.player?.volume = levelVolume * fadeGain
+        session?.player?.volume = castMute * levelVolume * fadeGain
         setTrackEndSleep(false)
         if (minutes == SLEEP_TRACK_END) {
             sleepTimer.cancel()
@@ -737,10 +747,10 @@ class PlaybackService : MediaLibraryService() {
                         this@PlaybackService, R.string.sleep_warning, Toast.LENGTH_LONG
                     ).show()
                 }
-                player.volume = tick.volume * levelVolume * fadeGain
+                player.volume = castMute * tick.volume * levelVolume * fadeGain
                 if (tick.finished) {
                     player.pause()
-                    player.volume = levelVolume * fadeGain
+                    player.volume = castMute * levelVolume * fadeGain
                     publishRepeat()
                     break
                 }

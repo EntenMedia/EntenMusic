@@ -777,4 +777,8 @@
     <string name="settings_section_home">Startseite</string>
     <string name="scrobble_last">Letzter Versuch: %1$s</string>
     <string name="history_export">Verlauf als CSV speichern</string>
+    <string name="cast_close">Schließen</string>
+    <string name="cast_title">Wiedergabe auf</string>
+    <string name="cast_this_device">Dieses Gerät</string>
+    <string name="cast_none">Kein Chromecast im WLAN gefunden.</string>
 </resources>

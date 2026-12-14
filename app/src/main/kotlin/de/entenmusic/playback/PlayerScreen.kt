@@ -158,6 +158,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
     val favorites = koinViewModel<de.entenmusic.library.FavoritesViewModel>()
     var menuOpen by remember { mutableStateOf(false) }
     var headerMenuOpen by remember { mutableStateOf(false) }
+    var castOpen by remember { mutableStateOf(false) }
     var equalizerOpen by remember { mutableStateOf(false) }
     val playlists by playlistsModel.list.collectAsStateWithLifecycle()
     val state by player.state.collectAsStateWithLifecycle()
@@ -714,6 +715,10 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                 if (state.hasMedia) IconButton(onClick = onOpenQueue) {
                     Icon(PlayerIcons.Queue, stringResource(R.string.queue_open))
                 }
+                IconButton(onClick = { castOpen = true }) {
+                    Icon(PlayerIcons.Cast, stringResource(R.string.cast_title))
+                }
+                if (castOpen) CastDialog(onDismiss = { castOpen = false })
                 if (state.hasMedia && id != null && !radio) IconButton(onClick = { headerMenuOpen = true }) {
                     Icon(PlayerIcons.More, stringResource(R.string.menu_more))
                 }

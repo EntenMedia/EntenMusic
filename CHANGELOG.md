@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Chromecast)
+- Chromecast: Cast-Symbol im Player, Geräteauswahl, die Wiedergabe läuft dann auf dem Cast-Gerät (Telefon-Player läuft stumm mit). Ungetestet.
+
 ## 14.12.2026 (Nachtrag)
 - Verlauf: Export als CSV (Zeitpunkt, Titel, Interpreten, Album, Quelle, Video-ID, Link) oben rechts im Verlauf.
 
