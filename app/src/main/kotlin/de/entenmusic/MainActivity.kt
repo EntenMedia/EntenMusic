@@ -30,6 +30,8 @@ import android.os.Build
 import android.app.SearchManager
 import android.app.PictureInPictureParams
 import android.content.Intent
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.util.Rational
@@ -98,6 +100,12 @@ import de.entenmusic.playback.VoiceSearch
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
+private const val PIP_ACTION = "de.entenmusic.PIP_ACTION"
+private const val PIP_CODE = "code"
+private const val PIP_PREVIOUS = 1
+private const val PIP_TOGGLE = 2
+private const val PIP_NEXT = 3
+
 class MainActivity : ComponentActivity() {
 
     private val player: PlayerConnection by inject()
@@ -105,9 +113,42 @@ class MainActivity : ComponentActivity() {
     private val openWith: OpenWith by inject()
     private val pip: PictureInPicture by inject()
 
+    /** The three buttons of the small window: previous, play or pause, next. */
+    private fun pipActions(): List<android.app.RemoteAction> {
+        fun action(code: Int, icon: Int, title: String) = android.app.RemoteAction(
+            android.graphics.drawable.Icon.createWithResource(this, icon),
+            title,
+            title,
+            android.app.PendingIntent.getBroadcast(
+                this,
+                code,
+                Intent(PIP_ACTION).setPackage(packageName).putExtra(PIP_CODE, code),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )
+        val playing = player.state.value.isPlaying
+        return listOf(
+            action(PIP_PREVIOUS, android.R.drawable.ic_media_previous, "Zurück"),
+            if (playing) action(PIP_TOGGLE, android.R.drawable.ic_media_pause, "Pause")
+            else action(PIP_TOGGLE, android.R.drawable.ic_media_play, "Wiedergabe"),
+            action(PIP_NEXT, android.R.drawable.ic_media_next, "Weiter"),
+        )
+    }
+
+    private val pipReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            when (intent.getIntExtra(PIP_CODE, -1)) {
+                PIP_PREVIOUS -> player.previous()
+                PIP_TOGGLE -> player.togglePlayback()
+                PIP_NEXT -> player.next()
+            }
+        }
+    }
+
     private fun pipParams(autoEnter: Boolean): PictureInPictureParams =
         PictureInPictureParams.Builder()
             .setAspectRatio(Rational(16, 9))
+            .setActions(pipActions())
             .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(autoEnter) }
             .build()
 
@@ -121,6 +162,11 @@ class MainActivity : ComponentActivity() {
                 // The device doesn't allow it, the app just goes to the background
             }
         }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(pipReceiver)
+        super.onDestroy()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -182,6 +228,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        // The play/pause button follows the player
+        lifecycleScope.launch {
+            player.state.map { it.isPlaying }.distinctUntilChanged().collect {
+                if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                    setPictureInPictureParams(pipParams(pip.ready.value))
+                }
+            }
+        }
         lifecycleScope.launch {
             pip.ready.collect { ready ->
                 if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) setPictureInPictureParams(pipParams(ready))

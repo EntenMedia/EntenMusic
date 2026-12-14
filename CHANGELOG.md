@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.12.2026 (Rückstand)
+- Bild-in-Bild: Knöpfe Zurück, Pause/Play, Weiter im kleinen Fenster.
+- Downloads: ein fehlgeschlagener Song wird zweimal nach kurzer Wartezeit erneut versucht.
+
 ## 14.12.2026 (Offline-Modus)
 - Offline-Modus (Einstellungen > Speicher): keine Netzanfragen, nur Downloads und Geräte-Musik spielen, Startseite zeigt Hinweis. Ungetestet.
 

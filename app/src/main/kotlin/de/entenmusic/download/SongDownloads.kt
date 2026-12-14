@@ -186,16 +186,26 @@ class SongDownloads(
 
             _state.update { it.copy(percent = 0) }
             val started = System.nanoTime() // DEBUGLOG-TEMP
-            val ok = try {
-                fetch(id)
-                true
-            } catch (e: IOException) {
-                if (!cancelled) Logger.w(e, TAG) { "Download of a song failed" }
-                false
-            } catch (e: RuntimeException) {
-                // A stream that cannot be read throws its own kinds of exceptions
-                Logger.w(e, TAG) { "Download of a song failed" }
-                false
+            // A failed song is tried again twice after a short wait, a lost connection often comes back
+            var ok = false
+            for (attempt in 1..DOWNLOAD_ATTEMPTS) {
+                ok = try {
+                    fetch(id)
+                    true
+                } catch (e: IOException) {
+                    if (!cancelled) Logger.w(e, TAG) { "Download of a song failed (attempt $attempt)" }
+                    false
+                } catch (e: RuntimeException) {
+                    // A stream that cannot be read throws its own kinds of exceptions
+                    Logger.w(e, TAG) { "Download of a song failed (attempt $attempt)" }
+                    false
+                }
+                if (ok || cancelled || attempt == DOWNLOAD_ATTEMPTS) break
+                try {
+                    Thread.sleep(RETRY_WAIT_MS * attempt)
+                } catch (_: InterruptedException) {
+                    break
+                }
             }
             if (ok && lyricsSettings.saveWithDownload) keepLyrics(id)
             DebugLog.i("Download", "$id ok=$ok took=${(System.nanoTime() - started) / 1_000_000} ms cache=${cache.cacheSpace} bytes") // DEBUGLOG-TEMP
@@ -268,5 +278,7 @@ class SongDownloads(
 
     private companion object {
         const val TAG = "SongDownloads"
+        const val DOWNLOAD_ATTEMPTS = 3
+        const val RETRY_WAIT_MS = 3_000L
     }
 }
