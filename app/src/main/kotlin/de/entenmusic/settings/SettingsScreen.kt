@@ -197,6 +197,18 @@ fun SettingsScreen(
             }
 
             Category(R.string.cat_storage, PlayerIcons.Download) {
+                Group(R.string.offline_title, PlayerIcons.Download) {
+                    var offline by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value) }
+                    SwitchRow(R.string.offline_enable, offline) {
+                        offline = it
+                        me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.update(it)
+                    }
+                    Text(
+                        stringResource(R.string.offline_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Group(R.string.download_settings_title, PlayerIcons.Download) {
                     DownloadSettingsBlock()
                 }

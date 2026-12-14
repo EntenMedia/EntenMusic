@@ -789,4 +789,8 @@
     <string name="library_albums_view">Alben</string>
     <string name="settings_search">Einstellungen durchsuchen</string>
     <string name="device_in_library">Musik vom Gerät dauerhaft in der Bibliothek zeigen</string>
+    <string name="offline_title">Offline-Modus</string>
+    <string name="offline_enable">Offline-Modus (nur Downloads und Musik vom Gerät)</string>
+    <string name="offline_hint">Im Offline-Modus geht keine Anfrage ins Internet: keine Suche, keine Startseite, kein Streaming. Songs, die nicht geladen sind, werden übersprungen. Zum Hören ohne Netz vorher Songs laden (Downloads).</string>
+    <string name="offline_home">Offline-Modus ist an: Es spielen nur geladene Songs und Musik vom Gerät. Ausschalten unter Einstellungen > Speicher.</string>
 </resources>

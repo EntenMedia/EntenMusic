@@ -67,6 +67,8 @@ data class HomeState(
     val trending: HomeRow? = null,
     val rows: List<HomeRow> = emptyList(),
     val loading: Boolean = true,
+    /** Offline mode is on: nothing is asked of YouTube Music. */
+    val offline: Boolean = false,
     val error: String? = null,
     val notice: String? = null,
     /** The genre picked, `null` when none is. */
@@ -100,9 +102,16 @@ class HomeViewModel(
         viewModelScope.launch {
             me.knighthat.kreate3.preferences.Preferences.YOUTUBE_REGION.state.drop(1).collect { load() }
         }
+        viewModelScope.launch {
+            me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.state.drop(1).collect { load() }
+        }
     }
 
     fun load() {
+        if (me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value) {
+            _state.value = HomeState(loading = false, offline = true)
+            return
+        }
         _state.value = HomeState()
         viewModelScope.launch {
             try {

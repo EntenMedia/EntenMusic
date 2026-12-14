@@ -272,6 +272,12 @@ object Preferences : KoinComponent {
      */
     val SCROBBLE_LISTENBRAINZ by lazy { boolean("scrobble_listenbrainz", false) }
 
+    /**
+     * Offline mode: nothing is asked of the internet, only downloaded songs and the music files of
+     * the device play. Off by default.
+     */
+    val OFFLINE_MODE by lazy { boolean("offline_mode", false) }
+
     /** Whether the music files of the device are part of the library, read again each time the library opens. */
     val DEVICE_IN_LIBRARY by lazy { boolean("device_in_library", false) }
 

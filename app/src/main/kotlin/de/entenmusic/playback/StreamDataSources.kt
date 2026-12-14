@@ -78,6 +78,7 @@ private const val SERVER_MARK = "X-Entenmusic-Server"
 @OptIn(UnstableApi::class)
 private fun resolveServerSpec(server: OpenSubsonicProvider, quality: () -> StreamQuality, spec: DataSpec): DataSpec {
     val songId = spec.uri.lastPathSegment ?: throw SongUnavailableException(spec.uri.toString())
+    if (me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value) throw SongUnavailableException(songId)
     val stream = try {
         runBlocking { server.stream(songId, quality()) }
     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -97,6 +98,8 @@ internal fun resolveSpec(picker: StreamPicker, spec: DataSpec): DataSpec {
     if (spec.uri.scheme != SCHEME) return spec
 
     val songId = spec.uri.lastPathSegment ?: throw SongUnavailableException(spec.uri.toString())
+    // Offline mode: what is not downloaded does not play, the player goes on to the next song
+    if (me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value) throw SongUnavailableException(songId)
     val stream = picker.pick(songId)
     return spec.buildUpon()
         .setUri(stream.url.toUri())

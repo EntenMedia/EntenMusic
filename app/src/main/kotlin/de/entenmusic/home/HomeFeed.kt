@@ -298,7 +298,8 @@ fun HomeFeed(
                 }
             }
         }
-        if (!state.loading && state.error == null && state.rows.isEmpty() && state.seasonal.isEmpty()) item {
+        if (state.offline) item { Text(stringResource(R.string.offline_home)) }
+        if (!state.offline && !state.loading && state.error == null && state.rows.isEmpty() && state.seasonal.isEmpty()) item {
             Column {
                 Text(stringResource(R.string.home_empty))
                 OutlinedButton(onClick = viewModel::load) { Text(stringResource(R.string.home_retry)) }

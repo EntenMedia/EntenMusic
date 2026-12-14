@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Offline-Modus)
+- Offline-Modus (Einstellungen > Speicher): keine Netzanfragen, nur Downloads und Geräte-Musik spielen, Startseite zeigt Hinweis. Ungetestet.
+
 ## 14.12.2026 (Geräte-Musik)
 - Musik auf dem Gerät: Schalter, der die Dateien dauerhaft in die Bibliothek aufnimmt.
 

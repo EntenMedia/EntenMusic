@@ -81,6 +81,13 @@ val networkModule = module {
                     exponentialDelay()
                 }
 
+                // In offline mode no request leaves the app, whoever asks
+                install(io.ktor.client.plugins.api.createClientPlugin("OfflineMode") {
+                    onRequest { _, _ ->
+                        if (Preferences.OFFLINE_MODE.value) throw java.io.IOException("Offline-Modus ist an")
+                    }
+                })
+
                 install(Logging) { appLogging(debug = BuildConfig.DEBUG) }
             }
         }
