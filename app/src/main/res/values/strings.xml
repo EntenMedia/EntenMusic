@@ -787,4 +787,5 @@
     <string name="discord_token">Discord-Token (dein eigener)</string>
     <string name="discord_status">Verbindung: %1$s</string>
     <string name="library_albums_view">Alben</string>
+    <string name="settings_search">Einstellungen durchsuchen</string>
 </resources>

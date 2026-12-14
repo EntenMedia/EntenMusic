@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Einstellungen-Suche)
+- Einstellungen: Suchfeld, das die Themen nach Namen filtert.
+
 ## 14.12.2026 (Startseite)
 - Startseite: Zeitlimits gegen endloses Laden der Empfehlungen; Charts als Liste, wenn keine Einzelsongs kommen.
 

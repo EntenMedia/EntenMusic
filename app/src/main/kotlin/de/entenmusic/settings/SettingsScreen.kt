@@ -108,6 +108,8 @@ fun SettingsScreen(
     onOpenUpdate: () -> Unit,
     onOpenDebugLog: () -> Unit, // DEBUGLOG-TEMP
 ) {
+    var search by rememberSaveable { mutableStateOf("") }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQuery provides search) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
@@ -125,6 +127,13 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
+            androidx.compose.material3.OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_search)) },
+            )
 
             Category(R.string.cat_profile, PlayerIcons.Person) {
                 Group(R.string.settings_section_profile, PlayerIcons.Person) {
@@ -202,7 +211,11 @@ fun SettingsScreen(
             }
         }
     }
+    }
 }
+
+/** What is typed in the search field of the settings, blank when nothing is searched. */
+private val LocalSettingsQuery = androidx.compose.runtime.compositionLocalOf { "" }
 
 /** The look of the player: the layout, the progress display, the small buttons and some switches. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -361,13 +374,18 @@ private fun progressName(style: ProgressStyle) = when (style) {
 /** A submenu that opens and closes with a tap on its title, closed at first. */
 @Composable
 private fun Group(title: Int, icon: ImageVector, content: @Composable () -> Unit) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
+    val query = LocalSettingsQuery.current.trim()
+    // A search shows the topics whose name has the words, opened
+    if (query.isNotEmpty() && !stringResource(title).contains(query, ignoreCase = true)) return
+    var openState by rememberSaveable(title) { mutableStateOf(false) }
+    val open = openState || query.isNotEmpty()
+    val setOpen: (Boolean) -> Unit = { openState = it }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { open = !open }
+                .clickable { setOpen(!open) }
                 .padding(vertical = 12.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -391,6 +409,11 @@ private fun Group(title: Int, icon: ImageVector, content: @Composable () -> Unit
 /** A top-level category of the settings: its own topics are the groups inside, a little indented. */
 @Composable
 private fun Category(title: Int, icon: ImageVector, content: @Composable () -> Unit) {
+    // While searching the headers go, the matching topics stand on their own
+    if (LocalSettingsQuery.current.isNotBlank()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+        return
+    }
     var open by rememberSaveable(title) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
