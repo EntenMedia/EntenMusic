@@ -108,7 +108,14 @@ class HomeViewModel(
             try {
                 coroutineScope {
                     val seasonal = async { seasonal() }
-                    val home = async { rows() }
+                    val home = async {
+                        // The page may fail or hang, the other rows stay and the "loading" ends
+                        try {
+                            kotlinx.coroutines.withTimeout(HOME_TIMEOUT_MS) { rows() }
+                        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                            emptyList()
+                        }
+                    }
                     launch { _state.value = _state.value.copy(newAlbums = newAlbums()) }
                     launch { _state.value = _state.value.copy(trending = trending()) }
                     // The season's rows are shown when they are there, the home page may take longer
@@ -323,13 +330,15 @@ class HomeViewModel(
 
     /** The songs of the moment for the country: the song rows of the charts page, in the order YouTube gives them. */
     private suspend fun trending(): HomeRow? = try {
-        val cards = youTube.charts()
-            .flatMap { it.items }
-            .filterIsInstance<YouTubeItem.SongItem>()
-            .mapNotNull { it.toCard() }
-            .distinctBy { it.key }
-            .take(MAX_NEW)
-        if (cards.isEmpty()) null else HomeRow("Angesagte Songs", cards)
+        val items = youTube.charts().flatMap { it.items }
+        de.entenmusic.debuglog.DebugLog.i("Home", "charts items: " + items.groupingBy { it::class.simpleName }.eachCount()) // DEBUGLOG-TEMP
+        val songs = items.filterIsInstance<YouTubeItem.SongItem>().mapNotNull { it.toCard() }.distinctBy { it.key }.take(MAX_NEW)
+        if (songs.isNotEmpty()) HomeRow("Angesagte Songs", songs)
+        else {
+            // The page shows its charts as lists to open, not as songs
+            val lists = items.mapNotNull { it.toCard() }.distinctBy { it.key }.take(MAX_NEW)
+            if (lists.isEmpty()) null else HomeRow("Charts", lists)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -388,6 +397,7 @@ class HomeViewModel(
         const val CHART_SIZE = 20
         const val MAX_ROWS = 8
         const val MAX_NEW = 25
+        const val HOME_TIMEOUT_MS = 25_000L
 
         /** Styles that come from another country by nature, their playlists are not pushed back. */
         val REGIONAL_STYLES = setOf("K-Pop", "Latin", "Anime", "Reggae", "Dancehall")

@@ -937,7 +937,10 @@ class YouTubeProvider internal constructor(
         // As a visitor first: the rows then follow the country that is set (new songs, albums,
         // charts); a signed-in session gets a home page of its own, the fallback when that is empty
         val visitor = try {
-            parser.homePage(innerTube.browse(HOME, anonymous = true))
+            // Not longer than a few seconds: the signed-in page is the fallback
+            kotlinx.coroutines.withTimeout(VISITOR_HOME_TIMEOUT_MS) { parser.homePage(innerTube.browse(HOME, anonymous = true)) }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1134,6 +1137,7 @@ class YouTubeProvider internal constructor(
         suspend fun profilePageId(): String = Secrets.YOUTUBE_PAGE_ID.current()
 
         const val HOME = "FEmusic_home"
+        const val VISITOR_HOME_TIMEOUT_MS = 8_000L
         const val NEW_RELEASES = "FEmusic_new_releases_albums"
         const val CHARTS = "FEmusic_charts"
 

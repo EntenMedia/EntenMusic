@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Startseite)
+- Startseite: Zeitlimits gegen endloses Laden der Empfehlungen; Charts als Liste, wenn keine Einzelsongs kommen.
+
 ## 14.12.2026 (Testergebnisse)
 - Bibliothek: Alben-Ansicht; Künstler- und Albumseite: Playlist heißt wie Künstler bzw. "Künstler - Album"; Künstlerbild; "Auf dem Gerät" liest Downloads frisch; Ente-Wünsche ohne Pro-Künstler-Grenze (50 Titel).
 
