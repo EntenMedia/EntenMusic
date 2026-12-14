@@ -226,6 +226,7 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(RepeatWatcher())
         player.addListener(SoundWatcher())
         player.addListener(WidgetWatcher())
+        player.addListener(DiscordWatcher())
         player.addListener(LevelRecorder(player))
         player.addListener(SmartHomeWatcher())
         effects.attach(player.audioSessionId)
@@ -357,6 +358,30 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Tells Discord what plays, see [de.entenmusic.discord.DiscordPresence]. */
+    private inner class DiscordWatcher : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (!events.containsAny(
+                    Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                )
+            ) return
+            if (!me.knighthat.kreate3.preferences.Preferences.DISCORD_PRESENCE.value) {
+                de.entenmusic.discord.DiscordPresence.stop()
+                return
+            }
+            val meta = player.mediaMetadata
+            val title = meta.title?.toString()
+            if (!player.isPlaying || title.isNullOrBlank()) {
+                de.entenmusic.discord.DiscordPresence.clear()
+                return
+            }
+            val start = System.currentTimeMillis() - player.currentPosition
+            val length = player.duration.takeIf { it > 0 } ?: 0L
+            de.entenmusic.discord.DiscordPresence.show(title, meta.artist?.toString().orEmpty(), start, if (length > 0) start + length else 0L)
+        }
+    }
+
     private inner class WidgetWatcher : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (!events.containsAny(
@@ -448,6 +473,7 @@ class PlaybackService : MediaLibraryService() {
         deviceCallback?.let { getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(it) }
         deviceCallback = null
         cast?.release()
+        de.entenmusic.discord.DiscordPresence.stop()
         cast = null
         queuePersistence?.saveNow()
         queuePersistence?.stop()

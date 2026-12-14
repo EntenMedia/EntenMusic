@@ -151,6 +151,9 @@ fun SettingsScreen(
                 Group(R.string.scrobble_title, PlayerIcons.Cloud) {
                     ScrobbleSettingsBlock()
                 }
+                Group(R.string.discord_title, PlayerIcons.Cloud) {
+                    DiscordSettingsBlock()
+                }
             }
 
             Category(R.string.cat_design, PlayerIcons.Tune) {
@@ -598,6 +601,41 @@ private fun ScrobbleSettingsBlock() {
         stringResource(R.string.scrobble_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Switch, token and warning for the Discord status. */
+@Composable
+private fun DiscordSettingsBlock() {
+    val preference = me.knighthat.kreate3.preferences.Preferences.DISCORD_PRESENCE
+    var on by remember { mutableStateOf(preference.value) }
+    val stored by me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.state.collectAsStateWithLifecycle()
+    var token by remember { mutableStateOf(stored) }
+    androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
+
+    Text(
+        stringResource(R.string.discord_warning),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+    )
+    SwitchRow(R.string.discord_enable, on) {
+        on = it
+        preference.update(it)
+        if (!it) de.entenmusic.discord.DiscordPresence.stop()
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = token,
+        onValueChange = {
+            token = it
+            me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.update(it.trim())
+        },
+        label = { Text(stringResource(R.string.discord_token)) },
+        singleLine = true,
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+    )
+    Text(
+        stringResource(R.string.discord_status, de.entenmusic.discord.DiscordPresence.status.ifBlank { "-" }),
+        style = MaterialTheme.typography.bodySmall,
     )
 }
 

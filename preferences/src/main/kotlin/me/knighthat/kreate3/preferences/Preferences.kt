@@ -272,6 +272,9 @@ object Preferences : KoinComponent {
      */
     val SCROBBLE_LISTENBRAINZ by lazy { boolean("scrobble_listenbrainz", false) }
 
+    /** Whether the song that plays is shown on the Discord profile. Off by default, Discord's terms forbid it. */
+    val DISCORD_PRESENCE by lazy { boolean("discord_presence", false) }
+
     /**
      * Address of the OpenSubsonic server without `/rest`, like `https://music.example.com`.
      * Empty until the user sets one.

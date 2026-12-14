@@ -781,4 +781,9 @@
     <string name="cast_title">Wiedergabe auf</string>
     <string name="cast_this_device">Dieses Gerät</string>
     <string name="cast_none">Kein Chromecast im WLAN gefunden.</string>
+    <string name="discord_title">Discord-Status</string>
+    <string name="discord_warning">Achtung: Discord verbietet es, ein Benutzerkonto automatisiert zu steuern. Dein Konto kann dafür gesperrt werden. Nutze es nur auf eigenes Risiko, am besten mit einem Zweitkonto.</string>
+    <string name="discord_enable">Aktuellen Song als Discord-Status zeigen</string>
+    <string name="discord_token">Discord-Token (dein eigener)</string>
+    <string name="discord_status">Verbindung: %1$s</string>
 </resources>

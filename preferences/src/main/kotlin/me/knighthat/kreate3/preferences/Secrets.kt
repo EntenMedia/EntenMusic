@@ -44,6 +44,9 @@ object Secrets : KoinComponent {
     /** The user's token of ListenBrainz (listenbrainz.org/settings), used for scrobbling. */
     val LISTENBRAINZ_TOKEN by lazy { store.secret("listenbrainz_token") }
 
+    /** The user's own Discord token, used for the "Listening to" status; see `DiscordPresence` in `:app`. */
+    val DISCORD_TOKEN by lazy { store.secret("discord_token") }
+
     /**
      * Cookies of the YouTube session the user signed in to, as a `Cookie` header. Empty while
      * nobody is signed in. They are a whole Google session, keep them out of logs and addresses.

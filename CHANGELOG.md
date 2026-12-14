@@ -1,5 +1,8 @@
 # Changelog
 
+## 14.12.2026 (Discord)
+- Discord-Status "Hört EntenMusic" über das Gateway mit dem eigenen Token (aus, mit ToS-Warnung). Ungetestet.
+
 ## 14.12.2026 (Chromecast)
 - Chromecast: Cast-Symbol im Player, Geräteauswahl, die Wiedergabe läuft dann auf dem Cast-Gerät (Telefon-Player läuft stumm mit). Ungetestet.
 
