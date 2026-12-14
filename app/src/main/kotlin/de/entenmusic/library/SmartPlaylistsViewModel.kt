@@ -106,7 +106,13 @@ class SmartPlaylistsViewModel(
             // The files in the download folder are the truth: the library's own mark is not set by downloads
             SmartPreset.DOWNLOADED -> {
                 downloads.reload()
-                downloads.state.value.downloaded.toList().take(LIMIT * 4)
+                // The music files of the device count as songs on the device, as the downloads do
+                val files = if (androidx.core.content.ContextCompat.checkSelfPermission(context, de.entenmusic.device.DeviceMusic.permission) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) de.entenmusic.device.DeviceMusic.list(context.contentResolver) else emptyList()
+                val adopted = saver.adopt(files)
+                if (files.isNotEmpty() && adopted.stored == 0) error("Musikdateien konnten nicht gespeichert werden: " + adopted.firstError)
+                downloads.state.value.downloaded.toList().take(LIMIT * 4) + files.map { it.playable().id }
                     .also { held -> held.forEach { songs.update(it) { row -> row } } }
             }
             SmartPreset.LIBRARY_MIX -> songs.list().filter { it.isAvailable }.map { it.songId }.shuffled().take(LIMIT)

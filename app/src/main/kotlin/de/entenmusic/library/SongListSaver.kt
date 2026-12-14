@@ -41,18 +41,33 @@ class SongListSaver(
 ) {
 
     /** Stores the files in the database and the user's library, left as they are when they are there already. */
-    suspend fun adopt(files: List<DeviceSong>) {
+    suspend fun adopt(files: List<DeviceSong>): AdoptResult {
+        var stored = 0
+        var firstError: String? = null
         for (file in files) {
-            val id = file.playable().id
-            songs.save(Song(id = id, origin = Origin.LOCAL, name = file.title, duration = file.durationMs.milliseconds))
-            if (file.artist.isNotEmpty()) {
-                val artist = Artist(id = "file-artist:" + file.artist.lowercase(), origin = Origin.LOCAL, name = file.artist)
-                artists.save(artist)
-                songs.linkArtist(id, artist.id)
+            try {
+                val id = file.playable().id
+                songs.save(Song(id = id, origin = Origin.LOCAL, name = file.title, duration = file.durationMs.milliseconds))
+                if (file.artist.isNotEmpty()) {
+                    val artist = Artist(id = "file-artist:" + file.artist.lowercase(), origin = Origin.LOCAL, name = file.artist)
+                    artists.save(artist)
+                    songs.linkArtist(id, artist.id)
+                }
+                userSongs.update(id) { it }
+                stored++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // One file that doesn't go in must not keep the others out
+                if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
+                de.entenmusic.debuglog.DebugLog.w("Device", "adopt failed for ${file.title}: $e") // DEBUGLOG-TEMP
             }
-            userSongs.update(id) { it }
         }
+        return AdoptResult(stored, firstError)
     }
+
+    /** How many files went into the library, and what the first one that didn't go in complained about. */
+    data class AdoptResult(val stored: Int, val firstError: String?)
 
     /** A new playlist [name] with [songIds] in this order, returns how many went in. */
     suspend fun save(name: String, songIds: List<String>): Int {

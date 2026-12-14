@@ -29,6 +29,7 @@ class SongStore(
     private val songs: SongRepository,
     private val artists: ArtistRepository,
     private val userSongs: me.knighthat.kreate3.database.repository.UserSongRepository,
+    private val albums: me.knighthat.kreate3.database.repository.AlbumRepository,
 ) {
 
     /**
@@ -42,5 +43,27 @@ class SongStore(
         // The library lists the user's own entries, without one a stored song stays out of it
         // until it is played; left as it is when there is one
         userSongs.update(remote.song.id) { it }
+    }
+
+    /**
+     * Stores the songs of one album with the album itself, so the library can list them as an album.
+     * The album is stored first, a song links only to a stored album.
+     */
+    suspend fun storeAlbum(remotes: List<RemoteSong>, albumId: String, name: String, thumbnail: String?) {
+        albums.save(
+            me.knighthat.kreate3.database.model.Album(
+                id = albumId,
+                origin = me.knighthat.kreate3.model.Origin.YOUTUBE,
+                name = name.ifBlank { null },
+                thumbnail = thumbnail?.let(android.net.Uri::parse),
+                artists = remotes.firstOrNull()?.artists?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() },
+            ),
+        )
+        remotes.forEachIndexed { index, remote ->
+            remote.artists.forEach { artists.save(it) }
+            songs.save(remote.song.copy(albumId = albumId, albumPosition = remote.song.albumPosition ?: (index + 1)))
+            remote.artists.forEach { songs.linkArtist(remote.song.id, it.id) }
+            userSongs.update(remote.song.id) { it }
+        }
     }
 }

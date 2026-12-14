@@ -42,6 +42,8 @@ import de.entenmusic.ai.YouTubeCandidateSource
 import de.entenmusic.library.SongStore
 import de.entenmusic.playback.PlayableSong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,6 +132,8 @@ class EnteViewModel(
         const val MODEL_TIMEOUT_MS = 30_000L
         const val WISH_PER_TERM = 30
         const val WISH_RESULTS = 50
+        const val WISH_TERMS = 3
+        val WISH_ENDINGS = listOf("", " songs", " best of", " hits", " live", " mix")
     }
 
     init {
@@ -213,17 +217,31 @@ class EnteViewModel(
                     emptyList()
                 }.ifEmpty { listOf(wish) }
 
+                // One search brings 10 to 25 songs. Until there are enough, the terms are asked again
+                // with other endings, the searches run side by side
                 val found = ArrayList<Candidate>()
-                for (term in terms) {
-                    try {
-                        val tracks = candidates.searchSongs(term, WISH_PER_TERM)
-                        tracks.forEachIndexed { i, t -> found += Candidate(t, 1.0 - i.toDouble() / WISH_PER_TERM) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // The other terms still count
-                    }
+                val asked = terms.take(WISH_TERMS).flatMap { term -> WISH_ENDINGS.map { term + it } }
+                val results = kotlinx.coroutines.coroutineScope {
+                    asked.map { query ->
+                        async {
+                            try {
+                                candidates.searchSongs(query, WISH_PER_TERM)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                    }.awaitAll()
                 }
+                results.forEach { tracks ->
+                    tracks.forEachIndexed { i, t -> found += Candidate(t, 1.0 - i.toDouble() / WISH_PER_TERM) }
+                }
+                // A song found by several searches counts once, with its best place
+                val best = found.groupBy { it.track.id }.values.map { same -> same.maxBy { it.relevance } }
+                found.clear()
+                found.addAll(best)
+                de.entenmusic.debuglog.DebugLog.i("Ente", "wish: ${asked.size} searches, ${found.map { it.track.id }.distinct().size} songs") // DEBUGLOG-TEMP
                 val history = history()
                 val ranked = withContext(Dispatchers.Default) {
                     Recommender().recommend(

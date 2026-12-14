@@ -111,7 +111,7 @@ val uiModule = module {
     single<SongRecognizer> { ShazamSongRecognizer(androidContext(), get()) }
     viewModelOf(::RecognitionViewModel)
     viewModelOf(::SearchViewModel)
-    single { SongStore(get(), get(), get()) }
+    single { SongStore(get(), get(), get(), get()) }
     single { de.entenmusic.library.SongListSaver(get(), get(), get(), get()) }
     single { TrackResolver(get(), get()) }
     viewModelOf(::ImportViewModel)

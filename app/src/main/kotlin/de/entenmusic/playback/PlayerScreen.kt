@@ -590,7 +590,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                     )
 
                     is LyricsState.Timed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        var offset by remember { mutableStateOf(lyricsSettings.offsetMs) }
+                        var offset by remember(id) { mutableStateOf(lyricsSettings.offsetFor(id)) }
                         val now = (dragging ?: position.toFloat()).toLong() - offset
                         val lines = shown.lyrics.lines.sortedBy { it.start }
                         // The line sung now is the last main line that has started
@@ -634,7 +634,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { offset -= 250; lyricsSettings.offsetMs = offset }) {
+                            TextButton(onClick = { offset -= 250; lyricsSettings.setOffsetFor(id, offset) }) {
                                 Text(stringResource(R.string.lyrics_earlier))
                             }
                             Text(
@@ -642,7 +642,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            TextButton(onClick = { offset += 250; lyricsSettings.offsetMs = offset }) {
+                            TextButton(onClick = { offset += 250; lyricsSettings.setOffsetFor(id, offset) }) {
                                 Text(stringResource(R.string.lyrics_later))
                             }
                         }

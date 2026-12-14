@@ -1,5 +1,10 @@
 # Changelog
 
+## 14.12.2026 (Abend, Fehlerkorrekturen und Paket A)
+- Album speichern legt das Album an (Alben-Ansicht); Playlist-Namen nehmen den Titel der Seite; Geräte-Songs werden einzeln aufgenommen, Fehler werden angezeigt; "Auf dem Gerät" enthält Musikdateien.
+- Ente: bis zu 50 Titel durch mehrere Suchen; Discord-Status live mit Fehlercode; Speicherübersicht als Tabelle mit freiem Platz.
+- Klang pro Ausgabegerät, Lyrics-Versatz pro Song, Wecker langsam lauter.
+
 ## 14.12.2026 (Rückstand)
 - Bild-in-Bild: Knöpfe Zurück, Pause/Play, Weiter im kleinen Fenster.
 - Downloads: ein fehlgeschlagener Song wird zweimal nach kurzer Wartezeit erneut versucht.

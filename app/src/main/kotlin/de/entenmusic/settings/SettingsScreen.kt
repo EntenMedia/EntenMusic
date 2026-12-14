@@ -643,6 +643,7 @@ private fun ScrobbleSettingsBlock() {
 @Composable
 private fun DiscordSettingsBlock() {
     val preference = me.knighthat.kreate3.preferences.Preferences.DISCORD_PRESENCE
+    val discordStatus by de.entenmusic.discord.DiscordPresence.status.collectAsStateWithLifecycle()
     var on by remember { mutableStateOf(preference.value) }
     val stored by me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.state.collectAsStateWithLifecycle()
     var token by remember { mutableStateOf(stored) }
@@ -669,7 +670,7 @@ private fun DiscordSettingsBlock() {
         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
     )
     Text(
-        stringResource(R.string.discord_status, de.entenmusic.discord.DiscordPresence.status.ifBlank { "-" }),
+        stringResource(R.string.discord_status, discordStatus.ifBlank { "Noch nichts gespielt oder aus" }),
         style = MaterialTheme.typography.bodySmall,
     )
 }

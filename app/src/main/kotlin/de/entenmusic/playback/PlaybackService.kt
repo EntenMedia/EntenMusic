@@ -125,6 +125,8 @@ internal const val EXTRA_SLEEP_ENDS_AT = "sleep_ends_at"
 private const val TICK_MS = 1_000L
 private const val FADE_TICK_MS = 100L
 private const val CROSSFADE_TICK_MS = 50L
+private const val RAMP_START = 0.05f
+private const val RAMP_TICK_MS = 500L
 private const val CROSSFADE_PREPARE_MS = 3_000L
 private const val MIN_CROSSFADE_MS = 1_000L
 
@@ -190,6 +192,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** 0 while a Cast device plays the sound, the phone's player then runs without it. */
     private var castMute = 1f
+
+    /** Rises from quiet to 1 while the alarm gets louder, 1 otherwise. */
+    private var alarmGain = 1f
+    private var rampJob: Job? = null
     private var cast: CastBridge? = null
 
     private val library: BrowseLibrary by inject()
@@ -268,6 +274,15 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun watchOutputDevices() {
         val audio = getSystemService(AudioManager::class.java) ?: return
+        // The equalizer remembered for the kind of output follows the output
+        audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
+        audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) =
+                audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) =
+                audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
+        }, null)
         val known = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapTo(HashSet()) { it.id }
         val callback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
@@ -443,6 +458,7 @@ class PlaybackService : MediaLibraryService() {
                 playAlarmSound(player)
                 return@launch
             }
+            startRamp()
             alarmArmed = true
             failedInARow = 0
             player.shuffleModeEnabled = false
@@ -453,7 +469,29 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Makes the alarm louder over the time chosen in the alarm's settings. */
+    private fun startRamp() {
+        rampJob?.cancel()
+        val seconds = AlarmSettings(this).read().rampSeconds
+        if (seconds <= 0) {
+            alarmGain = 1f
+            return
+        }
+        alarmGain = RAMP_START
+        applySound()
+        rampJob = mainScope.launch {
+            val began = SystemClock.elapsedRealtime()
+            while (alarmGain < 1f) {
+                val t = (SystemClock.elapsedRealtime() - began).toFloat() / (seconds * 1000f)
+                alarmGain = (RAMP_START + (1f - RAMP_START) * t).coerceAtMost(1f)
+                applySound()
+                delay(RAMP_TICK_MS)
+            }
+        }
+    }
+
     private fun playAlarmSound(player: Player) {
+        startRamp()
         alarmArmed = false
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         player.shuffleModeEnabled = false
@@ -663,7 +701,7 @@ class PlaybackService : MediaLibraryService() {
             LoudnessLeveler.Level.NONE
         levelVolume = level.volume
         // While the sleep timer fades the music out it sets the volume itself
-        if (!sleepTimer.isActive) player.volume = castMute * levelVolume * fadeGain
+        if (!sleepTimer.isActive) player.volume = castMute * alarmGain * levelVolume * fadeGain
         // The user's own boost above the device maximum, in millibels: 20 * log10(percent / 100) dB
         val userMb = (2000 * kotlin.math.log10(state.boostPercent / 100.0)).toInt()
         effects.applyBoost(level.boostMb + userMb)
@@ -753,7 +791,7 @@ class PlaybackService : MediaLibraryService() {
                 return@launch
             }
             second.seekTo(player.currentPosition)
-            second.volume = castMute * levelVolume
+            second.volume = castMute * alarmGain * levelVolume
             second.play()
             val ramp = fadeOutTail(second, fade)
             tailJob = ramp
@@ -767,7 +805,7 @@ class PlaybackService : MediaLibraryService() {
         while (true) {
             val t = (SystemClock.elapsedRealtime() - began).toFloat() / fade
             if (t >= 1f) break
-            second.volume = castMute * levelVolume * (1f - t)
+            second.volume = castMute * alarmGain * levelVolume * (1f - t)
             delay(CROSSFADE_TICK_MS)
         }
         if (tail === second) {
@@ -810,7 +848,7 @@ class PlaybackService : MediaLibraryService() {
         fadeGain = gain
         val player = session?.player ?: return
         // The sleep timer sets the volume on its own tick and includes the fade
-        if (!sleepTimer.isActive) player.volume = castMute * levelVolume * fadeGain
+        if (!sleepTimer.isActive) player.volume = castMute * alarmGain * levelVolume * fadeGain
     }
 
     /** The sound is set again for each song, and when the player gets another audio session. */
@@ -852,7 +890,7 @@ class PlaybackService : MediaLibraryService() {
     /** Starts the sleep timer for [minutes], turns it off for `0`. */
     private fun setSleepTimer(minutes: Int) {
         sleepJob?.cancel()
-        session?.player?.volume = castMute * levelVolume * fadeGain
+        session?.player?.volume = castMute * alarmGain * levelVolume * fadeGain
         setTrackEndSleep(false)
         if (minutes == SLEEP_TRACK_END) {
             sleepTimer.cancel()
@@ -877,10 +915,10 @@ class PlaybackService : MediaLibraryService() {
                         this@PlaybackService, R.string.sleep_warning, Toast.LENGTH_LONG
                     ).show()
                 }
-                player.volume = castMute * tick.volume * levelVolume * fadeGain
+                player.volume = castMute * alarmGain * tick.volume * levelVolume * fadeGain
                 if (tick.finished) {
                     player.pause()
-                    player.volume = castMute * levelVolume * fadeGain
+                    player.volume = castMute * alarmGain * levelVolume * fadeGain
                     publishRepeat()
                     break
                 }

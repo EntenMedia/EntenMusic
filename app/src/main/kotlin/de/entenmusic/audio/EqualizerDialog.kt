@@ -58,6 +58,17 @@ fun EqualizerDialog(settings: AudioSettings, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (state.equalizerAvailable) {
+                    val saved = state.profiles[state.output]
+                    Text(
+                        stringResource(R.string.eq_output, state.output.label, saved?.label ?: "-"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row {
+                        TextButton(onClick = settings::rememberForOutput) { Text(stringResource(R.string.eq_remember)) }
+                        if (saved != null) TextButton(onClick = settings::forgetForOutput) { Text(stringResource(R.string.eq_forget)) }
+                    }
+                }
                 if (state.equalizerEnabled && state.equalizerAvailable) {
                     EqPreset.entries.forEach { preset ->
                         TextButton(onClick = { settings.setPreset(preset) }) {

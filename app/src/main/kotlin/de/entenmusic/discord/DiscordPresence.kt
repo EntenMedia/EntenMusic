@@ -56,9 +56,8 @@ object DiscordPresence {
     private var activity: JSONObject? = null
 
     /** What the connection did last, for the settings. */
-    @Volatile
-    var status: String = ""
-        private set
+    private val _status = kotlinx.coroutines.flow.MutableStateFlow("")
+    val status: kotlinx.coroutines.flow.StateFlow<String> = _status
 
     /** Shows [title] by [artist]; [startedAt] and [endsAt] are epoch milliseconds, [endsAt] 0 when unknown. */
     @Synchronized
@@ -100,12 +99,29 @@ object DiscordPresence {
     }
 
     private fun connect() {
-        status = "Verbinde ..."
+        _status.value = "Verbinde ..."
         val request = Request.Builder().url("wss://gateway.discord.gg/?v=10&encoding=json").build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onMessage(webSocket: WebSocket, text: String) = handle(webSocket, JSONObject(text))
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                de.entenmusic.debuglog.DebugLog.i("Discord", "gateway open") // DEBUGLOG-TEMP
+            }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket, "Getrennt ($code)")
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    handle(webSocket, JSONObject(text))
+                } catch (e: Exception) {
+                    de.entenmusic.debuglog.DebugLog.w("Discord", "message failed: $e") // DEBUGLOG-TEMP
+                    _status.value = "Fehler: ${e.message}"
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                de.entenmusic.debuglog.DebugLog.i("Discord", "closing $code $reason") // DEBUGLOG-TEMP
+                webSocket.close(code, null)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) =
+                lost(webSocket, "Getrennt ($code" + (if (reason.isBlank()) ")" else ", $reason)"))
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
                 lost(webSocket, "Fehler: ${t.message}")
@@ -115,6 +131,7 @@ object DiscordPresence {
     @Synchronized
     private fun handle(webSocket: WebSocket, message: JSONObject) {
         if (webSocket !== socket) return
+        de.entenmusic.debuglog.DebugLog.i("Discord", "op=${message.optInt("op")} t=${message.optString("t")}") // DEBUGLOG-TEMP
         if (!message.isNull("s")) sequence = message.getInt("s")
         when (message.getInt("op")) {
             // Hello: the interval to send a heartbeat in, then the sign-in
@@ -134,12 +151,12 @@ object DiscordPresence {
             // Dispatch: READY after a good sign-in
             0 -> if (message.optString("t") == "READY") {
                 ready = true
-                status = "Verbunden"
+                _status.value = "Verbunden"
                 push()
             }
             // Invalid session: the token was refused
             9 -> {
-                status = "Discord hat die Anmeldung abgelehnt (Token falsch?)"
+                _status.value = "Discord hat die Anmeldung abgelehnt (Token falsch?)"
                 socket?.close(1000, null)
                 socket = null
                 ready = false
@@ -178,7 +195,7 @@ object DiscordPresence {
         socket = null
         ready = false
         beat?.cancel()
-        status = why
+        _status.value = why
         // A song still shown is sent again after the connection is back
         if (enabled() && activity != null) {
             retry = scope.launch {

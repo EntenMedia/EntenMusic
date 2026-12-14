@@ -32,6 +32,7 @@ class AlarmSettings(context: Context) {
         days = store.getString("days", "").orEmpty().split(',')
             .mapNotNull { it.toIntOrNull() }.filter { it in 1..7 }.toSet(),
         playlistId = store.getLong("playlist", 0),
+        rampSeconds = store.getInt("ramp", 60).coerceIn(0, 600),
     )
 
     fun write(config: AlarmConfig) = store.edit {
@@ -40,5 +41,6 @@ class AlarmSettings(context: Context) {
         putInt("minute", config.minute)
         putString("days", config.days.sorted().joinToString(","))
         putLong("playlist", config.playlistId)
+        putInt("ramp", config.rampSeconds)
     }
 }

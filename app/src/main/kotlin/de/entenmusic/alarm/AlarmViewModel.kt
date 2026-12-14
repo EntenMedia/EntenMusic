@@ -61,6 +61,8 @@ class AlarmViewModel(
 
     fun setPlaylist(id: Long) = apply(_state.value.config.copy(playlistId = id))
 
+    fun setRamp(seconds: Int) = apply(_state.value.config.copy(rampSeconds = seconds))
+
     private fun apply(config: AlarmConfig) {
         settings.write(config)
         val at = scheduler.reschedule()

@@ -118,6 +118,19 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = koinViewModel())
                 }
             }
 
+            Text(
+                stringResource(R.string.alarm_ramp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                listOf(0, 30, 60, 120, 300).forEach { seconds ->
+                    Choice(config.rampSeconds == seconds, if (seconds == 0) stringResource(R.string.sound_fade_off) else "$seconds s") {
+                        viewModel.setRamp(seconds)
+                    }
+                }
+            }
+
             if (state.nextAt != 0L) {
                 Text(
                     stringResource(

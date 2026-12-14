@@ -37,6 +37,10 @@ data class AudioState(
     val equalizerAvailable: Boolean = true,
     /** Volume above the device's maximum in percent: 100 is none, up to [MAX_BOOST_PERCENT]. */
     val boostPercent: Int = 100,
+    /** The output in use, set by the player's service. */
+    val output: OutputKind = OutputKind.SPEAKER,
+    /** The equalizer remembered for a kind of output, it is chosen when that output is in use. */
+    val profiles: Map<OutputKind, EqPreset> = emptyMap(),
 )
 
 const val MAX_BOOST_PERCENT = 300
@@ -58,6 +62,9 @@ class AudioSettings(context: Context) {
             dataSaver = DataSaver.named(store.getString(KEY_DATA_SAVER, null)),
             fadeSeconds = store.getInt(KEY_FADE, 0).takeIf { it in SongFade.CHOICES } ?: 0,
             boostPercent = store.getInt(KEY_BOOST, 100).coerceIn(100, MAX_BOOST_PERCENT),
+            profiles = OutputKind.entries.mapNotNull { kind ->
+                store.getString(KEY_PROFILE + kind.name, null)?.let { kind to EqPreset.named(it) }
+            }.toMap(),
         )
     )
     val state: StateFlow<AudioState> = _state.asStateFlow()
@@ -77,6 +84,30 @@ class AudioSettings(context: Context) {
     fun setPreset(preset: EqPreset) {
         store.edit { putString(KEY_PRESET, preset.name) }
         _state.value = _state.value.copy(preset = preset)
+    }
+
+    /** Remembers the preset in use for the kind of output in use. */
+    fun rememberForOutput() {
+        val kind = _state.value.output
+        val preset = _state.value.preset
+        store.edit { putString(KEY_PROFILE + kind.name, preset.name) }
+        _state.value = _state.value.copy(profiles = _state.value.profiles + (kind to preset))
+    }
+
+    fun forgetForOutput() {
+        val kind = _state.value.output
+        store.edit { remove(KEY_PROFILE + kind.name) }
+        _state.value = _state.value.copy(profiles = _state.value.profiles - kind)
+    }
+
+    /** The output changed: the preset remembered for it, if there is one, is switched on. */
+    fun outputChanged(kind: OutputKind) {
+        val remembered = _state.value.profiles[kind]
+        _state.value = _state.value.copy(output = kind)
+        if (remembered != null) {
+            setPreset(remembered)
+            setEqualizerEnabled(remembered != EqPreset.FLAT)
+        }
     }
 
     fun setLoudnessLeveling(enabled: Boolean) {
@@ -114,5 +145,6 @@ class AudioSettings(context: Context) {
         const val KEY_LOUDNESS = "loudness_leveling"
         const val KEY_ENDLESS = "endless_mix"
         const val KEY_BOOST = "boost_percent"
+        const val KEY_PROFILE = "eq_profile_"
     }
 }

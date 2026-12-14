@@ -116,27 +116,28 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
-            Text(
-                stringResource(
-                    R.string.downloads_summary,
-                    rows.size,
-                    Formatter.formatShortFileSize(context, state.usedBytes),
-                ),
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            cacheBytes?.let { (songs, images) ->
-                Text(
-                    stringResource(
-                        R.string.storage_overview,
-                        Formatter.formatShortFileSize(context, state.usedBytes),
-                        Formatter.formatShortFileSize(context, songs),
-                        Formatter.formatShortFileSize(context, images),
-                        Formatter.formatShortFileSize(context, state.usedBytes + songs + images),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+            // What is stored and what is free, one line each
+            val stat = remember { android.os.StatFs(context.filesDir.absolutePath) }
+            val free = stat.availableBytes
+            val total = stat.totalBytes
+            androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    StorageLine(stringResource(R.string.storage_downloads, rows.size), Formatter.formatShortFileSize(context, state.usedBytes))
+                    cacheBytes?.let { (songs, images) ->
+                        StorageLine(stringResource(R.string.storage_song_cache), Formatter.formatShortFileSize(context, songs))
+                        StorageLine(stringResource(R.string.storage_images), Formatter.formatShortFileSize(context, images))
+                        StorageLine(
+                            stringResource(R.string.storage_all),
+                            Formatter.formatShortFileSize(context, state.usedBytes + songs + images),
+                            strong = true,
+                        )
+                    }
+                    StorageLine(
+                        stringResource(R.string.storage_free),
+                        Formatter.formatShortFileSize(context, free) + " / " + Formatter.formatShortFileSize(context, total),
+                        strong = true,
+                    )
+                }
             }
             Text(
                 stringResource(R.string.downloads_where),
@@ -192,5 +193,13 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun StorageLine(label: String, value: String, strong: Boolean = false) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(label, modifier = Modifier.weight(1f), fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
+        Text(value, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
     }
 }

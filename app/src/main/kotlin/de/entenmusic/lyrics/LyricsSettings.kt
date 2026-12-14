@@ -37,6 +37,15 @@ class LyricsSettings(context: Context) {
         get() = store.getInt("offset_ms", 0).coerceIn(-OFFSET_MAX, OFFSET_MAX)
         set(value) = store.edit { putInt("offset_ms", value.coerceIn(-OFFSET_MAX, OFFSET_MAX)) }
 
+    /** The shift kept for one song, the general one when the song has none. */
+    fun offsetFor(songId: String?): Int =
+        if (songId == null) offsetMs else store.getInt("offset_$songId", offsetMs).coerceIn(-OFFSET_MAX, OFFSET_MAX)
+
+    fun setOffsetFor(songId: String?, value: Int) {
+        if (songId == null) offsetMs = value
+        else store.edit { putInt("offset_$songId", value.coerceIn(-OFFSET_MAX, OFFSET_MAX)) }
+    }
+
     /** Ask the sources every time, a copy kept on the device is not used. */
     var alwaysLive: Boolean
         get() = store.getBoolean("always_live", false)

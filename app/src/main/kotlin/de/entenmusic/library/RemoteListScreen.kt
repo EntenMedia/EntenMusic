@@ -87,7 +87,7 @@ fun RemoteListScreen(
 ) {
     val player = koinInject<PlayerConnection>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(kind, id) { viewModel.load(kind, id) }
+    LaunchedEffect(kind, id) { viewModel.load(kind, id, title, image) }
     val downloads = koinInject<SongDownloads>()
     val navigator = koinInject<RemoteNavigator>()
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
@@ -167,8 +167,8 @@ fun RemoteListScreen(
                 // A playlist of an artist is named for the artist, one of an album "artist - album"
                 val listName = when (kind) {
                     RemoteKind.ALBUM -> state.songs.firstOrNull()?.artists?.mapNotNull { it.name }?.joinToString(", ")
-                        .orEmpty().let { who -> if (who.isBlank()) state.name.orEmpty() else who + " - " + state.name.orEmpty() }
-                    else -> state.name.orEmpty()
+                        .orEmpty().let { who -> if (who.isBlank()) title else who + " - " + title }
+                    else -> state.name ?: title
                 }
                 SaveListButton(listName, enabled, withDate = kind == RemoteKind.PLAYLIST) { name ->
                     state.songs.forEach { runCatching { songStore.store(it) } }

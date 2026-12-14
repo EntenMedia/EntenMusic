@@ -85,7 +85,36 @@ class RemoteListViewModel(
     // The playlist of all the songs of the artist, for "show more"
     private var artistSongsPlaylist: String? = null
 
-    fun load(kind: RemoteKind, id: String) {
+    private var title: String = ""
+    private var image: String? = null
+
+    /** Stores the songs, those of an album with the album. */
+    private suspend fun storeAll(songs: List<RemoteSong>) {
+        if (kind == RemoteKind.ALBUM) {
+            try {
+                store.storeAlbum(songs, id, title, image)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Falls back to the songs alone
+                de.entenmusic.debuglog.DebugLog.w("Album", "storing the album failed: $e") // DEBUGLOG-TEMP
+            }
+        }
+        songs.forEach {
+            try {
+                store.store(it)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                de.entenmusic.debuglog.DebugLog.w("Album", "storing ${it.song.id} failed: $e") // DEBUGLOG-TEMP
+            }
+        }
+    }
+
+    fun load(kind: RemoteKind, id: String, title: String = "", image: String? = null) {
+        this.title = title
+        this.image = image
         val key = kind.name + ":" + id
         if (loaded == key) return
         loaded = key
@@ -204,7 +233,7 @@ class RemoteListViewModel(
     fun playable(shuffled: Boolean = false, onReady: (List<PlayableSong>) -> Unit) {
         val songs = _state.value.songs.let { if (shuffled) it.shuffled() else it }
         viewModelScope.launch {
-            songs.forEach { runCatching { store.store(it) } }
+            storeAll(songs)
             onReady(songs.map { it.toPlayable() })
         }
     }
@@ -213,7 +242,7 @@ class RemoteListViewModel(
     fun songIds(onReady: (List<String>) -> Unit) {
         val songs = _state.value.songs
         viewModelScope.launch {
-            songs.forEach { runCatching { store.store(it) } }
+            storeAll(songs)
             onReady(songs.map { it.song.id })
         }
     }
@@ -234,7 +263,7 @@ class RemoteListViewModel(
                     RemoteKind.ARTIST -> return@launch
                 }
                 // Saved to the library: every song of it comes into the app's library, not only the first
-                if (!now) _state.value.songs.forEach { runCatching { store.store(it) } }
+                if (!now) storeAll(_state.value.songs)
                 _state.update { it.copy(saved = !now) }
             } catch (e: CancellationException) {
                 throw e

@@ -793,4 +793,13 @@
     <string name="offline_enable">Offline-Modus (nur Downloads und Musik vom Gerät)</string>
     <string name="offline_hint">Im Offline-Modus geht keine Anfrage ins Internet: keine Suche, keine Startseite, kein Streaming. Songs, die nicht geladen sind, werden übersprungen. Zum Hören ohne Netz vorher Songs laden (Downloads).</string>
     <string name="offline_home">Offline-Modus ist an: Es spielen nur geladene Songs und Musik vom Gerät. Ausschalten unter Einstellungen > Speicher.</string>
+    <string name="eq_output">Ausgabe: %1$s, gemerkter Klang: %2$s</string>
+    <string name="eq_remember">Klang für diese Ausgabe merken</string>
+    <string name="eq_forget">Vergessen</string>
+    <string name="alarm_ramp">Langsam lauter werden</string>
+    <string name="storage_downloads">Downloads (%1$d Songs)</string>
+    <string name="storage_song_cache">Song-Zwischenspeicher</string>
+    <string name="storage_images">Bilder</string>
+    <string name="storage_all">Von der App belegt</string>
+    <string name="storage_free">Frei auf dem Gerät</string>
 </resources>

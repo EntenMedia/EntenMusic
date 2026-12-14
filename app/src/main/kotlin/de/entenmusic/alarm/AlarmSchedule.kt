@@ -33,6 +33,8 @@ data class AlarmConfig(
     val minute: Int = 0,
     val days: Set<Int> = emptySet(),
     val playlistId: Long = 0,
+    /** Seconds the alarm takes to get from quiet to full volume, 0 is none. */
+    val rampSeconds: Int = 60,
 )
 
 /** When the alarm rings next. Only calendar arithmetic, so it is tested on the JVM. */
