@@ -616,7 +616,6 @@ private fun ScrobbleSettingsBlock() {
     var token by remember { mutableStateOf(stored) }
     // The saved token arrives when the profile's file is read, after the first frame
     androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
-    var saved by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -658,6 +657,7 @@ private fun DiscordSettingsBlock() {
     var on by remember { mutableStateOf(preference.value) }
     val stored by me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.state.collectAsStateWithLifecycle()
     var token by remember { mutableStateOf(stored) }
+    var saved by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
 
     Text(
