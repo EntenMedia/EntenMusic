@@ -36,6 +36,7 @@ import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import androidx.annotation.OptIn
+import coil3.request.allowHardware
 import coil3.toBitmap
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
