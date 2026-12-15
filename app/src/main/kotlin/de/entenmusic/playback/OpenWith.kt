@@ -52,7 +52,7 @@ class OpenWith(
         val data = intent.data ?: return false
         return when (data.scheme) {
             ContentResolver.SCHEME_CONTENT -> playFile(data)
-            "https" -> openLink(MusicLinks.parse(data.toString()))
+            "https" -> openLink(MusicLinks.parseShared(data.toString()))
             else -> false
         }
     }
