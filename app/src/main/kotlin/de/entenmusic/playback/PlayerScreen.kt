@@ -143,7 +143,7 @@ private sealed interface SimilarState {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
+fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: () -> Unit = {}) {
     val player = koinInject<PlayerConnection>()
     val provider = koinInject<YouTubeProvider>()
     val lyricsRepo = koinInject<LyricsRepository>()
@@ -486,6 +486,10 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                                 stringResource(if (showLyrics) R.string.player_lyrics_hide else R.string.player_lyrics),
                                 { showLyrics = !showLyrics },
                                 tint = if (showLyrics) active else null,
+                            )
+
+                            PlayerControl.ALARM -> PlayerIcon(
+                                PlayerIcons.Alarm, stringResource(R.string.alarm_title), onOpenAlarm,
                             )
 
                             PlayerControl.SLEEP -> SleepControl(state.sleepEndsAt, player::setSleepTimer, state.sleepAtTrackEnd)

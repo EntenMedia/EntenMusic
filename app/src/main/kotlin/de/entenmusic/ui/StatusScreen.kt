@@ -162,6 +162,7 @@ fun StatusScreen(
     onOpenEnte: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onOpenAlarm: () -> Unit = {},
     onOpenPlaylist: (Long) -> Unit,
     onOpenRemote: (album: Boolean, id: String, title: String, image: String?) -> Unit,
 ) {
@@ -360,7 +361,7 @@ fun StatusScreen(
         }
 
         menuSong?.let { SongMenuSheet(it, onDismiss = { menuSong = null }) }
-        if (playerState.hasMedia) MiniPlayer(playerState, player, onOpenPlayer)
+        if (playerState.hasMedia) MiniPlayer(playerState, player, onOpenPlayer, onOpenAlarm)
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -475,13 +476,16 @@ fun StatusScreen(
 }
 
 @Composable
-private fun MiniPlayer(state: PlayerState, player: PlayerConnection, onOpen: () -> Unit) {
+private fun MiniPlayer(state: PlayerState, player: PlayerConnection, onOpen: () -> Unit, onOpenAlarm: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         MiniPlayerControls(state, player, onOpen)
         Row(verticalAlignment = Alignment.CenterVertically) {
             SleepControl(state.sleepEndsAt, player::setSleepTimer)
             SoundControl()
             OutputControl()
+            IconButton(onClick = onOpenAlarm) {
+                Icon(PlayerIcons.Alarm, stringResource(R.string.alarm_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

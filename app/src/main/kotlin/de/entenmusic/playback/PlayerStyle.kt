@@ -38,7 +38,7 @@ enum class PlayerControl(val inMenu: Boolean = false) {
     SHUFFLE, REPEAT, FAVORITE, PLAYLIST_ADD, DOWNLOAD, LYRICS, SLEEP, SIMILAR, MORE, ENDLESS, NORMALIZE, EQUALIZER,
     SHARE(true), EDIT_TITLE(true), EDIT_ARTISTS(true), CHANGE_COVER(true), SONG_RADIO(true),
     PLAY_NEXT(true), ADD_TO_QUEUE(true), SHOW_ALBUM(true), GO_TO_ARTIST(true), DETAILS(true),
-    EXPORT(true), RESET(true), DELETE(true), DISLIKE(true),
+    EXPORT(true), RESET(true), DELETE(true), DISLIKE(true), ALARM,
 }
 
 /** What the user chose for the player. The play, back and next buttons are always there. */

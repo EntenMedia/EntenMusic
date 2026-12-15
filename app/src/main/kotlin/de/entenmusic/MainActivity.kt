@@ -319,6 +319,7 @@ class MainActivity : ComponentActivity() {
                 val back = { stack.pop() }
                 when (screen) {
                     Screen.HOME -> StatusScreen(
+                        onOpenAlarm = { stack.push(Screen.ALARM) },
                         onOpenPlaylists = { stack.push(Screen.PLAYLISTS) },
                         onOpenRadio = { stack.push(Screen.RADIO) },
                         onOpenCharts = { stack.push(Screen.CHARTS) },
@@ -339,7 +340,7 @@ class MainActivity : ComponentActivity() {
                         onOpenPlaylist = { stack.push(Route(Screen.PLAYLIST, it.toString())) },
                     )
 
-                    Screen.PLAYER -> PlayerScreen(onBack = back, onOpenQueue = { stack.push(Screen.QUEUE) })
+                    Screen.PLAYER -> PlayerScreen(onBack = back, onOpenQueue = { stack.push(Screen.QUEUE) }, onOpenAlarm = { stack.push(Screen.ALARM) })
                     Screen.RECOGNIZE -> de.entenmusic.recognition.RecognitionScreen(onBack = back)
                     Screen.LIBRARY_SEARCH -> de.entenmusic.library.LibraryScreen(onBack = back)
                     Screen.LIBRARY_HUB -> de.entenmusic.library.LibraryHubScreen(onOpen = { stack.push(it) })
