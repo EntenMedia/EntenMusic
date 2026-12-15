@@ -192,7 +192,8 @@ fun StatusScreen(
     val tv = remember { isTelevision(context) }
     val wide = rememberIsWide()
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
-    val nav = listOf(
+    val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
+    val fullNav = listOf(
         NavItem(R.string.library_search_title, PlayerIcons.Queue, onOpenLibrarySearch, true),
         NavItem(R.string.ente_title, PlayerIcons.Similar, onOpenEnte, true),
         NavItem(R.string.favorites_title, PlayerIcons.Heart, onOpenFavorites, false),
@@ -207,6 +208,10 @@ fun StatusScreen(
         NavItem(R.string.charts_title, PlayerIcons.Charts, onOpenCharts, false),
         NavItem(R.string.settings_title, PlayerIcons.Settings, onOpenSettings, false),
     )
+    // With the bar at the bottom the phone keeps only what the bar does not reach; the wide layout keeps all
+    val nav = if (classicNav || wide) fullNav else fullNav.filter {
+        it.label in setOf(R.string.recognize_title, R.string.radio_title, R.string.charts_title, R.string.settings_title)
+    }
     val body: @Composable ColumnScope.() -> Unit = {
         notice?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
 

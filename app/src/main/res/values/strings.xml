@@ -463,6 +463,17 @@
     <string name="scrobble_token">Token von listenbrainz.org/settings</string>
     <string name="scrobble_check">Token prüfen</string>
     <string name="scrobble_hint">Ein Song zählt nach der Hälfte, spätestens nach vier Minuten, und ist mindestens 30 Sekunden lang. Ohne Netz warten die Einträge und gehen später mit. Gesendet werden Titel, Künstler, Album und Länge, sonst nichts.</string>
+    <string name="hub_mine">MEINE MUSIK</string>
+    <string name="hub_heard">GEHÖRT</string>
+    <string name="hub_away">UNTERWEGS</string>
+    <string name="hub_auto">AUTOMATISCH</string>
+    <string name="hub_songs">Songs</string>
+    <string name="hub_albums">Alben</string>
+    <string name="hub_artists">Künstler</string>
+    <string name="hub_playlists">Playlists</string>
+    <string name="tab_home">Start</string>
+    <string name="tab_search">Suche</string>
+    <string name="nav_classic">Alte Knopfreihe auf der Startseite statt der Leiste unten (falls dir etwas fehlt)</string>
     <string name="library_search_title">Bibliothek</string>
     <string name="library_empty">Deine Bibliothek ist noch leer. Songs kommen hinein, wenn du sie hörst, in eine Playlist legst oder als Favorit markierst.</string>
     <string name="library_count">%1$d Songs</string>

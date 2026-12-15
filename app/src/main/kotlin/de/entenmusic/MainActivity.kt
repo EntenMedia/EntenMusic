@@ -85,6 +85,7 @@ import de.entenmusic.ui.LocalIconOnly
 import de.entenmusic.ui.ThemeChoice
 import de.entenmusic.ui.ProfileScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.SystemBarStyle
@@ -303,12 +304,16 @@ class MainActivity : ComponentActivity() {
                 val playerState by player.state.collectAsStateWithLifecycle()
                 val showBar = playerState.hasMedia && screen != Screen.HOME && screen != Screen.PLAYER &&
                     screen != Screen.SIGN_IN
+                val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
+                val wideNav = de.entenmusic.ui.rememberIsWide()
+                val showTabs = !classicNav && !wideNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
+                    screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH)
                 Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+                        .then(if (showBar || showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
                 ) {
                 val back = { stack.pop() }
                 when (screen) {
@@ -336,6 +341,7 @@ class MainActivity : ComponentActivity() {
                     Screen.PLAYER -> PlayerScreen(onBack = back, onOpenQueue = { stack.push(Screen.QUEUE) })
                     Screen.RECOGNIZE -> de.entenmusic.recognition.RecognitionScreen(onBack = back)
                     Screen.LIBRARY_SEARCH -> de.entenmusic.library.LibraryScreen(onBack = back)
+                    Screen.LIBRARY_HUB -> de.entenmusic.library.LibraryHubScreen(onOpen = { stack.push(it) })
                     Screen.SMART -> de.entenmusic.library.SmartPlaylistsScreen(onBack = back)
                     Screen.DEVICE_MUSIC -> de.entenmusic.device.DeviceMusicScreen(onBack = back)
                     Screen.QUEUE -> de.entenmusic.library.QueueScreen(onBack = back)
@@ -410,6 +416,32 @@ class MainActivity : ComponentActivity() {
                 }
                 }
                 if (showBar) NowPlayingBar(playerState, player) { stack.push(Screen.PLAYER) }
+                if (showTabs) {
+                    // The four fixed areas: a tap on one replaces the screen, so back leaves the app from here
+                    val go = { target: Screen -> if (screen != target) { stack.popTo(Screen.HOME); if (target != Screen.HOME) stack.push(target) } }
+                    androidx.compose.material3.NavigationBar {
+                        androidx.compose.material3.NavigationBarItem(
+                            selected = screen == Screen.HOME, onClick = { go(Screen.HOME) },
+                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Home, null) },
+                            label = { androidx.compose.material3.Text(stringResource(R.string.tab_home)) },
+                        )
+                        androidx.compose.material3.NavigationBarItem(
+                            selected = screen == Screen.LIBRARY_SEARCH, onClick = { go(Screen.LIBRARY_SEARCH) },
+                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Search, null) },
+                            label = { androidx.compose.material3.Text(stringResource(R.string.tab_search)) },
+                        )
+                        androidx.compose.material3.NavigationBarItem(
+                            selected = screen == Screen.LIBRARY_HUB, onClick = { go(Screen.LIBRARY_HUB) },
+                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Queue, null) },
+                            label = { androidx.compose.material3.Text(stringResource(R.string.library_search_title)) },
+                        )
+                        androidx.compose.material3.NavigationBarItem(
+                            selected = screen == Screen.ENTE, onClick = { go(Screen.ENTE) },
+                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Similar, null) },
+                            label = { androidx.compose.material3.Text(stringResource(R.string.ente_title)) },
+                        )
+                    }
+                }
                 }
                 // The small window shows only the cover and the line that is sung
                 val inPip by pip.active.collectAsStateWithLifecycle()

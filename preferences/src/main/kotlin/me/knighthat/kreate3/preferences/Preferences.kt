@@ -279,6 +279,7 @@ object Preferences : KoinComponent {
     val OFFLINE_MODE by lazy { boolean("offline_mode", false) }
 
     /** A new playlist of the week is made when the Ente is first opened in a week. */
+    val NAV_CLASSIC by lazy { boolean("nav_classic", false) }
     val ENTE_WEEKLY by lazy { boolean("ente_weekly", false) }
 
     /** The week (year and number) the last weekly playlist was made for. */
