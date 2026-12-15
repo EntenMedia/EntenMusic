@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.entenmusic.R
 import de.entenmusic.importing.TrackResolver
+import de.entenmusic.ai.WantedTrack
 import de.entenmusic.playback.PlayableSong
 import de.entenmusic.playback.PlayerConnection
 import de.entenmusic.scrobble.ListenBrainzStats
@@ -67,6 +68,16 @@ fun ListenBrainzSection() {
     var entries by remember { mutableStateOf<List<ListenEntry>?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val saver = koinInject<de.entenmusic.library.SongListSaver>()
+    val rangeName = stringResource(
+        when (range) {
+            ListenRange.WEEK -> R.string.lb_playlist_week
+            ListenRange.MONTH -> R.string.lb_playlist_month
+            ListenRange.YEAR -> R.string.lb_playlist_year
+            ListenRange.ALL -> R.string.lb_playlist_all
+        },
+    )
 
     LaunchedEffect(kind, range) {
         entries = null
@@ -99,6 +110,31 @@ fun ListenBrainzSection() {
         if (failure == null && entries == null) Text(stringResource(R.string.home_loading))
         if (failure == null && entries?.isEmpty() == true) Text(stringResource(R.string.lb_empty))
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (kind == ListenKind.SONGS && entries?.isNotEmpty() == true) {
+            androidx.compose.material3.OutlinedButton(enabled = !saving, onClick = {
+                val list = entries.orEmpty()
+                scope.launch {
+                    saving = true
+                    message = null
+                    try {
+                        val result = resolver.resolveAll(
+                            list.map { WantedTrack(it.title, listOfNotNull(it.artist)) },
+                        ) { done, total -> message = "Suche Songs: $done von $total" }
+                        val name = rangeName + " " + java.time.LocalDate.now()
+                        val count = if (result.songs.isEmpty()) 0 else saver.save(name, result.songs.map { it.song.id })
+                        message = if (count == 0) "Nichts gefunden, keine Playlist angelegt"
+                        else "Playlist \"$name\" mit $count Songs gespeichert" +
+                            if (result.missing.isNotEmpty()) " (${result.missing.size} nicht gefunden)" else ""
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = "Fehler: ${e.message ?: e.javaClass.simpleName}"
+                    } finally {
+                        saving = false
+                    }
+                }
+            }) { Text(stringResource(R.string.lb_make_playlist)) }
+        }
         entries?.forEachIndexed { index, entry ->
             val playable = kind != ListenKind.ARTISTS && kind != ListenKind.ALBUMS
             Column(

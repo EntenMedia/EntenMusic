@@ -840,6 +840,11 @@
     <string name="lb_month">Monat</string>
     <string name="lb_year">Jahr</string>
     <string name="lb_all">Gesamt</string>
+    <string name="lb_make_playlist">Als Playlist speichern</string>
+    <string name="lb_playlist_week">Top-Songs der Woche</string>
+    <string name="lb_playlist_month">Top-Songs des Monats</string>
+    <string name="lb_playlist_year">Top-Songs des Jahres</string>
+    <string name="lb_playlist_all">Top-Songs aller Zeiten</string>
     <string name="lb_empty">Noch keine Daten. ListenBrainz berechnet die Statistik erst nach einiger Zeit.</string>
     <string name="lb_times">%1$d Mal</string>
 </resources>
