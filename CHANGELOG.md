@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- Startseite: gesperrte Songs (Daumen runter) fehlen in den Reihen und bei Angesagte Songs. Knopf "Link aus der Zwischenablage öffnen" (YouTube-Music-Link kopieren, in der App öffnen), weil Chrome die App nicht von selbst anbietet.
 - Startseite: Neue Alben, Angesagte Songs und die Startseite von YouTube Music laden unabhängig voneinander mit eigener Zeitgrenze (15 s); das "Lade Empfehlungen" endet spätestens nach 18 s. Zeiten und Fehler stehen im Debug-Log (Tag "Home").
 - Widget: Cover, "Als Nächstes", größenveränderbar. Playlist teilen (CSV). Ente: Playlist der Woche (Schalter, beim ersten Öffnen der Ente in der Woche) und "Ente zu diesem Song fragen" im Songmenü.
 

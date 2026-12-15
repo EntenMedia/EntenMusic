@@ -289,6 +289,20 @@ fun HomeFeed(
             }
         }
 
+        item(key = "clipboard-link") {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val openWith = koinInject<de.entenmusic.playback.OpenWith>()
+            val notFound = stringResource(R.string.clipboard_link_none)
+            androidx.compose.material3.TextButton(onClick = {
+                val clip = (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .primaryClip?.getItemAt(0)?.text?.toString()
+                scope.launch {
+                    if (!openWith.openText(clip))
+                        android.widget.Toast.makeText(context, notFound, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { Text(stringResource(R.string.clipboard_link)) }
+        }
+
         if (state.loading) item { Text(stringResource(R.string.home_loading)) }
         state.error?.let { reason ->
             item {

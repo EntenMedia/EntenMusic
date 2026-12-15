@@ -810,4 +810,6 @@
     <string name="ask_default">Wer macht das und was ist ähnlich?</string>
     <string name="ask_send">Fragen</string>
     <string name="ask_working">Die Ente überlegt …</string>
+    <string name="clipboard_link">Link aus der Zwischenablage öffnen</string>
+    <string name="clipboard_link_none">In der Zwischenablage ist kein Link von music.youtube.com</string>
 </resources>

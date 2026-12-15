@@ -91,6 +91,7 @@ class HomeViewModel(
     private val store: SongStore,
     private val genreFeed: de.entenmusic.charts.GenreChartFeed,
     private val resolver: de.entenmusic.importing.TrackResolver,
+    private val userSongs: me.knighthat.kreate3.database.repository.UserSongRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeState())
@@ -136,7 +137,7 @@ class HomeViewModel(
                         launch {
                             val list = limited("home") { rows() }
                             de.entenmusic.debuglog.DebugLog.i("Home", "home rows: ${list?.size} after ${took()}") // DEBUGLOG-TEMP
-                            if (list != null) _state.value = _state.value.copy(rows = list)
+                            if (list != null) _state.value = _state.value.copy(rows = list.map { clean(it) })
                         },
                         launch {
                             val row = limited("newAlbums") { newAlbums() }
@@ -144,7 +145,7 @@ class HomeViewModel(
                         },
                         launch {
                             val row = limited("trending") { trending() }
-                            if (row != null) _state.value = _state.value.copy(trending = row)
+                            if (row != null) _state.value = _state.value.copy(trending = clean(row))
                         },
                     )
                     jobs.forEach { it.join() }
@@ -161,6 +162,19 @@ class HomeViewModel(
     }
 
     private var loadJob: Job? = null
+
+    /** The row without the songs that are disliked, they are not offered again. */
+    private suspend fun clean(row: HomeRow): HomeRow {
+        val disliked = try {
+            userSongs.listDislikedIds()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return row
+        }
+        if (disliked.isEmpty()) return row
+        return row.copy(cards = row.cards.filter { !it.key.startsWith("song:") || it.key.removePrefix("song:") !in disliked })
+    }
 
     /** [block] or `null` when it fails or takes longer than [SOURCE_LIMIT_MS]. */
     private suspend fun <T> limited(name: String, block: suspend () -> T): T? = try {
