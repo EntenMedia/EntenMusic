@@ -327,6 +327,17 @@ class EnteViewModel(
         }
     }
 
+    /** Once a week, when it is switched on, the playlist of the week is made when the Ente is opened. */
+    fun weeklyIfDue() {
+        if (!me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.value) return
+        val today = java.time.LocalDate.now()
+        val week = today.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR).toString() + "-" +
+            today.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        if (me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY_LAST.value == week) return
+        me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY_LAST.update(week)
+        makePlaylist(AutoPeriod.WEEK, AutoVariant.OWN)
+    }
+
     /** Makes the automatic playlist of [period] and keeps it as a new playlist. */
     fun makePlaylist(period: AutoPeriod, variant: AutoVariant) {
         if (_state.value.working != null) return

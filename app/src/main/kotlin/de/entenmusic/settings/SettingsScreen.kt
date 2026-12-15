@@ -181,6 +181,11 @@ fun SettingsScreen(
             Category(R.string.cat_ai, PlayerIcons.Similar) {
                 Group(R.string.settings_section_ente, PlayerIcons.Similar) {
                     EnteSettingsBlock(onOpenCloudAi)
+                    var weekly by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.value) }
+                    SwitchRow(R.string.ente_weekly, weekly) {
+                        weekly = it
+                        me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.update(it)
+                    }
                 }
             }
 

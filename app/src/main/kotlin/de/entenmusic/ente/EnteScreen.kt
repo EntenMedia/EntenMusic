@@ -71,6 +71,7 @@ import org.koin.compose.koinInject
 fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
     LaunchedEffect(Unit) {
         viewModel.refreshModel()
+        viewModel.weeklyIfDue()
         // A wish typed on the home screen is asked here, once
         PendingWish.take()?.let { viewModel.wish(it) }
     }

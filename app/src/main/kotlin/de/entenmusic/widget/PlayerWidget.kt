@@ -43,13 +43,28 @@ class PlayerWidget : AppWidgetProvider() {
 
     companion object {
         private const val STORE = "widget"
+        private const val COVER_FILE = "widget_cover.png"
 
         /** Remembers what is playing and redraws every placed widget. */
-        fun publish(context: Context, title: String?, artist: String?, playing: Boolean) {
+        fun publish(
+            context: Context,
+            title: String?,
+            artist: String?,
+            playing: Boolean,
+            next: String? = null,
+            cover: android.graphics.Bitmap? = null,
+            keepCover: Boolean = false,
+        ) {
+            if (!keepCover) {
+                val file = java.io.File(context.cacheDir, COVER_FILE)
+                if (cover == null) file.delete()
+                else file.outputStream().use { cover.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
             context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit {
                 putString("title", title)
                 putString("artist", artist)
                 putBoolean("playing", playing)
+                putString("next", next)
             }
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, PlayerWidget::class.java))
@@ -67,6 +82,16 @@ class PlayerWidget : AppWidgetProvider() {
             return RemoteViews(context.packageName, R.layout.widget_player).apply {
                 setTextViewText(R.id.widget_title, title ?: context.getString(R.string.widget_idle))
                 setTextViewText(R.id.widget_artist, store.getString("artist", null).orEmpty())
+                val next = store.getString("next", null)
+                setTextViewText(R.id.widget_next_title, if (next.isNullOrBlank()) "" else context.getString(R.string.widget_next_up, next))
+                val coverFile = java.io.File(context.cacheDir, COVER_FILE)
+                val cover = if (coverFile.exists()) android.graphics.BitmapFactory.decodeFile(coverFile.absolutePath) else null
+                if (cover != null) {
+                    setImageViewBitmap(R.id.widget_cover, cover)
+                    setViewVisibility(R.id.widget_cover, android.view.View.VISIBLE)
+                } else {
+                    setViewVisibility(R.id.widget_cover, android.view.View.GONE)
+                }
                 setTextViewText(
                     R.id.widget_play,
                     context.getString(if (playing) R.string.widget_pause else R.string.widget_play),

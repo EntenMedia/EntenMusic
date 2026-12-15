@@ -113,30 +113,67 @@ class HomeViewModel(
             return
         }
         _state.value = HomeState()
-        viewModelScope.launch {
+        // Every source stands alone: its own time limit, its row shows as soon as it is there, and
+        // the "loading" ends at the latest after SHOW_LIMIT_MS whatever hangs
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val started = System.currentTimeMillis()
+            fun took() = (System.currentTimeMillis() - started).toString() + " ms"
+            val watchdog = launch {
+                kotlinx.coroutines.delay(SHOW_LIMIT_MS)
+                if (_state.value.loading) {
+                    de.entenmusic.debuglog.DebugLog.i("Home", "loading ended by the time limit") // DEBUGLOG-TEMP
+                    _state.value = _state.value.copy(loading = false)
+                }
+            }
             try {
                 coroutineScope {
-                    val seasonal = async { seasonal() }
-                    val home = async {
-                        // The page may fail or hang, the other rows stay and the "loading" ends
-                        try {
-                            kotlinx.coroutines.withTimeout(HOME_TIMEOUT_MS) { rows() }
-                        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                            emptyList()
-                        }
-                    }
-                    launch { _state.value = _state.value.copy(newAlbums = newAlbums()) }
-                    launch { _state.value = _state.value.copy(trending = trending()) }
-                    // The season's rows are shown when they are there, the home page may take longer
-                    _state.value = _state.value.copy(seasonal = seasonal.await())
-                    _state.value = _state.value.copy(rows = home.await(), loading = false)
+                    val jobs = listOf(
+                        launch {
+                            val row = limited("seasonal") { seasonal() }
+                            if (row != null) _state.value = _state.value.copy(seasonal = row)
+                        },
+                        launch {
+                            val list = limited("home") { rows() }
+                            de.entenmusic.debuglog.DebugLog.i("Home", "home rows: ${list?.size} after ${took()}") // DEBUGLOG-TEMP
+                            if (list != null) _state.value = _state.value.copy(rows = list)
+                        },
+                        launch {
+                            val row = limited("newAlbums") { newAlbums() }
+                            if (row != null) _state.value = _state.value.copy(newAlbums = row)
+                        },
+                        launch {
+                            val row = limited("trending") { trending() }
+                            if (row != null) _state.value = _state.value.copy(trending = row)
+                        },
+                    )
+                    jobs.forEach { it.join() }
                 }
+                _state.value = _state.value.copy(loading = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.message ?: e.javaClass.simpleName)
+            } finally {
+                watchdog.cancel()
             }
         }
+    }
+
+    private var loadJob: Job? = null
+
+    /** [block] or `null` when it fails or takes longer than [SOURCE_LIMIT_MS]. */
+    private suspend fun <T> limited(name: String, block: suspend () -> T): T? = try {
+        kotlinx.coroutines.withTimeoutOrNull(SOURCE_LIMIT_MS) { block() }
+            ?: run {
+                de.entenmusic.debuglog.DebugLog.i("Home", "$name: no answer in time") // DEBUGLOG-TEMP
+                null
+            }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        de.entenmusic.debuglog.DebugLog.i("Home", "$name failed: ${e.javaClass.simpleName} ${e.message}") // DEBUGLOG-TEMP
+        null
     }
 
     private var genreJob: Job? = null
@@ -406,7 +443,8 @@ class HomeViewModel(
         const val CHART_SIZE = 20
         const val MAX_ROWS = 8
         const val MAX_NEW = 25
-        const val HOME_TIMEOUT_MS = 25_000L
+        const val SOURCE_LIMIT_MS = 15_000L
+        const val SHOW_LIMIT_MS = 18_000L
 
         /** Styles that come from another country by nature, their playlists are not pushed back. */
         val REGIONAL_STYLES = setOf("K-Pop", "Latin", "Anime", "Reggae", "Dancehall")

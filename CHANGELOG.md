@@ -1,5 +1,9 @@
 # Changelog
 
+## 15.12.2026
+- Startseite: Neue Alben, Angesagte Songs und die Startseite von YouTube Music laden unabhängig voneinander mit eigener Zeitgrenze (15 s); das "Lade Empfehlungen" endet spätestens nach 18 s. Zeiten und Fehler stehen im Debug-Log (Tag "Home").
+- Widget: Cover, "Als Nächstes", größenveränderbar. Playlist teilen (CSV). Ente: Playlist der Woche (Schalter, beim ersten Öffnen der Ente in der Woche) und "Ente zu diesem Song fragen" im Songmenü.
+
 ## 14.12.2026 (Abend, Fehlerkorrekturen und Paket A)
 - Album speichern legt das Album an (Alben-Ansicht); Playlist-Namen nehmen den Titel der Seite; Geräte-Songs werden einzeln aufgenommen, Fehler werden angezeigt; "Auf dem Gerät" enthält Musikdateien.
 - Ente: bis zu 50 Titel durch mehrere Suchen; Discord-Status live mit Fehlercode; Speicherübersicht als Tabelle mit freiem Platz.

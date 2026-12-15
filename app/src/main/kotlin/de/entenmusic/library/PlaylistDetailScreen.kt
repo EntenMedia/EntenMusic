@@ -306,6 +306,9 @@ fun PlaylistDetailScreen(
                         IconButton(onClick = { csvSaver.launch(playlistCsvName(current.name)) }) {
                             Icon(PlayerIcons.Download, stringResource(R.string.playlist_export_csv))
                         }
+                        IconButton(onClick = { sharePlaylist(context, current.name, entries) }) {
+                            Icon(PlayerIcons.Share, stringResource(R.string.playlist_share))
+                        }
                     }
                 }
             }
@@ -577,4 +580,30 @@ fun PlaylistDetailScreen(
             confirm = R.string.action_save,
         )
     }
+}
+
+/**
+ * Shares the playlist: the list of songs as text for a chat, and the CSV file along, which the
+ * other person opens with the CSV import of the app.
+ */
+private fun sharePlaylist(context: android.content.Context, name: String, entries: List<PlaylistEntry>) {
+    val dir = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
+    val file = java.io.File(dir, playlistCsvName(name))
+    file.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + playlistCsv(entries).toByteArray())
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".updates", file)
+    val text = buildString {
+        appendLine(name)
+        entries.forEach { entry ->
+            val song = entry.song
+            appendLine((song.artists.joinToString(", ").takeIf { it.isNotBlank() }?.let { "$it - " }.orEmpty()) + (song.name ?: song.songId))
+        }
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        putExtra(android.content.Intent.EXTRA_SUBJECT, name)
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(android.content.Intent.createChooser(send, null))
 }

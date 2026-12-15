@@ -98,6 +98,8 @@ fun SongMenuSheet(
     val favorite by remember(song.id) { favorites.isFavorite(song.id) }.collectAsStateWithLifecycle(false)
     val disliked by remember(song.id) { favorites.isDisliked(song.id) }.collectAsStateWithLifecycle(false)
     val likedStore = koinInject<LikedStore>()
+    var askOpen by remember { mutableStateOf(false) }
+    if (askOpen) de.entenmusic.ente.AskEnteDialog(song.title, song.artists.joinToString(", ")) { askOpen = false }
     val likedIds by likedStore.ids.collectAsStateWithLifecycle()
     val playlists by playlistsModel.list.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<MenuDialog?>(null) }
@@ -286,6 +288,7 @@ fun SongMenuSheet(
                 dislikeWithGrace(context, player, favorites, song.id, disliked)
                 onDismiss()
             }
+            MenuRow(PlayerIcons.Similar, R.string.menu_ask_ente) { askOpen = true }
             MenuRow(PlayerIcons.Reset, R.string.menu_reset) { dialog = MenuDialog.RESET }
             MenuRow(PlayerIcons.Delete, R.string.menu_delete) { dialog = MenuDialog.DELETE }
         }

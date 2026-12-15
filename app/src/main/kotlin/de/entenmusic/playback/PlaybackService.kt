@@ -36,6 +36,7 @@ import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import androidx.annotation.OptIn
+import coil3.toBitmap
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -125,6 +126,7 @@ internal const val EXTRA_SLEEP_ENDS_AT = "sleep_ends_at"
 private const val TICK_MS = 1_000L
 private const val FADE_TICK_MS = 100L
 private const val CROSSFADE_TICK_MS = 50L
+private const val WIDGET_COVER_PX = 200
 private const val RAMP_START = 0.05f
 private const val RAMP_TICK_MS = 500L
 private const val CROSSFADE_PREPARE_MS = 3_000L
@@ -407,14 +409,41 @@ class PlaybackService : MediaLibraryService() {
                 )
             ) return
             val meta = player.mediaMetadata
+            val next = if (player.hasNextMediaItem()) player.getMediaItemAt(player.nextMediaItemIndex).mediaMetadata.title?.toString() else null
+            val song = meta.title?.toString()
+            val same = song == widgetSong
             PlayerWidget.publish(
                 this@PlaybackService,
-                meta.title?.toString(),
+                song,
                 meta.artist?.toString(),
                 player.isPlaying,
+                next = next,
+                // The cover stays while the same song goes on, a new song loads its own
+                keepCover = same,
             )
+            if (!same) {
+                widgetSong = song
+                val art = meta.artworkUri
+                if (art != null) mainScope.launch {
+                    val bitmap = try {
+                        val request = coil3.request.ImageRequest.Builder(this@PlaybackService)
+                            .data(art.toString()).size(WIDGET_COVER_PX).allowHardware(false).build()
+                        (coil3.SingletonImageLoader.get(this@PlaybackService).execute(request) as? coil3.request.SuccessResult)
+                            ?.image?.toBitmap()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (bitmap != null && widgetSong == song) {
+                        PlayerWidget.publish(this@PlaybackService, song, meta.artist?.toString(), player.isPlaying, next = next, cover = bitmap)
+                    }
+                }
+            }
         }
     }
+
+    private var widgetSong: String? = null
 
     /** The quality the person chose for the server, one for networks that are metered and one for the others. */
     private fun serverQuality(): StreamQuality {

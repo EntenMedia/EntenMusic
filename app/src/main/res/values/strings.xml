@@ -802,4 +802,12 @@
     <string name="storage_images">Bilder</string>
     <string name="storage_all">Von der App belegt</string>
     <string name="storage_free">Frei auf dem Gerät</string>
+    <string name="widget_next_up">Als Nächstes: %1$s</string>
+    <string name="playlist_share">Playlist teilen</string>
+    <string name="ente_weekly">Jede Woche eine neue Playlist von der Ente (beim ersten Öffnen der Ente in der Woche)</string>
+    <string name="menu_ask_ente">Ente zu diesem Song fragen</string>
+    <string name="ask_title">Ente: %1$s</string>
+    <string name="ask_default">Wer macht das und was ist ähnlich?</string>
+    <string name="ask_send">Fragen</string>
+    <string name="ask_working">Die Ente überlegt …</string>
 </resources>

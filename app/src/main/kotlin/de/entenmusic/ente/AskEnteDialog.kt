@@ -1,0 +1,102 @@
+/*
+ * EntenMusic
+ * Copyright (C) 2026 EntenMusic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.entenmusic.ente
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import de.entenmusic.R
+import de.entenmusic.ai.AiTask
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import org.koin.compose.koinInject
+
+/** A question to the Ente about one song, for example who made it and what is like it. */
+@Composable
+fun AskEnteDialog(title: String, artists: String, onDismiss: () -> Unit) {
+    val model = koinInject<EnteLanguageModel>()
+    val scope = rememberCoroutineScope()
+    var question by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf(false) }
+    val defaultQuestion = stringResource(R.string.ask_default)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ask_title, title)) },
+        text = {
+            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = question,
+                    onValueChange = { question = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(defaultQuestion) },
+                )
+                if (working) Text(stringResource(R.string.ask_working))
+                answer?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !working,
+                onClick = {
+                    working = true
+                    scope.launch {
+                        val asked = question.ifBlank { defaultQuestion }.take(MAX_QUESTION)
+                        answer = try {
+                            withTimeout(ASK_TIMEOUT_MS) {
+                                model.generate(
+                                    "Der Song ist \"$title\" von $artists. Antworte auf Deutsch, kurz und sachlich, " +
+                                        "erfinde nichts und sage, wenn du etwas nicht weißt. Frage: $asked",
+                                    AiTask.SHORT_SUMMARY,
+                                )
+                            } ?: "Keine Antwort."
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            "Die Ente konnte nicht antworten: " + (e.message ?: e.javaClass.simpleName)
+                        }
+                        working = false
+                    }
+                },
+            ) { Text(stringResource(R.string.ask_send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cast_close)) } },
+    )
+}
+
+private const val MAX_QUESTION = 400
+private const val ASK_TIMEOUT_MS = 30_000L
