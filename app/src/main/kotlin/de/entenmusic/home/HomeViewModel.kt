@@ -422,8 +422,26 @@ class HomeViewModel(
         null
     }
 
+    /** The first rows of the home page and up to two more parts of it, each part asked once. */
+    private suspend fun homeSections(): List<me.knighthat.kreate3.provider.youtube.YouTubeSection> {
+        var page = youTube.home()
+        val all = page.items.toMutableList()
+        repeat(MORE_PARTS) {
+            val next = page.continuation ?: return all
+            page = try {
+                youTube.home(next)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return all
+            }
+            all += page.items
+        }
+        return all
+    }
+
     private suspend fun rows(): List<HomeRow> =
-        youTube.home().items
+        homeSections()
             .mapNotNull { section ->
                 val title = section.title?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val cards = section.items.mapNotNull { it.toCard() }.take(MAX_CARDS)
@@ -474,6 +492,7 @@ class HomeViewModel(
         const val CHART_SIZE = 20
         const val MAX_ROWS = 8
         const val MAX_NEW = 25
+        const val MORE_PARTS = 2
         const val SOURCE_LIMIT_MS = 30_000L
         const val SHOW_LIMIT_MS = 18_000L
 

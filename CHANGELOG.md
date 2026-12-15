@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- Startseite: die Startseite von YouTube Music lädt bis zu zwei weitere Teile nach (mehr Reihen, zum Beispiel Zurzeit angesagt).
 - Design-Auswahl (inklusive Nacht-Neon) jetzt auch in Einstellungen, Aussehen; Startseite: Angesagte Songs aus der ersten Chart-Playlist, Neue Alben mit Ersatzanzeige und Log der Seitenelemente.
 - Startseite: Neue Alben und Angesagte Songs fehlten, weil ihre Anfragen hinter den vielen Suchen der Saison-Reihen warteten und in die Zeitgrenze liefen. Sie starten jetzt zuerst, die Zeitgrenze je Quelle ist 30 s, bis zu 10 gleichzeitige Anfragen je Server. Keine Endlosabfrage: jede Quelle läuft genau einmal pro Laden.
 - Chromecast: das Cover (bei YouTube-Songs das Bild des Videos) und der Albumname gehen jetzt mit an den Fernseher.
