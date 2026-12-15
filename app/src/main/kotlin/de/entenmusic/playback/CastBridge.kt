@@ -147,7 +147,14 @@ internal class CastBridge(
             val meta = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
                 putString(MediaMetadata.KEY_TITLE, item.mediaMetadata.title?.toString().orEmpty())
                 putString(MediaMetadata.KEY_ARTIST, item.mediaMetadata.artist?.toString().orEmpty())
-                item.mediaMetadata.artworkUri?.let { addImage(WebImage(it)) }
+                // The TV can only load a cover from the internet, so a local address never goes
+                // there; a YouTube song then shows the picture YouTube keeps for its video
+                val art = item.mediaMetadata.artworkUri?.takeIf { it.scheme == "https" || it.scheme == "http" }
+                    ?: id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
+                        ?.let { android.net.Uri.parse("https://i.ytimg.com/vi/$it/hqdefault.jpg") }
+                art?.let { addImage(WebImage(it)) }
+                item.mediaMetadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
+                    ?.let { putString(MediaMetadata.KEY_ALBUM_TITLE, it) }
             }
             val info = MediaInfo.Builder(stream.url)
                 .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)

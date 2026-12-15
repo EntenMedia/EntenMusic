@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- Chromecast: das Cover (bei YouTube-Songs das Bild des Videos) und der Albumname gehen jetzt mit an den Fernseher.
 - Neues Design "Nacht-Neon" (Profil, Design): fast schwarz mit einer neongrünen Akzentfarbe; die Auswahl setzt auch die Schrift Space Grotesk und die Balken als Fortschrittsanzeige im Player.
 - ListenBrainz: im Bereich der Ente Top-Künstler, -Songs und -Alben (Woche, Monat, Jahr, gesamt) und "Zuletzt gehört"; Antippen sucht und spielt den Eintrag. Der Benutzername kommt vom Token aus den Einstellungen. Empfehlungen fehlen (ListenBrainz liefert dort nur IDs).
 - Energie: Bibliothek und Verlauf lesen die Datenbank nur noch, solange die App sichtbar ist (vorher auch im Hintergrund alle 2 bis 2,5 s); die Wellenform wird bei ausgeschaltetem Bildschirm nicht mehr aufgezeichnet; HTTP/2-Pings der Verbindungen alle 45 s statt 15 s.
