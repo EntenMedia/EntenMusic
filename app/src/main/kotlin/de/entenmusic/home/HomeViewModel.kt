@@ -376,9 +376,10 @@ class HomeViewModel(
 
     /** The new albums of the week for the country, from YouTube Music's page of new releases. */
     private suspend fun newAlbums(): HomeRow? = try {
-        val cards = youTube.newReleases()
-            .flatMap { it.items }
-            .filterIsInstance<YouTubeItem.AlbumItem>()
+        val items = youTube.newReleases().flatMap { it.items }
+        de.entenmusic.debuglog.DebugLog.i("Home", "new releases items: " + items.groupingBy { it::class.simpleName }.eachCount()) // DEBUGLOG-TEMP
+        // Albums first; when the page shows its releases as something else, those are shown as they are
+        val cards = (items.filterIsInstance<YouTubeItem.AlbumItem>().ifEmpty { items.filter { it !is YouTubeItem.ArtistItem } })
             .mapNotNull { it.toCard() }
             .distinctBy { it.key }
             .take(MAX_NEW)
@@ -397,6 +398,19 @@ class HomeViewModel(
         val songs = items.filterIsInstance<YouTubeItem.SongItem>().mapNotNull { it.toCard() }.distinctBy { it.key }.take(MAX_NEW)
         if (songs.isNotEmpty()) HomeRow("Angesagte Songs", songs)
         else {
+            // The charts page names its charts as playlists: the songs of the first one are the songs of the moment
+            val chart = items.filterIsInstance<YouTubeItem.PlaylistItem>().firstNotNullOfOrNull { it.playlist.remoteId }
+            val fromChart = chart?.let {
+                try {
+                    youTube.playlistPage(it)?.entries.orEmpty()
+                        .mapNotNull { e -> YouTubeItem.SongItem(e.song).toCard() }.take(MAX_NEW)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }.orEmpty()
+            if (fromChart.isNotEmpty()) return HomeRow("Angesagte Songs", fromChart)
             // The page shows its charts as lists to open, not as songs
             val lists = items.mapNotNull { it.toCard() }.distinctBy { it.key }.take(MAX_NEW)
             if (lists.isEmpty()) null else HomeRow("Charts", lists)

@@ -987,6 +987,8 @@ private fun AppearanceBlock() {
     val contrast by settings.contrast.collectAsState()
     val iconOnly by settings.iconOnly.collectAsState()
 
+    Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.bodyMedium)
+    de.entenmusic.ui.ThemePicker()
     Text(stringResource(R.string.appearance_font), style = MaterialTheme.typography.bodyMedium)
     FontChoices(selected = font.name, includeApp = false) { settings.setFont(de.entenmusic.ui.AppFont.fromName(it)) }
     Text(stringResource(R.string.appearance_font_note), style = MaterialTheme.typography.bodySmall)
