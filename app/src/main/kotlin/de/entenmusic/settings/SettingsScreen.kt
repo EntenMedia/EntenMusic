@@ -153,6 +153,7 @@ fun SettingsScreen(
                     Entry(R.string.alarm_title, PlayerIcons.Alarm, onOpenAlarm)
                     KeepQueueRow()
                     PictureInPictureRow()
+                    FadeRow()
                 }
                 Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
                     LyricsSettingsBlock()
@@ -1075,6 +1076,25 @@ private fun FontRow(name: String, family: androidx.compose.ui.text.font.FontFami
                 style = MaterialTheme.typography.titleMedium,
                 color = if (chosen) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
             )
+        }
+    }
+}
+
+/** The fade between songs, set here as well as in the sound dialog of the small player. */
+@Composable
+private fun FadeRow() {
+    val settings = koinInject<de.entenmusic.audio.AudioSettings>()
+    val state by settings.state.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.sound_fade), style = MaterialTheme.typography.bodyMedium)
+    androidx.compose.foundation.layout.Row {
+        de.entenmusic.audio.SongFade.CHOICES.forEach { seconds ->
+            androidx.compose.material3.TextButton(onClick = { settings.setFadeSeconds(seconds) }) {
+                Text(
+                    if (seconds == 0) stringResource(R.string.sound_fade_off) else "$seconds s",
+                    color = if (seconds == state.fadeSeconds) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

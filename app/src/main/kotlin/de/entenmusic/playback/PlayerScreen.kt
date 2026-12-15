@@ -312,7 +312,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}) {
                     maxLines = 2,
                 )
                 Text(
-                    text = if (error != null) stringResource(R.string.player_error, error)
+                    text = if (error != null) playerErrorText(error)
                     else state.artist.orEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium,

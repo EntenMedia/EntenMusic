@@ -58,7 +58,7 @@ class OpenWith(
     }
 
     /** Opens the YouTube Music link in [text], for example from the clipboard. Whether it was one. */
-    suspend fun openText(text: String?): Boolean = openLink(MusicLinks.parse(text?.trim()))
+    suspend fun openText(text: String?): Boolean = openLink(MusicLinks.parseShared(text))
 
     private suspend fun openLink(link: MusicLink?): Boolean {
         when (link) {

@@ -308,7 +308,7 @@ class MainActivity : ComponentActivity() {
                 val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
                 val wideNav = de.entenmusic.ui.rememberIsWide()
                 val showTabs = !classicNav && !wideNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
-                    screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH)
+                    screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH || screen == Screen.PLAYLISTS)
                 Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                 Box(
@@ -427,12 +427,12 @@ class MainActivity : ComponentActivity() {
                             label = { androidx.compose.material3.Text(stringResource(R.string.tab_home)) },
                         )
                         NavigationBarItem(
-                            selected = screen == Screen.LIBRARY_SEARCH, onClick = { go(Screen.LIBRARY_SEARCH) },
-                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Search, null) },
-                            label = { androidx.compose.material3.Text(stringResource(R.string.tab_search)) },
+                            selected = screen == Screen.PLAYLISTS, onClick = { go(Screen.PLAYLISTS) },
+                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.PlaylistAdd, null) },
+                            label = { androidx.compose.material3.Text(stringResource(R.string.tab_playlists)) },
                         )
                         NavigationBarItem(
-                            selected = screen == Screen.LIBRARY_HUB, onClick = { go(Screen.LIBRARY_HUB) },
+                            selected = screen == Screen.LIBRARY_HUB || screen == Screen.LIBRARY_SEARCH, onClick = { go(Screen.LIBRARY_HUB) },
                             icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Queue, null) },
                             label = { androidx.compose.material3.Text(stringResource(R.string.library_search_title)) },
                         )

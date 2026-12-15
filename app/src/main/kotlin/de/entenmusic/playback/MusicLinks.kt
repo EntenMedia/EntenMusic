@@ -40,6 +40,30 @@ object MusicLinks {
     private val ALBUM_ID = Regex("MPREb_[A-Za-z0-9_-]{4,40}")
     private const val HOST = "music.youtube.com"
 
+    private val URL_IN_TEXT = Regex("https?://\\S+")
+    private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com")
+
+    /**
+     * For a link the person pasted: the first address in the text, also from youtube.com and youtu.be, which
+     * a shared link often is. The links that other apps hand to the app go through [parse] only.
+     */
+    fun parseShared(text: String?): MusicLink? {
+        val found = URL_IN_TEXT.find(text.orEmpty())?.value?.trimEnd('.', ',', ')') ?: return null
+        val uri = try {
+            URI(found)
+        } catch (_: Exception) {
+            return null
+        }
+        val host = uri.host ?: return null
+        val rebuilt = when {
+            host == "youtu.be" -> uri.path.orEmpty().trim('/').takeIf { SONG_ID.matches(it) }
+                ?.let { "https://$HOST/watch?v=$it" }
+            host in YOUTUBE_HOSTS -> "https://$HOST${uri.rawPath.orEmpty()}" + (uri.rawQuery?.let { "?$it" } ?: "")
+            else -> null
+        } ?: return null
+        return parse(rebuilt)
+    }
+
     fun parse(address: String?): MusicLink? {
         if (address == null || address.length > 2000) return null
         val uri = try {

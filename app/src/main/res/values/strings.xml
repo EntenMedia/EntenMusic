@@ -28,6 +28,7 @@
     <string name="player_pause">Pause</string>
     <string name="player_previous">Zurück</string>
     <string name="player_next">Weiter</string>
+    <string name="player_offline">Keine Verbindung zum Internet. Offline-Modus einschalten oder Downloads spielen.</string>
     <string name="player_error">Wiedergabe fehlgeschlagen (%1$s)</string>
     <string name="action_delete">Löschen</string>
     <string name="action_create">Erstellen</string>
@@ -477,6 +478,8 @@
     <string name="hub_playlists">Playlists</string>
     <string name="tab_home">Start</string>
     <string name="tab_search">Suche</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="hub_search">Bibliothek durchsuchen</string>
     <string name="nav_classic">Alte Knopfreihe auf der Startseite statt der Leiste unten (falls dir etwas fehlt)</string>
     <string name="library_search_title">Bibliothek</string>
     <string name="library_empty">Deine Bibliothek ist noch leer. Songs kommen hinein, wenn du sie hörst, in eine Playlist legst oder als Favorit markierst.</string>
@@ -827,7 +830,7 @@
     <string name="ask_send">Fragen</string>
     <string name="ask_working">Die Ente überlegt …</string>
     <string name="clipboard_link">Link aus der Zwischenablage öffnen</string>
-    <string name="clipboard_link_none">In der Zwischenablage ist kein Link von music.youtube.com</string>
+    <string name="clipboard_link_none">In der Zwischenablage ist kein YouTube-Link zu einem Song, Album oder einer Playlist</string>
     <string name="lb_title">ListenBrainz</string>
     <string name="lb_artists">Künstler</string>
     <string name="lb_songs">Songs</string>

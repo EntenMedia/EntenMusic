@@ -116,6 +116,19 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
                     Icon(PlayerIcons.Settings, stringResource(R.string.settings_title))
                 }
             }
+            // The search is the first thing in the library; a tap opens the library search
+            Surface(
+                onClick = { onOpen(Screen.LIBRARY_SEARCH) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(PlayerIcons.Search, null, Modifier.size(20.dp))
+                    Spacer(Modifier.size(10.dp))
+                    Text(stringResource(R.string.hub_search), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             groups.forEach { group ->
                 Spacer(Modifier.height(8.dp))
                 Text(
