@@ -44,7 +44,7 @@ import de.entenmusic.R
 import de.entenmusic.Screen
 import de.entenmusic.playback.PlayerIcons
 
-private class Tile(val label: Int, val icon: ImageVector, val target: Screen, val count: Int? = null)
+private class Tile(val label: Int, val icon: ImageVector, val target: Screen, val count: Int? = null, val albums: Boolean = false)
 
 private class TileGroup(val title: Int, val tiles: List<Tile>)
 
@@ -68,7 +68,7 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
             R.string.hub_mine,
             listOf(
                 Tile(R.string.hub_songs, PlayerIcons.Queue, Screen.LIBRARY_SEARCH),
-                Tile(R.string.hub_albums, PlayerIcons.Album, Screen.LIBRARY_SEARCH, albums),
+                Tile(R.string.hub_albums, PlayerIcons.Album, Screen.LIBRARY_SEARCH, albums, albums = true),
                 Tile(R.string.hub_artists, PlayerIcons.Similar, Screen.LIBRARY_SEARCH, artists),
                 Tile(R.string.hub_playlists, PlayerIcons.PlaylistAdd, Screen.PLAYLISTS, playlists),
             ),
@@ -143,7 +143,10 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { tile ->
                             Surface(
-                                onClick = { onOpen(tile.target) },
+                                onClick = {
+                                    LibraryEntry.albums = tile.albums
+                                    onOpen(tile.target)
+                                },
                                 modifier = Modifier.weight(1f),
                                 shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceVariant,

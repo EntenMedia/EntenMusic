@@ -67,6 +67,14 @@ import org.koin.compose.koinInject
  * list follows the database, songs added or played elsewhere show up within seconds.
  */
 @OptIn(ExperimentalFoundationApi::class)
+/** Lets the library hub open the library already grouped by album; read once when the screen opens. */
+internal object LibraryEntry {
+    @Volatile
+    var albums = false
+
+    fun takeAlbums(): Boolean = albums.also { albums = false }
+}
+
 @Composable
 fun LibraryScreen(onBack: () -> Unit) {
     val songs = koinInject<UserSongRepository>()
@@ -76,7 +84,7 @@ fun LibraryScreen(onBack: () -> Unit) {
     var hits by remember { mutableStateOf<List<UserSongView>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
-    var albumsView by remember { mutableStateOf(false) }
+    var albumsView by remember { mutableStateOf(LibraryEntry.takeAlbums()) }
     val navigator = koinInject<RemoteNavigator>()
 
     // Reads again and again while the screen is open: the database has no way to tell this screen
