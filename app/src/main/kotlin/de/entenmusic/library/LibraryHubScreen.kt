@@ -88,7 +88,10 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
                 Tile(R.string.device_title, PlayerIcons.Album, Screen.DEVICE_MUSIC),
             ),
         ),
-        TileGroup(R.string.hub_auto, listOf(Tile(R.string.smart_title, PlayerIcons.Similar, Screen.SMART))),
+        TileGroup(R.string.hub_auto, listOf(
+                Tile(R.string.smart_title, PlayerIcons.Similar, Screen.SMART),
+                Tile(R.string.alarm_title, PlayerIcons.Alarm, Screen.ALARM),
+            )),
         TileGroup(
             R.string.hub_discover,
             listOf(

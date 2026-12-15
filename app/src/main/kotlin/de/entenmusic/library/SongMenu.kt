@@ -280,11 +280,11 @@ fun SongMenuSheet(
             if (song.id in downloadState.downloaded) {
                 MenuRow(PlayerIcons.Export, R.string.menu_export) { exporter.launch(song.title.take(60)) }
             }
-            MenuRow(PlayerIcons.ThumbUp, if (song.id in likedIds) R.string.menu_unlike else R.string.menu_like) {
+            MenuRow(if (song.id in likedIds) PlayerIcons.ThumbUp else PlayerIcons.ThumbUpOutline, if (song.id in likedIds) R.string.menu_unlike else R.string.menu_like) {
                 likedStore.toggle(song.id)
                 onDismiss()
             }
-            MenuRow(PlayerIcons.ThumbDown, if (disliked) R.string.menu_undislike else R.string.menu_dislike) {
+            MenuRow(if (disliked) PlayerIcons.ThumbDown else PlayerIcons.ThumbDownOutline, if (disliked) R.string.menu_undislike else R.string.menu_dislike) {
                 dislikeWithGrace(context, player, favorites, song.id, disliked)
                 onDismiss()
             }
