@@ -357,6 +357,7 @@
     <string name="theme_dark">Ente dunkel</string>
     <string name="theme_oled">OLED schwarz</string>
     <string name="theme_light">Hell</string>
+    <string name="theme_neon">Nacht-Neon</string>
     <string name="theme_note">Das Theme gilt für das aktive Profil. Das Hell-Theme ist eine Ergänzung, das Maskottchen fehlt noch.</string>
     <string name="widget_description">Zeigt den laufenden Song mit Zurück, Pause und Weiter</string>
     <string name="widget_idle">EntenMusic</string>

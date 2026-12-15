@@ -25,7 +25,10 @@ enum class ThemeChoice(val isLight: Boolean) {
     /** Black background, which switches the pixels off on an OLED screen. */
     OLED(false),
 
-    LIGHT(true);
+    LIGHT(true),
+
+    /** Almost black with one neon green accent; the player gets bars as progress and a plain background. */
+    NEON(false);
 
     companion object {
         val DEFAULT = DARK

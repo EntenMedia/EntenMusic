@@ -66,6 +66,8 @@ fun ProfilesScreen(onBack: () -> Unit, viewModel: ProfilesViewModel = koinViewMo
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val theme by themes.choice.collectAsStateWithLifecycle(ThemeChoice.DEFAULT)
+    val appearance = org.koin.compose.koinInject<de.entenmusic.ui.AppearanceSettings>()
+    val playerStyle = org.koin.compose.koinInject<de.entenmusic.playback.PlayerStyleSettings>()
     var dialog by remember { mutableStateOf<Dialog?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -111,10 +113,20 @@ fun ProfilesScreen(onBack: () -> Unit, viewModel: ProfilesViewModel = koinViewMo
                                 ThemeChoice.DARK -> R.string.theme_dark
                                 ThemeChoice.OLED -> R.string.theme_oled
                                 ThemeChoice.LIGHT -> R.string.theme_light
+                                ThemeChoice.NEON -> R.string.theme_neon
                             }
                         )
                         if (choice == theme) Button(onClick = {}) { Text(label) }
-                        else OutlinedButton(onClick = { themes.set(choice) }) { Text(label) }
+                        else OutlinedButton(onClick = {
+                            themes.set(choice)
+                            // Nacht-Neon is a whole look: its typeface and the player's bars come with it
+                            if (choice == ThemeChoice.NEON) {
+                                appearance.setFont(de.entenmusic.ui.AppFont.SPACE_GROTESK)
+                                playerStyle.update {
+                                    it.copy(progress = de.entenmusic.playback.ProgressStyle.BARS, blurredBackground = false)
+                                }
+                            }
+                        }) { Text(label) }
                     }
                 }
             }

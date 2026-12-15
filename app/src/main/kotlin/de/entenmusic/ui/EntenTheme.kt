@@ -59,6 +59,23 @@ private val EntenOledColors = EntenDarkColors.copy(
     surfaceVariant = Color(0xFF16161A),
 )
 
+private val EntenNeonColors = darkColorScheme(
+    primary = Color(0xFFC6FF3D),
+    onPrimary = Color(0xFF0B0D10),
+    secondary = Color(0xFFC6FF3D),
+    onSecondary = Color(0xFF0B0D10),
+    tertiary = Color(0xFF7DF9FF),
+    onTertiary = Color(0xFF00282B),
+    background = Color(0xFF0B0D10),
+    onBackground = Color(0xFFF2F5F7),
+    surface = Color(0xFF161A20),
+    onSurface = Color(0xFFF2F5F7),
+    surfaceVariant = Color(0xFF1F252D),
+    onSurfaceVariant = Color(0xFF8C98A4),
+    outline = Color(0xFF2A313A),
+    error = EntenColors.Error,
+)
+
 private val EntenLightColors = lightColorScheme(
     primary = Color(0xFF1F5FD0),
     onPrimary = Color(0xFFFFFFFF),
@@ -86,6 +103,7 @@ fun EntenTheme(
     val colors = when (choice) {
         ThemeChoice.DARK -> EntenDarkColors
         ThemeChoice.OLED -> EntenOledColors
+        ThemeChoice.NEON -> EntenNeonColors
         ThemeChoice.LIGHT -> EntenLightColors
     }.withContrast(contrast, choice.isLight)
     val typography = if (font == AppFont.SYSTEM) Typography() else Typography().withFont(font.family)
