@@ -616,6 +616,7 @@ private fun ScrobbleSettingsBlock() {
     var token by remember { mutableStateOf(stored) }
     // The saved token arrives when the profile's file is read, after the first frame
     androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
+    var saved by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -671,14 +672,23 @@ private fun DiscordSettingsBlock() {
     }
     androidx.compose.material3.OutlinedTextField(
         value = token,
-        onValueChange = {
-            token = it
-            me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.update(it.trim())
-        },
+        onValueChange = { token = it },
         label = { Text(stringResource(R.string.discord_token)) },
         singleLine = true,
         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
     )
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.Button(onClick = {
+            me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.update(token.trim().trim('"'))
+            saved = true
+        }) { Text(stringResource(R.string.discord_save)) }
+        androidx.compose.material3.OutlinedButton(onClick = {
+            me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.update(token.trim().trim('"'))
+            saved = true
+            de.entenmusic.discord.DiscordPresence.test()
+        }) { Text(stringResource(R.string.discord_test)) }
+    }
+    if (saved) Text(stringResource(R.string.discord_saved), style = MaterialTheme.typography.bodySmall)
     Text(
         stringResource(R.string.discord_status, discordStatus.ifBlank { "Noch nichts gespielt oder aus" }),
         style = MaterialTheme.typography.bodySmall,

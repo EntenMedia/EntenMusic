@@ -468,6 +468,9 @@
     <string name="hub_away">UNTERWEGS</string>
     <string name="hub_auto">AUTOMATISCH</string>
     <string name="hub_discover">ENTDECKEN</string>
+    <string name="discord_save">Token speichern</string>
+    <string name="discord_test">Verbindung testen</string>
+    <string name="discord_saved">Token gespeichert.</string>
     <string name="hub_songs">Songs</string>
     <string name="hub_albums">Alben</string>
     <string name="hub_artists">Künstler</string>

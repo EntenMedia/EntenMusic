@@ -92,6 +92,20 @@ object DiscordPresence {
         activity = null
     }
 
+    /** Signs in once with the saved token to see whether Discord accepts it; the result lands in [status]. */
+    @Synchronized
+    fun test() {
+        stop()
+        if (Secrets.DISCORD_TOKEN.value.isBlank()) {
+            _status.value = "Kein Token gespeichert"
+            return
+        }
+        testing = true
+        connect()
+    }
+
+    private var testing = false
+
     private fun enabled() = Preferences.DISCORD_PRESENCE.value && Secrets.DISCORD_TOKEN.value.isNotBlank()
 
     private fun connectOrPush() {
@@ -151,11 +165,25 @@ object DiscordPresence {
             // Dispatch: READY after a good sign-in
             0 -> if (message.optString("t") == "READY") {
                 ready = true
-                _status.value = "Verbunden"
+                if (testing) {
+                    testing = false
+                    _status.value = "Test bestanden: Discord hat den Token angenommen"
+                    // Without the switch on, the test connection does not stay open
+                    if (!Preferences.DISCORD_PRESENCE.value) {
+                        socket?.close(1000, null)
+                        socket = null
+                        ready = false
+                        beat?.cancel()
+                        return
+                    }
+                } else {
+                    _status.value = "Verbunden"
+                }
                 push()
             }
             // Invalid session: the token was refused
             9 -> {
+                testing = false
                 _status.value = "Discord hat die Anmeldung abgelehnt (Token falsch?)"
                 socket?.close(1000, null)
                 socket = null
@@ -170,7 +198,7 @@ object DiscordPresence {
         .put(
             "d",
             JSONObject()
-                .put("token", Secrets.DISCORD_TOKEN.value.trim())
+                .put("token", Secrets.DISCORD_TOKEN.value.trim().trim('"'))
                 .put("capabilities", 0)
                 .put(
                     "properties",
@@ -195,7 +223,8 @@ object DiscordPresence {
         socket = null
         ready = false
         beat?.cancel()
-        _status.value = why
+        testing = false
+        _status.value = if (why.contains("4004")) "Discord hat den Token abgelehnt (4004). Bitte den Token neu kopieren." else why
         // A song still shown is sent again after the connection is back
         if (enabled() && activity != null) {
             retry = scope.launch {
