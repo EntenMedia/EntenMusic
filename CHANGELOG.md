@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- Startseite: Neue Alben und Angesagte Songs fehlten, weil ihre Anfragen hinter den vielen Suchen der Saison-Reihen warteten und in die Zeitgrenze liefen. Sie starten jetzt zuerst, die Zeitgrenze je Quelle ist 30 s, bis zu 10 gleichzeitige Anfragen je Server. Keine Endlosabfrage: jede Quelle läuft genau einmal pro Laden.
 - Chromecast: das Cover (bei YouTube-Songs das Bild des Videos) und der Albumname gehen jetzt mit an den Fernseher.
 - Neues Design "Nacht-Neon" (Profil, Design): fast schwarz mit einer neongrünen Akzentfarbe; die Auswahl setzt auch die Schrift Space Grotesk und die Balken als Fortschrittsanzeige im Player.
 - ListenBrainz: im Bereich der Ente Top-Künstler, -Songs und -Alben (Woche, Monat, Jahr, gesamt) und "Zuletzt gehört"; Antippen sucht und spielt den Eintrag. Der Benutzername kommt vom Token aus den Einstellungen. Empfehlungen fehlen (ListenBrainz liefert dort nur IDs).

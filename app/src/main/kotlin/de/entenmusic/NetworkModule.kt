@@ -49,6 +49,8 @@ private const val PING_INTERVAL_SECONDS = 45L
 val networkModule = module {
     single {
         OkHttpClient.Builder()
+            // The home page asks several things of the same host at once, five at a time held some back
+            .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 10 })
             .connectTimeout(
                 AppRestart.readOnce(Preferences.NETWORK_CONNECT_TIMEOUT).toLong(),
                 TimeUnit.SECONDS

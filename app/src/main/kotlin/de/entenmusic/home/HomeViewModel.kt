@@ -130,6 +130,15 @@ class HomeViewModel(
             try {
                 coroutineScope {
                     val jobs = listOf(
+                        // The two short pages go first: the many searches of the season would hold them back
+                        launch {
+                            val row = limited("newAlbums") { newAlbums() }
+                            if (row != null) _state.value = _state.value.copy(newAlbums = row)
+                        },
+                        launch {
+                            val row = limited("trending") { trending() }
+                            if (row != null) _state.value = _state.value.copy(trending = clean(row))
+                        },
                         launch {
                             val row = limited("seasonal") { seasonal() }
                             if (row != null) _state.value = _state.value.copy(seasonal = row)
@@ -138,14 +147,6 @@ class HomeViewModel(
                             val list = limited("home") { rows() }
                             de.entenmusic.debuglog.DebugLog.i("Home", "home rows: ${list?.size} after ${took()}") // DEBUGLOG-TEMP
                             if (list != null) _state.value = _state.value.copy(rows = list.map { clean(it) })
-                        },
-                        launch {
-                            val row = limited("newAlbums") { newAlbums() }
-                            if (row != null) _state.value = _state.value.copy(newAlbums = row)
-                        },
-                        launch {
-                            val row = limited("trending") { trending() }
-                            if (row != null) _state.value = _state.value.copy(trending = clean(row))
                         },
                     )
                     jobs.forEach { it.join() }
@@ -384,7 +385,8 @@ class HomeViewModel(
         if (cards.isEmpty()) null else HomeRow("Neue Alben", cards)
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        de.entenmusic.debuglog.DebugLog.i("Home", "newAlbums failed: ${e.javaClass.simpleName} ${e.message}") // DEBUGLOG-TEMP
         null
     }
 
@@ -401,7 +403,8 @@ class HomeViewModel(
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        de.entenmusic.debuglog.DebugLog.i("Home", "trending failed: ${e.javaClass.simpleName} ${e.message}") // DEBUGLOG-TEMP
         null
     }
 
@@ -457,7 +460,7 @@ class HomeViewModel(
         const val CHART_SIZE = 20
         const val MAX_ROWS = 8
         const val MAX_NEW = 25
-        const val SOURCE_LIMIT_MS = 15_000L
+        const val SOURCE_LIMIT_MS = 30_000L
         const val SHOW_LIMIT_MS = 18_000L
 
         /** Styles that come from another country by nature, their playlists are not pushed back. */
