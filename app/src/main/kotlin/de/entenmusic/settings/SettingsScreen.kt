@@ -231,6 +231,7 @@ fun SettingsScreen(
             Category(R.string.cat_app, PlayerIcons.Settings) {
                 Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
                 Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
+                Group(R.string.about_title, PlayerIcons.Info) { AboutBlock() }
             }
         }
     }
@@ -1096,5 +1097,23 @@ private fun FadeRow() {
                 )
             }
         }
+    }
+}
+
+/** What the app is, that it builds on Kreate, and where to support the people behind Kreate. */
+@Composable
+private fun AboutBlock() {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    Text(stringResource(R.string.about_text), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.about_kreate), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.about_thanks), style = MaterialTheme.typography.bodyMedium)
+    OutlinedButton(onClick = { links.openUri("https://github.com/knighthat/kreate") }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.about_kreate_link))
+    }
+    OutlinedButton(onClick = { links.openUri("https://liberapay.com/knighthat") }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.about_donate_liberapay))
+    }
+    OutlinedButton(onClick = { links.openUri("https://patreon.com/knighthat") }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.about_donate_patreon))
     }
 }

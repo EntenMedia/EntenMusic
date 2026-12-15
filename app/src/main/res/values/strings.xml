@@ -472,6 +472,13 @@
     <string name="discord_save">Token speichern</string>
     <string name="discord_test">Verbindung testen</string>
     <string name="discord_saved">Token gespeichert.</string>
+    <string name="about_title">Über EntenMusic</string>
+    <string name="about_text">EntenMusic ist eine freie Musik-App für Android mit YouTube Music als Quelle, eigener Bibliothek, Downloads, Songtexten, Chromecast und der KI-Ente, die Playlists und Empfehlungen aus deinem Hörverhalten macht. Die App ist ein privates Projekt und nicht mit YouTube oder Google verbunden.</string>
+    <string name="about_kreate">EntenMusic baut auf Kreate auf und benutzt Teile des Kreate-Codes (Lizenz GPL-3.0 oder neuer). Ohne diese Arbeit gäbe es EntenMusic nicht.</string>
+    <string name="about_thanks">Vielen Dank an die Macher von Kreate für ihre Arbeit und dafür, dass sie sie offen teilen. Wenn du jemanden unterstützen möchtest, unterstütze bitte die Macher von Kreate.</string>
+    <string name="about_kreate_link">Kreate auf GitHub</string>
+    <string name="about_donate_liberapay">Kreate unterstützen: Liberapay</string>
+    <string name="about_donate_patreon">Kreate unterstützen: Patreon</string>
     <string name="hub_songs">Songs</string>
     <string name="hub_albums">Alben</string>
     <string name="hub_artists">Künstler</string>
