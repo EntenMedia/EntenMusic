@@ -86,6 +86,7 @@ import de.entenmusic.ui.ThemeChoice
 import de.entenmusic.ui.ProfileScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.SystemBarStyle
@@ -420,22 +421,22 @@ class MainActivity : ComponentActivity() {
                     // The four fixed areas: a tap on one replaces the screen, so back leaves the app from here
                     val go = { target: Screen -> if (screen != target) { stack.popTo(Screen.HOME); if (target != Screen.HOME) stack.push(target) } }
                     androidx.compose.material3.NavigationBar {
-                        androidx.compose.material3.NavigationBarItem(
+                        NavigationBarItem(
                             selected = screen == Screen.HOME, onClick = { go(Screen.HOME) },
                             icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Home, null) },
                             label = { androidx.compose.material3.Text(stringResource(R.string.tab_home)) },
                         )
-                        androidx.compose.material3.NavigationBarItem(
+                        NavigationBarItem(
                             selected = screen == Screen.LIBRARY_SEARCH, onClick = { go(Screen.LIBRARY_SEARCH) },
                             icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Search, null) },
                             label = { androidx.compose.material3.Text(stringResource(R.string.tab_search)) },
                         )
-                        androidx.compose.material3.NavigationBarItem(
+                        NavigationBarItem(
                             selected = screen == Screen.LIBRARY_HUB, onClick = { go(Screen.LIBRARY_HUB) },
                             icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Queue, null) },
                             label = { androidx.compose.material3.Text(stringResource(R.string.library_search_title)) },
                         )
-                        androidx.compose.material3.NavigationBarItem(
+                        NavigationBarItem(
                             selected = screen == Screen.ENTE, onClick = { go(Screen.ENTE) },
                             icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Similar, null) },
                             label = { androidx.compose.material3.Text(stringResource(R.string.ente_title)) },
