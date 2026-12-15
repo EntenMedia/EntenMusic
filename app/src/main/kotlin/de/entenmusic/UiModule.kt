@@ -94,6 +94,7 @@ val uiModule = module {
 
     single { AudioSettings(androidContext()) }
     single { de.entenmusic.scrobble.ListenBrainzScrobbler(androidContext(), get(), get(), get()) }
+    single { de.entenmusic.scrobble.ListenBrainzStats(get(), get()) }
     single { PlayRecorder(get(), get(), get(), get<de.entenmusic.scrobble.ListenBrainzScrobbler>()) }
     single {
         BrowseLibrary(

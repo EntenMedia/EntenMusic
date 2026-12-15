@@ -1,6 +1,7 @@
 # Changelog
 
 ## 15.12.2026
+- ListenBrainz: im Bereich der Ente Top-Künstler, -Songs und -Alben (Woche, Monat, Jahr, gesamt) und "Zuletzt gehört"; Antippen sucht und spielt den Eintrag. Der Benutzername kommt vom Token aus den Einstellungen. Empfehlungen fehlen (ListenBrainz liefert dort nur IDs).
 - Energie: Bibliothek und Verlauf lesen die Datenbank nur noch, solange die App sichtbar ist (vorher auch im Hintergrund alle 2 bis 2,5 s); die Wellenform wird bei ausgeschaltetem Bildschirm nicht mehr aufgezeichnet; HTTP/2-Pings der Verbindungen alle 45 s statt 15 s.
 - Startseite: gesperrte Songs (Daumen runter) fehlen in den Reihen und bei Angesagte Songs. Knopf "Link aus der Zwischenablage öffnen" (YouTube-Music-Link kopieren, in der App öffnen), weil Chrome die App nicht von selbst anbietet.
 - Startseite: Neue Alben, Angesagte Songs und die Startseite von YouTube Music laden unabhängig voneinander mit eigener Zeitgrenze (15 s); das "Lade Empfehlungen" endet spätestens nach 18 s. Zeiten und Fehler stehen im Debug-Log (Tag "Home").

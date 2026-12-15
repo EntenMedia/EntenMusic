@@ -812,4 +812,15 @@
     <string name="ask_working">Die Ente überlegt …</string>
     <string name="clipboard_link">Link aus der Zwischenablage öffnen</string>
     <string name="clipboard_link_none">In der Zwischenablage ist kein Link von music.youtube.com</string>
+    <string name="lb_title">ListenBrainz</string>
+    <string name="lb_artists">Künstler</string>
+    <string name="lb_songs">Songs</string>
+    <string name="lb_albums">Alben</string>
+    <string name="lb_recent">Zuletzt gehört</string>
+    <string name="lb_week">Woche</string>
+    <string name="lb_month">Monat</string>
+    <string name="lb_year">Jahr</string>
+    <string name="lb_all">Gesamt</string>
+    <string name="lb_empty">Noch keine Daten. ListenBrainz berechnet die Statistik erst nach einiger Zeit.</string>
+    <string name="lb_times">%1$d Mal</string>
 </resources>

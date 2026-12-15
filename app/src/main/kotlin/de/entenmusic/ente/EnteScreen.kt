@@ -126,6 +126,7 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
                 }
             }
             item { Text(stringResource(R.string.ente_stage_note), style = MaterialTheme.typography.bodySmall) }
+            item(key = "listenbrainz") { ListenBrainzSection() }
             state.notice?.let { notice -> item { NoticeRow(notice, viewModel::noticeShown, viewModel::showRecap) } }
 
             // The wish works with Gemini only; without a key the section says where to set it up
