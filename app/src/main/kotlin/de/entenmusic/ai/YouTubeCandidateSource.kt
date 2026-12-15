@@ -59,14 +59,25 @@ class YouTubeCandidateSource(private val provider: YouTubeProvider) : CandidateS
             .filter { it.id != seed.id }
             .take(limit)
 
-    /** The songs YouTube Music finds for [query], the best first, for a wish in the user's words. */
-    suspend fun searchSongs(query: String, limit: Int): List<Track> =
-        provider.search(query, YouTubeSearchFilter.SONGS).items
-            .filterIsInstance<YouTubeItem.SongItem>()
-            .map { it.song }
-            .remembered()
-            .mapNotNull { it.toTrack() }
-            .take(limit)
+    /**
+     * The songs YouTube Music finds for [query], the best first, for a wish in the user's words. Asked as a visitor
+     * first (a signed-in session gets rows with unlinked artists and fewer hits), then with the session, and only
+     * when the song search has nothing the music videos of YouTube Music.
+     */
+    suspend fun searchSongs(query: String, limit: Int): List<Track> {
+        suspend fun songs(filter: YouTubeSearchFilter, anonymous: Boolean): List<RemoteSong> = try {
+            provider.search(query, filter, anonymous = anonymous).items
+                .filterIsInstance<YouTubeItem.SongItem>().map { it.song }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val found = songs(YouTubeSearchFilter.SONGS, true)
+            .ifEmpty { songs(YouTubeSearchFilter.SONGS, false) }
+            .ifEmpty { songs(YouTubeSearchFilter.VIDEOS, true) }
+        return found.remembered().mapNotNull { it.toTrack() }.take(limit)
+    }
 
     /** The song results for the artist's name, kept to songs that credit the artist. */
     override suspend fun byArtist(artistName: String, limit: Int): List<Track> {
