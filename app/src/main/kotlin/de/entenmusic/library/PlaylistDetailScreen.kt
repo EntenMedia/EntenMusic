@@ -594,8 +594,7 @@ private fun sharePlaylist(context: android.content.Context, name: String, entrie
     val text = buildString {
         appendLine(name)
         entries.forEach { entry ->
-            val song = entry.song
-            appendLine((song.artists.joinToString(", ").takeIf { it.isNotBlank() }?.let { "$it - " }.orEmpty()) + (song.name ?: song.songId))
+            appendLine((entry.artists.joinToString(", ").takeIf { it.isNotBlank() }?.let { "$it - " }.orEmpty()) + (entry.song.name ?: entry.song.id))
         }
     }
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
