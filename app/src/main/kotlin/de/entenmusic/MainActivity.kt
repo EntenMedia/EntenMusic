@@ -296,7 +296,9 @@ class MainActivity : ComponentActivity() {
                 // Starting a song shows the player with its cover, as the user asked for
                 LaunchedEffect(Unit) {
                     player.playStarted.collect {
-                        if (stack.top.screen != Screen.PLAYER && playerSettings.openOnPlay) stack.push(Screen.PLAYER)
+                        if (stack.top.screen != Screen.PLAYER && playerSettings.openOnPlay &&
+                            android.os.SystemClock.elapsedRealtime() >= de.entenmusic.ente.RecapMusic.quietUntil
+                        ) stack.push(Screen.PLAYER)
                     }
                 }
                 // The back button takes the screen in front off the stack, on the home screen it leaves the app

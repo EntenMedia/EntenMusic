@@ -82,19 +82,22 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
     state.recap?.let { recap ->
         BackHandler(onBack = viewModel::closeRecap)
         // The most played song of the span plays behind the slideshow and stops when it is closed
-        var musicStarted by remember(recap) { mutableStateOf(false) }
+        // Kept outside the screen: when the music opens the player and back returns here, this screen is new
+        // and must not start the song (and open the player) again
         androidx.compose.runtime.DisposableEffect(recap) {
-            onDispose { if (musicStarted) player.pausePlayback() }
+            onDispose { if (RecapMusic.started === recap) player.pausePlayback() }
         }
         RecapScreen(recap, onClose = viewModel::closeRecap, onMusic = { on ->
             val track = recap.topTrack
             if (track != null) {
                 if (on) {
-                    if (!musicStarted) {
-                        musicStarted = true
+                    if (RecapMusic.started !== recap) {
+                        RecapMusic.started = recap
+                        // The song starts behind the slideshow, the player must not come over it
+                        RecapMusic.quietUntil = android.os.SystemClock.elapsedRealtime() + 5_000
                         player.play(listOf(de.entenmusic.playback.PlayableSong(track.id, track.title, track.artists)), 0)
                     } else player.resumePlayback()
-                } else if (musicStarted) player.pausePlayback()
+                } else if (RecapMusic.started === recap) player.pausePlayback()
             }
         })
         return
@@ -335,4 +338,10 @@ object PendingWish {
     }
 
     fun take(): String? = text.also { text = null }
+}
+
+/** The song of the recap: which recap it started for, and the moment until which the player is not opened for it. */
+internal object RecapMusic {
+    @Volatile var started: Any? = null
+    @Volatile var quietUntil = 0L
 }
