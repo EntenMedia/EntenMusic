@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,8 +90,11 @@ fun LibraryScreen(onBack: () -> Unit) {
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) runCatching { listSaver.adopt(de.entenmusic.device.DeviceMusic.list(context.contentResolver)) }
     }
+    val libraryLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(query, sort) {
         if (loaded && query.isNotBlank()) delay(250)
+        // Not while the app is in the background: it would only wake the database for nobody
+        libraryLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
         while (true) {
             try {
                 // Songs played or stored without a library entry get theirs first
@@ -106,6 +110,7 @@ fun LibraryScreen(onBack: () -> Unit) {
                 loaded = true
             }
             delay(REFRESH_MS)
+        }
         }
     }
 

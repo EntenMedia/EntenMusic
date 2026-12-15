@@ -33,7 +33,7 @@ import org.koin.dsl.module
 import java.util.concurrent.TimeUnit
 
 /** Seconds between the pings of an HTTP/2 connection. */
-private const val PING_INTERVAL_SECONDS = 15L
+private const val PING_INTERVAL_SECONDS = 45L
 
 /**
  * Networking shared by the whole app, the same layout the taken over provider module expects:

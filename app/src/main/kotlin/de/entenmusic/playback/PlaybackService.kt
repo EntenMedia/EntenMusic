@@ -353,8 +353,14 @@ class PlaybackService : MediaLibraryService() {
             if (!isPlaying) return
             LevelTap.take()
             job = mainScope.launch {
+                val power = getSystemService(android.os.PowerManager::class.java)
                 while (true) {
                     delay(Waveform.BUCKET_MS)
+                    // Nobody sees the waveform with the screen off, so it costs no power then
+                    if (!power.isInteractive) {
+                        LevelTap.take()
+                        continue
+                    }
                     Waveforms.record(
                         player.currentMediaItem?.mediaId, player.currentPosition, player.duration, LevelTap.take()
                     )
