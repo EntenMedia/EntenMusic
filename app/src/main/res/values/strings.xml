@@ -479,6 +479,8 @@
     <string name="about_kreate_link">Kreate auf GitHub</string>
     <string name="about_donate_liberapay">Kreate unterstützen: Liberapay</string>
     <string name="about_donate_patreon">Kreate unterstützen: Patreon</string>
+    <string name="hub_artists_empty">Noch keine Künstler in der Bibliothek.</string>
+    <string name="hub_artist_songs">%1$d Songs</string>
     <string name="hub_songs">Songs</string>
     <string name="hub_albums">Alben</string>
     <string name="hub_artists">Künstler</string>
@@ -808,7 +810,11 @@
     <string name="cast_this_device">Dieses Gerät</string>
     <string name="cast_none">Kein Chromecast im WLAN gefunden.</string>
     <string name="discord_title">Discord-Status</string>
-    <string name="discord_warning">Achtung: Discord verbietet es, ein Benutzerkonto automatisiert zu steuern. Dein Konto kann dafür gesperrt werden. Nutze es nur auf eigenes Risiko, am besten mit einem Zweitkonto.</string>
+    <string name="discord_risk_title">Risiko für dein Discord-Konto</string>
+    <string name="discord_risk_text">Diese Funktion meldet sich mit deinem persönlichen Benutzer-Token bei Discord an, so wie ein Discord-Programm. Discord verbietet das in seinen Regeln. Dein Konto kann dafür ohne Vorwarnung gesperrt werden, und EntenMusic kann das nicht verhindern. Nutze am besten ein Zweitkonto, nie dein Hauptkonto. Den Token gibst du niemandem weiter.</string>
+    <string name="discord_risk_accept">Ich verstehe das Risiko</string>
+    <string name="discord_risk_cancel">Abbrechen</string>
+    <string name="discord_warning">RISIKO: Discord verbietet es, ein Benutzerkonto automatisiert zu steuern. Dein Konto kann dafür gesperrt werden. Nutze es nur auf eigenes Risiko, am besten mit einem Zweitkonto.</string>
     <string name="discord_enable">Aktuellen Song als Discord-Status zeigen</string>
     <string name="discord_token">Discord-Token (dein eigener)</string>
     <string name="discord_status">Verbindung: %1$s</string>

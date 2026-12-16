@@ -664,14 +664,35 @@ private fun DiscordSettingsBlock() {
 
     Text(
         stringResource(R.string.discord_warning),
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.error,
     )
+    var confirm by remember { mutableStateOf(false) }
     SwitchRow(R.string.discord_enable, on) {
-        on = it
-        preference.update(it)
-        if (!it) de.entenmusic.discord.DiscordPresence.stop()
+        if (it) {
+            // Switching it on needs a confirmation of the risk
+            confirm = true
+        } else {
+            on = false
+            preference.update(false)
+            de.entenmusic.discord.DiscordPresence.stop()
+        }
     }
+    if (confirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.discord_risk_title)) },
+        text = { Text(stringResource(R.string.discord_risk_text)) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                confirm = false
+                on = true
+                preference.update(true)
+            }) { Text(stringResource(R.string.discord_risk_accept)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.discord_risk_cancel)) }
+        },
+    )
     androidx.compose.material3.OutlinedTextField(
         value = token,
         onValueChange = { token = it },
