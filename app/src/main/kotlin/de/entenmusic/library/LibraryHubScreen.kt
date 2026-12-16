@@ -68,7 +68,7 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
             R.string.hub_mine,
             listOf(
                 Tile(R.string.hub_songs, PlayerIcons.Queue, Screen.LIBRARY_SEARCH),
-                Tile(R.string.hub_albums, PlayerIcons.Album, Screen.LIBRARY_SEARCH, albums, albums = true),
+                Tile(R.string.hub_albums, PlayerIcons.Album, Screen.ALBUMS, albums),
                 Tile(R.string.hub_artists, PlayerIcons.Similar, Screen.ARTISTS, artists),
                 Tile(R.string.hub_playlists, PlayerIcons.PlaylistAdd, Screen.PLAYLISTS, playlists),
             ),

@@ -873,4 +873,13 @@
     <string name="lb_playlist_all">Top-Songs aller Zeiten</string>
     <string name="lb_empty">Noch keine Daten. ListenBrainz berechnet die Statistik erst nach einiger Zeit.</string>
     <string name="lb_times">%1$d Mal</string>
+    <string name="hub_search_artists">Künstler suchen</string>
+    <string name="hub_search_albums">Alben suchen</string>
+    <string name="hub_sort_name">Name</string>
+    <string name="hub_sort_songs">Songs</string>
+    <string name="hub_sort_year">Jahr</string>
+    <string name="hub_sort_artist">Künstler</string>
+    <string name="hub_albums_empty">Noch keine Alben in der Bibliothek.</string>
+    <string name="hub_none_found">Nichts gefunden.</string>
+    <string name="hub_album_line">%1$s · %2$d Songs</string>
 </resources>

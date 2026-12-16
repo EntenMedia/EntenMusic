@@ -29,7 +29,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +50,9 @@ import coil3.compose.AsyncImage
 import de.entenmusic.R
 import de.entenmusic.ui.BackButton
 import me.knighthat.kreate3.database.model.UserArtistView
+import me.knighthat.kreate3.database.paging.SortDirection
+import me.knighthat.kreate3.database.paging.SortOrder
+import me.knighthat.kreate3.database.paging.UserArtistSort
 import me.knighthat.kreate3.database.repository.UserArtistRepository
 import org.koin.compose.koinInject
 
@@ -57,17 +62,35 @@ internal fun ArtistsScreen(onBack: () -> Unit) {
     val repository = koinInject<UserArtistRepository>()
     val navigator = koinInject<RemoteNavigator>()
     var artists by remember { mutableStateOf<List<UserArtistView>?>(null) }
-    LaunchedEffect(Unit) { artists = runCatching { repository.list() }.getOrDefault(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(UserArtistSort.NAME) }
+    LaunchedEffect(query, sort) {
+        val order = SortOrder(sort, if (sort == UserArtistSort.SONG_COUNT) SortDirection.DESCENDING else SortDirection.ASCENDING)
+        artists = runCatching {
+            if (query.isBlank()) repository.list(order) else repository.listSearch(query.trim(), order)
+        }.getOrDefault(emptyList())
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BackButton(onBack)
                 Text(stringResource(R.string.hub_artists), style = MaterialTheme.typography.headlineMedium)
             }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.hub_search_artists)) },
+            )
+            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(sort == UserArtistSort.NAME, { sort = UserArtistSort.NAME }, { Text(stringResource(R.string.hub_sort_name)) })
+                FilterChip(sort == UserArtistSort.SONG_COUNT, { sort = UserArtistSort.SONG_COUNT }, { Text(stringResource(R.string.hub_sort_songs)) })
+            }
             val list = artists
             when {
                 list == null -> Text(stringResource(R.string.home_loading))
-                list.isEmpty() -> Text(stringResource(R.string.hub_artists_empty))
+                list.isEmpty() -> Text(stringResource(if (query.isBlank()) R.string.hub_artists_empty else R.string.hub_none_found))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(list, key = { it.artistId }) { artist ->
                         val name = artist.name ?: artist.artistId

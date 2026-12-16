@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Künstler: Suche und Sortierung (Name, Songs). Alben: neue Seite als Cover-Raster mit Suche und Sortierung (Name, Künstler, Jahr, Songs).
 - Automatisches Backup in einen gewählten Ordner (verschlüsselt, Passwort in der App, behält die letzten 5).
 - Wecker auch im Songmenü; Spracheingabe bei "Ente fragen"; Schalter "Alte Knopfreihe" unter Design.
 - Bibliothek und Verlauf aktualisieren sich über ein Datenbank-Signal statt per Dauerabfrage.
