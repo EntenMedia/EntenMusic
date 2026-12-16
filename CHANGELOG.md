@@ -1,6 +1,8 @@
 # Changelog
 
 ## 16.12.2026
+- Secrets (Tokens, Passwörter, Cookies) werden mit einem Schlüssel im Android-Keystore verschlüsselt gespeichert; alte Werte werden beim ersten Lesen automatisch umgeschrieben.
+- CI: GitHub-Actions sind auf feste Commits gepinnt.
 - Teilen aus der YouTube-App öffnet den Link in EntenMusic (Android 12+ zeigt unbestätigten Apps keine Link-Auswahl).
 - Songmenü: Enten-Symbol bei "Ente fragen".
 - Wünsche an die Ente: Mixe, Zusammenstellungen und überlange Videos werden aus den Treffern gefiltert.

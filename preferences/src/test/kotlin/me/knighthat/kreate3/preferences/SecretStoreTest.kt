@@ -75,10 +75,17 @@ class SecretStoreTest {
     }
 
     /** Starts the store over on the same files, like a new launch of the app. */
-    private fun restart() {
+    private fun restart(cipher: SecretCipher = SecretCipher.None) {
         if (::storeScope.isInitialized) storeScope.cancel()
         storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        store = SecretStore(storeScope, profiles, root)
+        store = SecretStore(storeScope, profiles, root, cipher)
+    }
+
+    /** Not secure, only recognizable: the text turned around behind the prefix. */
+    private object Reversing : SecretCipher {
+        override val active = true
+        override fun encrypt(plain: String) = SecretCipher.PREFIX + plain.reversed()
+        override fun decrypt(stored: String) = stored.removePrefix(SecretCipher.PREFIX).reversed()
     }
 
     @Before
@@ -113,6 +120,36 @@ class SecretStoreTest {
                 "preferences.preferences_pb"
             ).exists()
         )
+    }
+
+    @Test
+    fun savesEncryptedAndReadsItBack() {
+        restart(Reversing)
+        store.secret("password").update("hunter2")
+        eventually { secretsFile(Profile.DEFAULT_ID).isFile }
+        restart(Reversing)
+
+        val password = store.secret("password")
+        password.state
+
+        eventually { password.value == "hunter2" }
+        // The file holds the encrypted text, not the value
+        assertFalse(String(secretsFile(Profile.DEFAULT_ID).readBytes(), Charsets.ISO_8859_1).contains("hunter2"))
+    }
+
+    @Test
+    fun aValueSavedBeforeEncryptionIsReadAndSavedAgainEncrypted() {
+        store.secret("password").update("plain-value")
+        eventually { secretsFile(Profile.DEFAULT_ID).isFile }
+        restart(Reversing)
+
+        val password = store.secret("password")
+        password.state
+
+        eventually { password.value == "plain-value" }
+        eventually {
+            !String(secretsFile(Profile.DEFAULT_ID).readBytes(), Charsets.ISO_8859_1).contains("plain-value")
+        }
     }
 
     @Test

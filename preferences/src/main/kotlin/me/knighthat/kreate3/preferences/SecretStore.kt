@@ -68,10 +68,11 @@ internal class SecretStore(
     private val scope: CoroutineScope,
     private val profiles: ProfileManager,
     private val rootDirectory: File,
+    private val cipher: SecretCipher = SecretCipher.None,
 ) {
 
     constructor(scope: CoroutineScope, profiles: ProfileManager, context: Context) :
-            this(scope, profiles, context.noBackupFilesDir)
+            this(scope, profiles, context.noBackupFilesDir, KeystoreCipher())
 
     private class OpenStore(val scope: CoroutineScope, val dataStore: DataStore<Preferences>)
 
@@ -148,7 +149,7 @@ internal class SecretStore(
             val error = retrying {
                 storeOf(profileId).edit {
                     val key = stringPreferencesKey(name)
-                    if (value.isEmpty()) it.remove(key) else it[key] = value
+                    if (value.isEmpty()) it.remove(key) else it[key] = cipher.encrypt(value)
                 }
             }
             // The state shows what is on disk, a failed write leaves it as it was
@@ -206,7 +207,7 @@ internal class SecretStore(
                 storeOf(profileId).edit { secrets ->
                     moved.forEach { (name, value) ->
                         val key = stringPreferencesKey(name)
-                        if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
+                        if (value.isEmpty()) secrets.remove(key) else secrets[key] = cipher.encrypt(value)
                     }
                 }
                 // Only once they're saved here, so a failure loses nothing
@@ -221,7 +222,13 @@ internal class SecretStore(
             if (profileId != DEVICE && profiles.activeId.value != profileId) return@trySend
 
             state.value = try {
-                storeOf(profileId).data.first()[stringPreferencesKey(name)].orEmpty()
+                val key = stringPreferencesKey(name)
+                val raw = storeOf(profileId).data.first()[key].orEmpty()
+                // A value saved before encryption is read as it is and saved again, encrypted
+                if (cipher.active && raw.isNotEmpty() && !raw.startsWith(SecretCipher.PREFIX)) {
+                    retrying { storeOf(profileId).edit { it[key] = cipher.encrypt(raw) } }
+                }
+                if (raw.startsWith(SecretCipher.PREFIX)) cipher.decrypt(raw).orEmpty() else raw
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
