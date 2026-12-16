@@ -481,6 +481,13 @@
     <string name="about_donate_patreon">Kreate unterstützen: Patreon</string>
     <string name="hub_artists_empty">Noch keine Künstler in der Bibliothek.</string>
     <string name="hub_artist_songs">%1$d Songs</string>
+    <string name="lyrics_full">Vollbild</string>
+    <string name="lyrics_full_close">Tippen zum Schließen</string>
+    <string name="pl_tool_duplicates">Doppelte entfernen</string>
+    <string name="pl_tool_apply_order">Sortierung übernehmen</string>
+    <string name="pl_tool_merge">In andere Playlist</string>
+    <string name="pl_tool_merge_title">Songs hinzufügen zu</string>
+    <string name="pl_tool_merge_none">Keine andere Playlist vorhanden.</string>
     <string name="hub_songs">Songs</string>
     <string name="hub_albums">Alben</string>
     <string name="hub_artists">Künstler</string>

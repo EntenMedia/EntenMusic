@@ -101,6 +101,46 @@ class PlaylistDetailViewModel(
         _message.value = null
     }
 
+    /** Takes out the songs that stand twice, by the same title and first artist; the first one stays. */
+    fun removeDuplicates() {
+        viewModelScope.launch {
+            val seen = HashSet<String>()
+            var removed = 0
+            entries.value.forEach { entry ->
+                val key = (entry.song.name ?: entry.song.id).lowercase().trim() + "|" +
+                    entry.artists.firstOrNull().orEmpty().lowercase().trim()
+                if (!seen.add(key)) {
+                    playlists.removeSong(playlistId, entry.song.id)
+                    removed++
+                }
+            }
+            _message.value = if (removed == 0) "Keine doppelten Songs gefunden" else "$removed doppelte Songs entfernt"
+        }
+    }
+
+    /** Makes the order shown (a sorted view) the order of the playlist. */
+    fun applyOrder(ids: List<String>) {
+        viewModelScope.launch {
+            var previous: String? = null
+            ids.forEach { id ->
+                playlists.moveSong(playlistId, id, previous)
+                previous = id
+            }
+            _message.value = "Reihenfolge übernommen"
+        }
+    }
+
+    /** Adds the songs of this playlist to [targetId], the ones it has already stay as they are. */
+    fun mergeInto(targetId: Long, targetName: String) {
+        viewModelScope.launch {
+            val added = entries.value.count { playlists.addSong(targetId, it.song.id) }
+            _message.value = "$added Songs zu \"$targetName\" hinzugefügt"
+        }
+    }
+
+    /** The other playlists of the library, to pick one to merge into. */
+    suspend fun otherPlaylists(): List<UserPlaylist> = playlists.list().filter { it.id != playlistId }
+
     /** Moves the song one place up, `delta` -1, or down, `delta` 1. */
     fun move(songId: String, delta: Int) {
         val ids = entries.value.map { it.song.id }

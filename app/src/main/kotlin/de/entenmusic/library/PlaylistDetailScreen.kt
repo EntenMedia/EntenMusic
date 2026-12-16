@@ -39,6 +39,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import me.knighthat.kreate3.database.model.UserPlaylist
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -380,6 +382,38 @@ fun PlaylistDetailScreen(
                             TextButton(onClick = downloads::messageShown) { Text(stringResource(R.string.action_ok)) }
                         }
                     }
+                }
+            }
+            item {
+                var mergeList by remember { mutableStateOf<List<UserPlaylist>?>(null) }
+                val toolScope = rememberCoroutineScope()
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = viewModel::removeDuplicates) { Text(stringResource(R.string.pl_tool_duplicates)) }
+                    OutlinedButton(
+                        enabled = !manual,
+                        onClick = { viewModel.applyOrder(shown.map { it.song.id }) },
+                    ) { Text(stringResource(R.string.pl_tool_apply_order)) }
+                    OutlinedButton(onClick = { toolScope.launch { mergeList = viewModel.otherPlaylists() } }) {
+                        Text(stringResource(R.string.pl_tool_merge))
+                    }
+                }
+                mergeList?.let { list ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { mergeList = null },
+                        title = { Text(stringResource(R.string.pl_tool_merge_title)) },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                if (list.isEmpty()) Text(stringResource(R.string.pl_tool_merge_none))
+                                list.forEach { target ->
+                                    TextButton(onClick = {
+                                        viewModel.mergeInto(target.id, target.name)
+                                        mergeList = null
+                                    }) { Text(target.name) }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { mergeList = null }) { Text(stringResource(R.string.action_cancel)) } },
+                    )
                 }
             }
             message?.let { text ->

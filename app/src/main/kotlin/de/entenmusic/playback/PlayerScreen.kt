@@ -637,6 +637,9 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
                                 color = if (current) lit else dim,
                             )
                         }
+                        var fullscreen by remember(id) { mutableStateOf(false) }
+                        TextButton(onClick = { fullscreen = true }) { Text(stringResource(R.string.lyrics_full)) }
+                        if (fullscreen) LyricsFullscreen(shown.lyrics, now, size, onClose = { fullscreen = false })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { offset -= 250; lyricsSettings.setOffsetFor(id, offset) }) {
                                 Text(stringResource(R.string.lyrics_earlier))
