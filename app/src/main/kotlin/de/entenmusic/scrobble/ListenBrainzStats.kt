@@ -68,7 +68,7 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
                 response.code == 204 -> null
                 response.code == 404 -> throw ListenBrainzException("Benutzer bei ListenBrainz nicht gefunden")
                 !response.isSuccessful -> throw ListenBrainzException("ListenBrainz antwortet mit ${response.code}")
-                else -> json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+                else -> json.parseToJsonElement(response.body.string().orEmpty()).jsonObject
             }
         }
     }

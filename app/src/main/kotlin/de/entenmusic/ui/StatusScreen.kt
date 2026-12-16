@@ -522,7 +522,7 @@ private fun MiniPlayerControls(state: PlayerState, player: PlayerConnection, onO
                 Text(state.title.orEmpty(), maxLines = 1, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = if (state.error != null)
-                        de.entenmusic.playback.playerErrorText(state.error!!)
+                        de.entenmusic.playback.playerErrorText(state.error)
                     else
                         state.artist.orEmpty(),
                     maxLines = 1,
