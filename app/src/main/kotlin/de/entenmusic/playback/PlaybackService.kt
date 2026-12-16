@@ -640,7 +640,11 @@ class PlaybackService : MediaLibraryService() {
 
             // With repeat on, a queue whose songs all fail would go round forever
             failedInARow++
-            if (failedInARow >= player.mediaItemCount) {
+            // Without internet every online song fails the same way: after two the player stays, so the
+            // message comes at once and not after the whole queue went by (downloaded songs are still reachable by hand)
+            val network = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+            if (failedInARow >= player.mediaItemCount || (network && failedInARow >= 2)) {
                 // An alarm that can't play its songs rings with the sound of the phone
                 if (alarmArmed) playAlarmSound(player)
                 return

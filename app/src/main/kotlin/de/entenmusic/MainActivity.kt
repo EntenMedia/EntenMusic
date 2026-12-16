@@ -200,10 +200,12 @@ class MainActivity : ComponentActivity() {
 
     /** A file or a link of YouTube Music that another app opens with EntenMusic. */
     private fun openFromOutside(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_VIEW) return
+        val action = intent?.action
+        if (action != Intent.ACTION_VIEW && action != Intent.ACTION_SEND) return
         lifecycleScope.launch {
             try {
-                openWith.handle(intent)
+                // "Share" from the YouTube app sends the link as text, open it like a tapped link
+                if (action == Intent.ACTION_SEND) openWith.openText(intent?.getStringExtra(Intent.EXTRA_TEXT)) else openWith.handle(intent)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {

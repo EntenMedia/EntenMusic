@@ -89,6 +89,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="youtu.be" />
             </intent-filter>
+            <!-- "Share" of a YouTube link from another app; the text is checked by MusicLinks.parseShared -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <!-- "Open with" for audio files; OpenWith plays content addresses only, never file paths -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

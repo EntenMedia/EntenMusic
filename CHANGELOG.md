@@ -1,6 +1,10 @@
 # Changelog
 
 ## 16.12.2026
+- Teilen aus der YouTube-App öffnet den Link in EntenMusic (Android 12+ zeigt unbestätigten Apps keine Link-Auswahl).
+- Songmenü: Enten-Symbol bei "Ente fragen".
+- Wünsche an die Ente: Mixe, Zusammenstellungen und überlange Videos werden aus den Treffern gefiltert.
+- Ohne Internet bleibt der Player nach zwei Fehlern stehen und meldet es sofort, statt die ganze Warteschlange durchzuprobieren.
 - Künstler: Suche und Sortierung (Name, Songs). Alben: neue Seite als Cover-Raster mit Suche und Sortierung (Name, Künstler, Jahr, Songs).
 - Automatisches Backup in einen gewählten Ordner (verschlüsselt, Passwort in der App, behält die letzten 5).
 - Wecker auch im Songmenü; Spracheingabe bei "Ente fragen"; Schalter "Alte Knopfreihe" unter Design.

@@ -288,7 +288,7 @@ fun SongMenuSheet(
                 dislikeWithGrace(context, player, favorites, song.id, disliked)
                 onDismiss()
             }
-            MenuRow(PlayerIcons.Similar, R.string.menu_ask_ente) { askOpen = true }
+            MenuRow(PlayerIcons.Duck, R.string.menu_ask_ente) { askOpen = true }
             MenuRow(PlayerIcons.Alarm, R.string.alarm_title) {
                 de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.ALARM)
                 onDismiss()
