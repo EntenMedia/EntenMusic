@@ -40,6 +40,11 @@ sealed interface BrowseNode {
         override val id = "recent"
     }
 
+    /** The songs the person gave a thumb up. */
+    data object Liked : BrowseNode {
+        override val id = "liked"
+    }
+
     data class Playlist(val playlistId: Long) : BrowseNode {
         override val id = "playlist/$playlistId"
     }
@@ -47,6 +52,11 @@ sealed interface BrowseNode {
     /** @property list the playlist the song is shown in, `null` for the recent songs */
     data class Song(val list: Long?, val songId: String) : BrowseNode {
         override val id = "song/${list ?: RECENT_LIST}/$songId"
+
+        companion object {
+            /** The list id of the liked songs, no playlist has a negative one. */
+            const val LIKED_LIST = -1L
+        }
     }
 
     companion object {
@@ -57,6 +67,7 @@ sealed interface BrowseNode {
             id == Root.id -> Root
             id == Playlists.id -> Playlists
             id == Recent.id -> Recent
+            id == Liked.id -> Liked
             id.startsWith("playlist/") ->
                 id.removePrefix("playlist/").toLongOrNull()?.let(::Playlist)
 

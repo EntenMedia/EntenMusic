@@ -199,6 +199,7 @@
     <string name="sound_fade_off">Aus</string>
     <string name="sound_equalizer">Equalizer</string>
     <string name="sound_equalizer_unavailable">Dieses Gerät stellt für die Wiedergabe keinen Equalizer bereit, er lässt sich hier nicht einschalten.</string>
+    <string name="browse_liked">Mag ich</string>
     <string name="browse_recent">Zuletzt gespielt</string>
     <string name="radio_title">Radio</string>
     <string name="radio_address">Adresse (Senderliste oder Stream)</string>
@@ -488,6 +489,9 @@
     <string name="pl_tool_merge">In andere Playlist</string>
     <string name="pl_tool_merge_title">Songs hinzufügen zu</string>
     <string name="pl_tool_merge_none">Keine andere Playlist vorhanden.</string>
+    <string name="alarm_sleep">Einschlafen</string>
+    <string name="alarm_sleep_help">Starte Musik, dann den Schlaf-Timer: Die Musik wird leiser und endet, morgens weckt dich der Wecker oben.</string>
+    <string name="alarm_sleep_none">Der Timer geht erst, wenn ein Song läuft.</string>
     <string name="hub_songs">Songs</string>
     <string name="hub_albums">Alben</string>
     <string name="hub_artists">Künstler</string>

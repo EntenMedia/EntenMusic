@@ -34,11 +34,12 @@ class BrowseLibrary(
     private val playlists: PlaylistRepository,
     private val history: HistoryRepository,
     private val songs: SongRepository,
+    private val userSongs: me.knighthat.kreate3.database.repository.UserSongRepository,
     private val strings: BrowseStrings,
 ) {
 
     /** The texts of the folders. */
-    class BrowseStrings(val playlists: String, val recent: String)
+    class BrowseStrings(val playlists: String, val recent: String, val liked: String)
 
     fun root(): MediaItem = folder(BrowseNode.Root, "EntenMusic")
 
@@ -47,6 +48,7 @@ class BrowseLibrary(
         BrowseNode.Root -> root()
         BrowseNode.Playlists -> folder(node, strings.playlists)
         BrowseNode.Recent -> folder(node, strings.recent)
+        BrowseNode.Liked -> folder(node, strings.liked)
         is BrowseNode.Playlist -> playlists.find(node.playlistId).first()?.let { folder(node, it.name) }
         is BrowseNode.Song -> songs.find(node.songId).first()?.let { browseItem(node.list, it) }
         null -> null
@@ -57,12 +59,14 @@ class BrowseLibrary(
         BrowseNode.Root -> listOf(
             folder(BrowseNode.Playlists, strings.playlists),
             folder(BrowseNode.Recent, strings.recent),
+            folder(BrowseNode.Liked, strings.liked),
         )
 
         BrowseNode.Playlists ->
             playlists.list().map { folder(BrowseNode.Playlist(it.id), it.name) }
 
         BrowseNode.Recent -> recentSongs().map { browseItem(null, it) }
+        BrowseNode.Liked -> likedSongs().map { browseItem(BrowseNode.Song.LIKED_LIST, it) }
         is BrowseNode.Playlist ->
             playlists.songsInOrder(node.playlistId).first().map { browseItem(node.playlistId, it) }
 
@@ -76,10 +80,11 @@ class BrowseLibrary(
      */
     suspend fun queue(id: String): Pair<List<MediaItem>, Int>? {
         val node = BrowseNode.parse(id) as? BrowseNode.Song ?: return null
-        val list = if (node.list == null)
-            recentSongs()
-        else
-            playlists.songsInOrder(node.list).first()
+        val list = when (node.list) {
+            null -> recentSongs()
+            BrowseNode.Song.LIKED_LIST -> likedSongs()
+            else -> playlists.songsInOrder(node.list).first()
+        }
 
         val items = list.map { queued(it) }
         val index = items.indexOfFirst { it.mediaId == node.songId }
@@ -91,6 +96,9 @@ class BrowseLibrary(
     /** The songs of a playlist as a queue, for the alarm. Empty when the playlist is gone or empty. */
     suspend fun playlistQueue(playlistId: Long): List<MediaItem> =
         playlists.songsInOrder(playlistId).first().map { queued(it) }
+
+    private suspend fun likedSongs(): List<Song> =
+        userSongs.listLiked(emptySet()).mapNotNull { songs.find(it.songId).first() }
 
     private suspend fun recentSongs(): List<Song> =
         history.recentPlays(RECENT_LIMIT).first()

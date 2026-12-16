@@ -98,10 +98,11 @@ val uiModule = module {
     single { PlayRecorder(get(), get(), get(), get<de.entenmusic.scrobble.ListenBrainzScrobbler>()) }
     single {
         BrowseLibrary(
-            get(), get(), get(),
+            get(), get(), get(), get(),
             BrowseLibrary.BrowseStrings(
                 playlists = androidContext().getString(R.string.playlists_title),
                 recent = androidContext().getString(R.string.browse_recent),
+                liked = androidContext().getString(R.string.browse_liked),
             ),
         )
     }

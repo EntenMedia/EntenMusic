@@ -143,6 +143,19 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = koinViewModel())
             if (config.enabled && state.nextAt == 0L) {
                 Text(stringResource(R.string.alarm_refused), color = MaterialTheme.colorScheme.error)
             }
+            // Fall asleep with music and be woken by the alarm: the sleep timer starts from here
+            val player = org.koin.compose.koinInject<de.entenmusic.playback.PlayerConnection>()
+            val playerState by player.state.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.alarm_sleep), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.alarm_sleep_help), style = MaterialTheme.typography.bodySmall)
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(15, 30, 45, 60).forEach { minutes ->
+                    OutlinedButton(enabled = playerState.hasMedia, onClick = { player.setSleepTimer(minutes) }) {
+                        Text("$minutes min", maxLines = 1)
+                    }
+                }
+            }
+            if (!playerState.hasMedia) Text(stringResource(R.string.alarm_sleep_none), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.alarm_limits), style = MaterialTheme.typography.bodySmall)
         }
     }
