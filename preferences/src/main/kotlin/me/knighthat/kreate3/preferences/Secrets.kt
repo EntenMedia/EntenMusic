@@ -44,6 +44,9 @@ object Secrets : KoinComponent {
     /** The user's token of ListenBrainz (listenbrainz.org/settings), used for scrobbling. */
     val LISTENBRAINZ_TOKEN by lazy { store.secret("listenbrainz_token") }
 
+    /** The password of the automatic backups; it stays on the device, in the secrets, like the keys. */
+    val BACKUP_PASSWORD by lazy { store.secret("backup_password") }
+
     /** The user's own Discord token, used for the "Listening to" status; see `DiscordPresence` in `:app`. */
     val DISCORD_TOKEN by lazy { store.secret("discord_token") }
 

@@ -279,6 +279,18 @@ object Preferences : KoinComponent {
     val OFFLINE_MODE by lazy { boolean("offline_mode", false) }
 
     /** A new playlist of the week is made when the Ente is first opened in a week. */
+    /** Backups the app makes by itself into [AUTO_BACKUP_FOLDER]; see `AutoBackup` in `:app`. Off by default. */
+    val AUTO_BACKUP by lazy { boolean("auto_backup", false) }
+
+    /** The folder (a document tree address of the system file picker) of the automatic backups. */
+    val AUTO_BACKUP_FOLDER by lazy { string("auto_backup_folder", "") }
+
+    /** Days between two automatic backups. */
+    val AUTO_BACKUP_DAYS by lazy { int("auto_backup_days", 7) }
+
+    /** When the last automatic backup was made, in milliseconds, 0 for never. */
+    val AUTO_BACKUP_LAST by lazy { long("auto_backup_last", 0L) }
+
     val NAV_CLASSIC by lazy { boolean("nav_classic", false) }
     val ENTE_WEEKLY by lazy { boolean("ente_weekly", false) }
 

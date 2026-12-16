@@ -63,12 +63,15 @@ fun AskEnteDialog(title: String, artists: String, songId: String? = null, onDism
         title = { Text(stringResource(R.string.ask_title, title)) },
         text = {
             Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = question,
-                    onValueChange = { question = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(defaultQuestion) },
-                )
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = question,
+                        onValueChange = { question = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(defaultQuestion) },
+                    )
+                    de.entenmusic.ui.VoiceButton { spoken -> question = spoken }
+                }
                 if (working) Text(stringResource(R.string.ask_working))
                 answer?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
@@ -87,6 +90,7 @@ fun AskEnteDialog(title: String, artists: String, songId: String? = null, onDism
                             val plays = historyRepo.recentPlays(500).first().count { it.songId == songId }
                             listOfNotNull(
                                 album?.let { "Album: $it" },
+                                song?.albumId?.let { albumRepo.find(it).first()?.year }?.let { "Erschienen: $it" },
                                 song?.duration?.let { "Länge: ${it.inWholeSeconds / 60}:%02d".format(it.inWholeSeconds % 60) },
                                 if (plays > 0) "Der Hörer hat ihn zuletzt $plays-mal gespielt" else null,
                             ).joinToString(". ").let { if (it.isEmpty()) "" else "Bekannt aus der App: $it. " }
@@ -100,7 +104,7 @@ fun AskEnteDialog(title: String, artists: String, songId: String? = null, onDism
                                 model.generate(
                                     "Der Song ist \"$title\" von $artists. $facts" +
                                         "Antworte auf Deutsch in höchstens fünf kurzen Sätzen. Nenne nur, was du sicher weißt " +
-                                        "(Künstler, Album, Jahr, Genre, Stimmung, bekannte Ähnliche); wenn du etwas nicht sicher " +
+                                        "(Künstler, Album, Erscheinungsjahr, Genre, Stimmung, bekannte Ähnliche); wenn das Erscheinungsjahr oben steht, nutze es; wenn du etwas nicht sicher " +
                                         "weißt, schreibe das und erfinde nichts. Frage: $asked",
                                     AiTask.SHORT_SUMMARY,
                                 )

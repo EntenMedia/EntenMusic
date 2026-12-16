@@ -488,6 +488,15 @@
     <string name="alarm_sleep">Einschlafen</string>
     <string name="alarm_sleep_help">Starte Musik, dann den Schlaf-Timer: Die Musik wird leiser und endet, morgens weckt dich der Wecker oben.</string>
     <string name="alarm_sleep_none">Der Timer geht erst, wenn ein Song läuft.</string>
+    <string name="auto_backup_title">Automatisches Backup</string>
+    <string name="auto_backup_help">EntenMusic sichert sich beim Start von selbst in einen Ordner deiner Wahl (zum Beispiel in deine Cloud), wenn das letzte Backup älter ist als die gewählten Tage. Es bleiben die letzten fünf Dateien. Das Passwort wird dafür auf diesem Gerät gespeichert.</string>
+    <string name="auto_backup_enable">Automatisch sichern</string>
+    <string name="auto_backup_folder">Ordner wählen</string>
+    <string name="auto_backup_folder_change">Ordner ändern</string>
+    <string name="auto_backup_days">alle %1$d Tag(e)</string>
+    <string name="auto_backup_save_password">Passwort speichern</string>
+    <string name="auto_backup_now">Jetzt sichern</string>
+    <string name="auto_backup_saved">Passwort gespeichert.</string>
     <string name="hub_songs">Songs</string>
     <string name="hub_albums">Alben</string>
     <string name="hub_artists">Künstler</string>

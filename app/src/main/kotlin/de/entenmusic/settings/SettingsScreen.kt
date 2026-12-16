@@ -182,11 +182,6 @@ fun SettingsScreen(
             Category(R.string.cat_ai, PlayerIcons.Similar) {
                 Group(R.string.settings_section_ente, PlayerIcons.Similar) {
                     EnteSettingsBlock(onOpenCloudAi)
-                    var classic by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.value) }
-                    SwitchRow(R.string.nav_classic, classic) {
-                        classic = it
-                        me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.update(it)
-                    }
                     var weekly by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.value) }
                     SwitchRow(R.string.ente_weekly, weekly) {
                         weekly = it
@@ -1027,6 +1022,11 @@ private fun AppearanceBlock() {
 
     Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.bodyMedium)
     de.entenmusic.ui.ThemePicker()
+    var classic by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.value) }
+    SwitchRow(R.string.nav_classic, classic) {
+        classic = it
+        me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.update(it)
+    }
     Text(stringResource(R.string.appearance_font), style = MaterialTheme.typography.bodyMedium)
     FontChoices(selected = font.name, includeApp = false) { settings.setFont(de.entenmusic.ui.AppFont.fromName(it)) }
     Text(stringResource(R.string.appearance_font_note), style = MaterialTheme.typography.bodySmall)

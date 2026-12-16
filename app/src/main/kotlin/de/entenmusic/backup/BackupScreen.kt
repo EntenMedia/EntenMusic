@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -103,6 +104,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = koinViewModel(
                 Text(stringResource(R.string.backup_restore))
             }
             if (state.busy) Text(stringResource(R.string.backup_busy))
+            AutoBackupBlock()
 
             state.notice?.let { notice ->
                 Text(noticeText(notice), color = MaterialTheme.colorScheme.tertiary)
@@ -191,4 +193,74 @@ private fun noticeText(notice: BackupNotice): String = when (notice) {
     is BackupNotice.TooNew -> stringResource(R.string.backup_too_new, notice.backup, notice.own)
     BackupNotice.TooLarge -> stringResource(R.string.backup_too_large)
     is BackupNotice.Failed -> stringResource(R.string.backup_failed, notice.reason)
+}
+
+/** The automatic backup: switch, folder, password, days, and a button to make one now. */
+@Composable
+private fun AutoBackupBlock() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val manager = org.koin.compose.koinInject<BackupManager>()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val on by me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP.state.collectAsStateWithLifecycle()
+    val folder by me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP_FOLDER.state.collectAsStateWithLifecycle()
+    val days by me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP_DAYS.state.collectAsStateWithLifecycle()
+    val status by AutoBackup.status.collectAsStateWithLifecycle()
+    var password by remember { mutableStateOf(me.knighthat.kreate3.preferences.Secrets.BACKUP_PASSWORD.value) }
+    var saved by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP_FOLDER.update(uri.toString())
+        }
+    }
+    Text(stringResource(R.string.auto_backup_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.auto_backup_help), style = MaterialTheme.typography.bodySmall)
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Switch(
+            checked = on,
+            onCheckedChange = { me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP.update(it) },
+        )
+        Text(stringResource(R.string.auto_backup_enable), modifier = Modifier.padding(start = 12.dp))
+    }
+    OutlinedButton(onClick = { pick.launch(null) }) {
+        Text(stringResource(if (folder.isBlank()) R.string.auto_backup_folder else R.string.auto_backup_folder_change))
+    }
+    if (folder.isNotBlank()) Text(Uri.parse(folder).lastPathSegment.orEmpty(), style = MaterialTheme.typography.bodySmall)
+    androidx.compose.material3.OutlinedTextField(
+        value = password,
+        onValueChange = { password = it; saved = false },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.backup_password)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(1, 7, 30).forEach { d ->
+            TextButton(onClick = { me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP_DAYS.update(d) }) {
+                Text(
+                    stringResource(R.string.auto_backup_days, d),
+                    color = if (d == days) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            me.knighthat.kreate3.preferences.Secrets.BACKUP_PASSWORD.update(password)
+            saved = true
+        }) { Text(stringResource(R.string.auto_backup_save_password)) }
+        OutlinedButton(onClick = {
+            me.knighthat.kreate3.preferences.Secrets.BACKUP_PASSWORD.update(password)
+            saved = true
+            scope.launch { AutoBackup.run(context, manager) }
+        }) { Text(stringResource(R.string.auto_backup_now)) }
+    }
+    if (saved) Text(stringResource(R.string.auto_backup_saved), style = MaterialTheme.typography.bodySmall)
+    if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.tertiary)
 }

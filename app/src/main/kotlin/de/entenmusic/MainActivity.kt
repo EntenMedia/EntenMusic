@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
 
     private val player: PlayerConnection by inject()
     private val voice: VoiceSearch by inject()
+    private val backups: de.entenmusic.backup.BackupManager by inject()
     private val openWith: OpenWith by inject()
     private val pip: PictureInPicture by inject()
 
@@ -233,6 +234,12 @@ class MainActivity : ComponentActivity() {
         androidx.core.content.ContextCompat.registerReceiver(
             this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        lifecycleScope.launch { ScreenRequests.flow.collect { stack.push(it) } }
+        // A due automatic backup, a little after the start so that it does not compete with it
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(45_000)
+            runCatching { de.entenmusic.backup.AutoBackup.runIfDue(applicationContext, backups) }
+        }
         // The play/pause button follows the player
         lifecycleScope.launch {
             player.state.map { it.isPlaying }.distinctUntilChanged().collect {

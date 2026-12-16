@@ -289,6 +289,10 @@ fun SongMenuSheet(
                 onDismiss()
             }
             MenuRow(PlayerIcons.Similar, R.string.menu_ask_ente) { askOpen = true }
+            MenuRow(PlayerIcons.Alarm, R.string.alarm_title) {
+                de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.ALARM)
+                onDismiss()
+            }
             MenuRow(PlayerIcons.Reset, R.string.menu_reset) { dialog = MenuDialog.RESET }
             MenuRow(PlayerIcons.Delete, R.string.menu_delete) { dialog = MenuDialog.DELETE }
         }
