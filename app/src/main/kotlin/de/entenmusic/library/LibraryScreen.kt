@@ -39,6 +39,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
@@ -117,7 +119,11 @@ fun LibraryScreen(onBack: () -> Unit) {
             } catch (_: Exception) {
                 loaded = true
             }
-            delay(REFRESH_MS)
+            // Reads again when the database says that songs changed; the long wait is only a safety net
+            kotlinx.coroutines.withTimeoutOrNull(SAFETY_MS) {
+                songs.origins().drop(1).first()
+                delay(SETTLE_MS)
+            }
         }
         }
     }
@@ -264,4 +270,5 @@ fun LibraryScreen(onBack: () -> Unit) {
     menuSong?.let { SongMenuSheet(it, onDismiss = { menuSong = null }) }
 }
 
-private const val REFRESH_MS = 2_500L
+private const val SAFETY_MS = 30_000L
+private const val SETTLE_MS = 400L

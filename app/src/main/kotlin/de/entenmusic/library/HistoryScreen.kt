@@ -59,7 +59,6 @@ import de.entenmusic.playback.PlayerIcons
 import de.entenmusic.playback.PlayerControl
 import de.entenmusic.ui.BackButton
 import me.knighthat.kreate3.database.model.PeriodPlay
-import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.time.Instant
@@ -75,12 +74,12 @@ import java.time.format.FormatStyle
 @Composable
 fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // The list is read again every few seconds: a song heard just now (10 seconds are enough) shows up
+    // The list is read again when the database reports a play: a song heard just now shows up
     val historyLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
         historyLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
-                delay(2_000)
+                viewModel.awaitChange()
                 viewModel.refresh()
             }
         }

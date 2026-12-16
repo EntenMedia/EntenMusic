@@ -24,6 +24,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.knighthat.kreate3.database.model.PeriodPlay
 import me.knighthat.kreate3.database.model.PlayPeriod
@@ -50,6 +52,14 @@ class HistoryViewModel(
 
     init {
         refresh()
+    }
+
+    /** Returns when a play was added or changed, or after the safety wait, whichever comes first. */
+    suspend fun awaitChange() {
+        kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+            history.recentPlays(1).drop(1).first()
+            kotlinx.coroutines.delay(400L)
+        }
     }
 
     fun refresh() {
