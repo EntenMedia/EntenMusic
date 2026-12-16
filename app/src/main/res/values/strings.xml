@@ -97,7 +97,7 @@
         <item quantity="other">An %1$d Tagen Musik gehört</item>
     </plurals>
     <string name="settings_title">Profil und Einstellungen</string>
-    <string name="settings_section_profile">Profil und Konto</string>
+    <string name="settings_section_profile">Profile</string>
     <string name="genres_custom_help">Füge eigene Genres und Stimmungen hinzu, zum Beispiel „Rap“. Sie erscheinen auf der Startseite hinter den vorhandenen und suchen Playlists zu „Name Playlist“.</string>
     <string name="genres_custom_name">Name (z. B. Rap)</string>
     <string name="genres_custom_query">Suchtext (optional)</string>
@@ -808,12 +808,12 @@
     <string name="liked_empty">Noch nichts mit dem Daumen nach oben markiert. Im Song-Menü gibt es "Mag ich".</string>
     <string name="menu_like">Mag ich</string>
     <string name="menu_unlike">Mag ich entfernen</string>
-    <string name="cat_profile">Profil und Daten</string>
+    <string name="cat_profile">Daten und Profile</string>
     <string name="cat_playback">Wiedergabe</string>
-    <string name="cat_design">Design und Startseite</string>
+    <string name="cat_design">Design und Anzeige</string>
     <string name="cat_ai">KI (Ente)</string>
-    <string name="cat_sources">Quellen und Dienste</string>
-    <string name="cat_storage">Speicher und Downloads</string>
+    <string name="cat_sources">Quellen und Verbindungen</string>
+    <string name="cat_storage">Speicher und Offline</string>
     <string name="cat_app">App</string>
     <string name="settings_section_home">Startseite</string>
     <string name="scrobble_last">Letzter Versuch: %1$s</string>
@@ -882,4 +882,17 @@
     <string name="hub_albums_empty">Noch keine Alben in der Bibliothek.</string>
     <string name="hub_none_found">Nichts gefunden.</string>
     <string name="hub_album_line">%1$s · %2$d Songs</string>
+    <string name="cat_accounts">Konten und Schlüssel</string>
+    <string name="keys_logins">Anmeldungen</string>
+    <string name="keys_gemini">Gemini-Key (Ente)</string>
+    <string name="keys_gemini_open">Gemini-Key eintragen</string>
+    <string name="keys_listenbrainz">ListenBrainz-Token</string>
+    <string name="keys_discord">Discord-Token</string>
+    <string name="keys_backup">Backup-Passwort</string>
+    <string name="keys_backup_open">Passwort für automatische Backups</string>
+    <string name="keys_status_set">eingetragen</string>
+    <string name="keys_status_empty">nicht eingetragen</string>
+    <string name="keys_status_signed_in">angemeldet</string>
+    <string name="keys_status_signed_out">nicht angemeldet</string>
+    <string name="keys_missing_hint">Das Token fehlt, trag es unter Konten und Schlüssel ein.</string>
 </resources>

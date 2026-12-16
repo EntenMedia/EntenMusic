@@ -137,14 +137,49 @@ fun SettingsScreen(
 
             Category(R.string.cat_profile, PlayerIcons.Person) {
                 Group(R.string.settings_section_profile, PlayerIcons.Person) {
-                    Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount)
                     Entry(R.string.profiles_title, PlayerIcons.Person, onOpenProfiles)
                 }
                 Group(R.string.settings_section_data, PlayerIcons.Cloud) {
                     Entry(R.string.backup_title, PlayerIcons.Cloud, onOpenBackup)
                     Entry(R.string.import_title, PlayerIcons.PlaylistAdd, onOpenImport)
                     LibraryExportButton()
-                    de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
+                }
+            }
+
+            Category(R.string.cat_accounts, PlayerIcons.Person) {
+                val secrets = me.knighthat.kreate3.preferences.Secrets
+                val youtube by secrets.YOUTUBE_COOKIES.state.collectAsStateWithLifecycle()
+                val subsonicUser by secrets.OPEN_SUBSONIC_USERNAME.state.collectAsStateWithLifecycle()
+                val subsonicKey by secrets.OPEN_SUBSONIC_API_KEY.state.collectAsStateWithLifecycle()
+                val backupPassword by secrets.BACKUP_PASSWORD.state.collectAsStateWithLifecycle()
+                Group(R.string.keys_logins, PlayerIcons.Person) {
+                    Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount, signedInStatus(youtube.isNotEmpty()))
+                    Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic, signedInStatus(subsonicUser.isNotEmpty() || subsonicKey.isNotEmpty()))
+                }
+                Group(R.string.keys_gemini, PlayerIcons.Similar) {
+                    Entry(R.string.keys_gemini_open, PlayerIcons.Similar, onOpenCloudAi)
+                }
+                Group(R.string.keys_listenbrainz, PlayerIcons.Cloud) {
+                    ListenBrainzKeyBlock()
+                }
+                Group(R.string.keys_discord, PlayerIcons.Cloud) {
+                    DiscordKeyBlock()
+                }
+                Group(R.string.keys_backup, PlayerIcons.Cloud) {
+                    Entry(R.string.keys_backup_open, PlayerIcons.Cloud, onOpenBackup, keyStatus(backupPassword.isNotEmpty()))
+                }
+            }
+
+            Category(R.string.cat_design, PlayerIcons.Tune) {
+                Group(R.string.appearance_title, PlayerIcons.Tune) {
+                    AppearanceBlock()
+                }
+                Group(R.string.player_look_title, PlayerIcons.Tune) {
+                    PlayerLookBlock()
+                }
+                Group(R.string.settings_section_home, PlayerIcons.Home) {
+                    Entry(R.string.home_order_entry, PlayerIcons.Sort, onOpenHomeOrder)
+                    CustomGenresBlock()
                 }
             }
 
@@ -166,19 +201,6 @@ fun SettingsScreen(
                 }
             }
 
-            Category(R.string.cat_design, PlayerIcons.Tune) {
-                Group(R.string.appearance_title, PlayerIcons.Tune) {
-                    AppearanceBlock()
-                }
-                Group(R.string.player_look_title, PlayerIcons.Tune) {
-                    PlayerLookBlock()
-                }
-                Group(R.string.settings_section_home, PlayerIcons.Home) {
-                    Entry(R.string.home_order_entry, PlayerIcons.Sort, onOpenHomeOrder)
-                    CustomGenresBlock()
-                }
-            }
-
             Category(R.string.cat_ai, PlayerIcons.Similar) {
                 Group(R.string.settings_section_ente, PlayerIcons.Similar) {
                     EnteSettingsBlock(onOpenCloudAi)
@@ -193,9 +215,6 @@ fun SettingsScreen(
             Category(R.string.cat_sources, PlayerIcons.Cloud) {
                 Group(R.string.yt_settings_title, PlayerIcons.Cloud) {
                     YouTubeSettingsBlock()
-                }
-                Group(R.string.settings_entry_sources, PlayerIcons.Cloud) {
-                    Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic)
                 }
                 Group(R.string.settings_section_connected, PlayerIcons.Home) {
                     Entry(R.string.smarthome_title, PlayerIcons.Home, onOpenSmartHome)
@@ -226,6 +245,7 @@ fun SettingsScreen(
             Category(R.string.cat_app, PlayerIcons.Settings) {
                 Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
                 Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
+                de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
                 Group(R.string.about_title, PlayerIcons.Info) { AboutBlock() }
             }
         }
@@ -562,13 +582,20 @@ private fun CustomGenresBlock() {
 }
 
 @Composable
-private fun Entry(label: Int, icon: ImageVector, onClick: () -> Unit) {
+private fun Entry(label: Int, icon: ImageVector, onClick: () -> Unit, status: String? = null) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Icon(icon, null, Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Text(stringResource(label), modifier = Modifier.weight(1f))
+        if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+@Composable
+private fun keyStatus(set: Boolean): String = stringResource(if (set) R.string.keys_status_set else R.string.keys_status_empty)
+
+@Composable
+private fun signedInStatus(signedIn: Boolean): String = stringResource(if (signedIn) R.string.keys_status_signed_in else R.string.keys_status_signed_out)
 
 /** Saves every song of the library, with the user's rating, as a CSV file where the user picks it. */
 @Composable
@@ -604,11 +631,37 @@ private fun LibraryExportButton() {
     }
 }
 
-/** Switch and token for sending the songs heard to ListenBrainz. */
+/** Switch and last result for sending the songs heard to ListenBrainz; the token is under accounts and keys. */
 @Composable
 private fun ScrobbleSettingsBlock() {
     val scrobbler = koinInject<de.entenmusic.scrobble.ListenBrainzScrobbler>()
     var on by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.value) }
+    val stored by me.knighthat.kreate3.preferences.Secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
+
+    SwitchRow(R.string.scrobble_enable, on) {
+        on = it
+        me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.update(it)
+    }
+    if (stored.isEmpty()) Text(
+        stringResource(R.string.keys_missing_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    Text(
+        stringResource(R.string.scrobble_last, scrobbler.lastResult().ifBlank { "-" }),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Text(
+        stringResource(R.string.scrobble_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The token of ListenBrainz with a check, under accounts and keys. */
+@Composable
+private fun ListenBrainzKeyBlock() {
+    val scrobbler = koinInject<de.entenmusic.scrobble.ListenBrainzScrobbler>()
     val stored by me.knighthat.kreate3.preferences.Secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
     var token by remember { mutableStateOf(stored) }
     // The saved token arrives when the profile's file is read, after the first frame
@@ -616,10 +669,6 @@ private fun ScrobbleSettingsBlock() {
     var result by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    SwitchRow(R.string.scrobble_enable, on) {
-        on = it
-        me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.update(it)
-    }
     androidx.compose.material3.OutlinedTextField(
         value = token,
         onValueChange = {
@@ -635,27 +684,15 @@ private fun ScrobbleSettingsBlock() {
         Text(stringResource(R.string.scrobble_check))
     }
     result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-    Text(
-        stringResource(R.string.scrobble_last, scrobbler.lastResult().ifBlank { "-" }),
-        style = MaterialTheme.typography.bodySmall,
-    )
-    Text(
-        stringResource(R.string.scrobble_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
-/** Switch, token and warning for the Discord status. */
+/** Switch, warning and status for the Discord status; the token is under accounts and keys. */
 @Composable
 private fun DiscordSettingsBlock() {
     val preference = me.knighthat.kreate3.preferences.Preferences.DISCORD_PRESENCE
     val discordStatus by de.entenmusic.discord.DiscordPresence.status.collectAsStateWithLifecycle()
     var on by remember { mutableStateOf(preference.value) }
     val stored by me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.state.collectAsStateWithLifecycle()
-    var token by remember { mutableStateOf(stored) }
-    var saved by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
 
     Text(
         stringResource(R.string.discord_warning),
@@ -688,6 +725,25 @@ private fun DiscordSettingsBlock() {
             androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.discord_risk_cancel)) }
         },
     )
+    if (stored.isEmpty()) Text(
+        stringResource(R.string.keys_missing_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    Text(
+        stringResource(R.string.discord_status, discordStatus.ifBlank { "Noch nichts gespielt oder aus" }),
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+/** The token of the Discord account with save and test, under accounts and keys. */
+@Composable
+private fun DiscordKeyBlock() {
+    val stored by me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.state.collectAsStateWithLifecycle()
+    var token by remember { mutableStateOf(stored) }
+    var saved by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(stored) { if (token.isEmpty()) token = stored }
+
     androidx.compose.material3.OutlinedTextField(
         value = token,
         onValueChange = { token = it },
@@ -707,6 +763,7 @@ private fun DiscordSettingsBlock() {
         }) { Text(stringResource(R.string.discord_test)) }
     }
     if (saved) Text(stringResource(R.string.discord_saved), style = MaterialTheme.typography.bodySmall)
+    val discordStatus by de.entenmusic.discord.DiscordPresence.status.collectAsStateWithLifecycle()
     Text(
         stringResource(R.string.discord_status, discordStatus.ifBlank { "Noch nichts gespielt oder aus" }),
         style = MaterialTheme.typography.bodySmall,

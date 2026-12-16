@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Einstellungen neu geordnet: Daten und Profile, Konten und Schlüssel (YouTube, OpenSubsonic, Gemini, ListenBrainz, Discord, Backup-Passwort mit Status), Design und Anzeige, Wiedergabe, Ente, Quellen und Verbindungen, Speicher und Offline, App.
 - Secrets (Tokens, Passwörter, Cookies) werden mit einem Schlüssel im Android-Keystore verschlüsselt gespeichert; alte Werte werden beim ersten Lesen automatisch umgeschrieben.
 - CI: GitHub-Actions sind auf feste Commits gepinnt.
 - Teilen aus der YouTube-App öffnet den Link in EntenMusic (Android 12+ zeigt unbestätigten Apps keine Link-Auswahl).
