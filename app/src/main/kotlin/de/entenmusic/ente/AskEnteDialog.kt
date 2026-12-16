@@ -40,14 +40,18 @@ import androidx.compose.ui.unit.dp
 import de.entenmusic.R
 import de.entenmusic.ai.AiTask
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.koin.compose.koinInject
 
 /** A question to the Ente about one song, for example who made it and what is like it. */
 @Composable
-fun AskEnteDialog(title: String, artists: String, onDismiss: () -> Unit) {
+fun AskEnteDialog(title: String, artists: String, songId: String? = null, onDismiss: () -> Unit) {
     val model = koinInject<EnteLanguageModel>()
+    val songRepo = koinInject<me.knighthat.kreate3.database.repository.SongRepository>()
+    val albumRepo = koinInject<me.knighthat.kreate3.database.repository.AlbumRepository>()
+    val historyRepo = koinInject<me.knighthat.kreate3.database.repository.HistoryRepository>()
     val scope = rememberCoroutineScope()
     var question by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf<String?>(null) }
@@ -76,11 +80,28 @@ fun AskEnteDialog(title: String, artists: String, onDismiss: () -> Unit) {
                     working = true
                     scope.launch {
                         val asked = question.ifBlank { defaultQuestion }.take(MAX_QUESTION)
+                        // What the app knows about the song goes with the question, so the answer need not guess it
+                        val facts = if (songId == null) "" else try {
+                            val song = songRepo.find(songId).first()
+                            val album = song?.albumId?.let { albumRepo.find(it).first() }?.name
+                            val plays = historyRepo.recentPlays(500).first().count { it.songId == songId }
+                            listOfNotNull(
+                                album?.let { "Album: $it" },
+                                song?.duration?.let { "Länge: ${it.inWholeSeconds / 60}:%02d".format(it.inWholeSeconds % 60) },
+                                if (plays > 0) "Der Hörer hat ihn zuletzt $plays-mal gespielt" else null,
+                            ).joinToString(". ").let { if (it.isEmpty()) "" else "Bekannt aus der App: $it. " }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            ""
+                        }
                         answer = try {
                             withTimeout(ASK_TIMEOUT_MS) {
                                 model.generate(
-                                    "Der Song ist \"$title\" von $artists. Antworte auf Deutsch, kurz und sachlich, " +
-                                        "erfinde nichts und sage, wenn du etwas nicht weißt. Frage: $asked",
+                                    "Der Song ist \"$title\" von $artists. $facts" +
+                                        "Antworte auf Deutsch in höchstens fünf kurzen Sätzen. Nenne nur, was du sicher weißt " +
+                                        "(Künstler, Album, Jahr, Genre, Stimmung, bekannte Ähnliche); wenn du etwas nicht sicher " +
+                                        "weißt, schreibe das und erfinde nichts. Frage: $asked",
                                     AiTask.SHORT_SUMMARY,
                                 )
                             } ?: "Keine Antwort."

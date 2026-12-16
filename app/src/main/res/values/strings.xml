@@ -98,7 +98,6 @@
     </plurals>
     <string name="settings_title">Profil und Einstellungen</string>
     <string name="settings_section_profile">Profil und Konto</string>
-    <string name="settings_section_genres">Genres und Stimmungen</string>
     <string name="genres_custom_help">Füge eigene Genres und Stimmungen hinzu, zum Beispiel „Rap“. Sie erscheinen auf der Startseite hinter den vorhandenen und suchen Playlists zu „Name Playlist“.</string>
     <string name="genres_custom_name">Name (z. B. Rap)</string>
     <string name="genres_custom_query">Suchtext (optional)</string>
@@ -115,7 +114,6 @@
     <string name="settings_section_ente">KI-Ente</string>
     <string name="settings_section_data">Daten</string>
     <string name="settings_section_connected">KI und Smart Home</string>
-    <string name="settings_section_app">App</string>
     <string name="cloudai_title">KI-Modus (Gemini)</string>
     <string name="cloudai_explain">Die KI der Ente ist Googles Gemini. Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel (kostenlos erzeugbar in Google AI Studio, ob und wie viel gratis möglich ist, bestimmt Google). Es verbraucht Datenvolumen. Standardmäßig ist die KI aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.</string>
     <string name="cloudai_enabled">Gemini verwenden</string>
@@ -128,7 +126,6 @@
     <string name="cloudai_test_failed">Fehlgeschlagen: %1$s</string>
     <string name="cloudai_test_running">Gemini wird gefragt …</string>
     <string name="ente_model_online">Antwortet Google Gemini, das verbraucht Datenvolumen. Die Ente wartet kurz auf die Antwort.</string>
-    <string name="ente_cloud_setup">Online-KI einrichten</string>
     <string name="settings_entry_sources">Quellen</string>
     <string name="smarthome_title">Smart Home</string>
     <string name="smarthome_explain">Die App sendet bei Play, Pause und Songwechsel eine Nachricht (JSON) an eine Webhook-Adresse, die du einträgst, zum Beispiel von Home Assistant (/api/webhook/…), Node-RED oder IFTTT. Was dann passiert, etwa das Licht dimmen, bestimmt deine Automatisierung. Die App ist kein Gerät, das Google Home, Alexa oder Matter finden könnten, und sie steuert keine Geräte selbst. Nur https-Adressen sind erlaubt, die Nachricht enthält Titel und Interpret.</string>
@@ -144,7 +141,6 @@
     <string name="home_retry">Erneut laden</string>
     <string name="home_empty">YouTube Music hat keine Empfehlungen geliefert.</string>
     <string name="player_open_on_play">Player beim Abspielen öffnen</string>
-    <string name="player_title">Player</string>
     <string name="player_lyrics">Songtext</string>
     <string name="player_lyrics_hide">Songtext aus</string>
     <string name="player_lyrics_loading">Lade Songtext …</string>
@@ -497,7 +493,6 @@
     <string name="hub_artists">Künstler</string>
     <string name="hub_playlists">Playlists</string>
     <string name="tab_home">Start</string>
-    <string name="tab_search">Suche</string>
     <string name="tab_playlists">Playlists</string>
     <string name="hub_search">Bibliothek durchsuchen</string>
     <string name="nav_classic">Alte Knopfreihe auf der Startseite statt der Leiste unten (falls dir etwas fehlt)</string>
@@ -787,14 +782,12 @@
     <string name="font_sample">Ente spielt Musik, 0123456789</string>
     <string name="lyrics_settings_font">Schriftart des Songtexts</string>
     <string name="downloads_title">Downloads und Speicher</string>
-    <string name="downloads_summary">%1$d Songs, %2$s belegt</string>
     <string name="downloads_where">Gespeichert im privaten App-Speicher (Ordner "downloads"). Andere Apps und der Dateimanager sehen sie nicht. Beim Deinstallieren werden sie gelöscht.</string>
     <string name="downloads_busy">Lädt gerade: noch %1$d, %2$d %%</string>
     <string name="downloads_delete_all">Alle löschen</string>
     <string name="downloads_delete">Download löschen</string>
     <string name="downloads_empty">Noch nichts heruntergeladen. Im Player oder im Song-Menü auf Download tippen.</string>
     <string name="home_ask_ente">Ente fragen (z. B. ruhige Musik zum Lernen)</string>
-    <string name="storage_overview">Speicher gesamt %4$s: Downloads %1$s, Song-Zwischenspeicher %2$s, Bilder %3$s</string>
     <string name="lyrics_earlier">Text früher</string>
     <string name="lyrics_later">Text später</string>
     <string name="voice_prompt">Jetzt sprechen</string>
