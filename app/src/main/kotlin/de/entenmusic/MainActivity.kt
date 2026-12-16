@@ -234,7 +234,6 @@ class MainActivity : ComponentActivity() {
         androidx.core.content.ContextCompat.registerReceiver(
             this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        lifecycleScope.launch { ScreenRequests.flow.collect { stack.push(it) } }
         // A due automatic backup, a little after the start so that it does not compete with it
         lifecycleScope.launch {
             kotlinx.coroutines.delay(45_000)
@@ -316,6 +315,7 @@ class MainActivity : ComponentActivity() {
                     screen != Screen.SIGN_IN
                 val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
                 val wideNav = de.entenmusic.ui.rememberIsWide()
+                androidx.compose.runtime.LaunchedEffect(Unit) { ScreenRequests.flow.collect { stack.push(it) } }
                 val showTabs = !classicNav && !wideNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
                     screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH || screen == Screen.PLAYLISTS)
                 Box(Modifier.fillMaxSize()) {
