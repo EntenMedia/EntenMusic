@@ -1,6 +1,9 @@
 # Changelog
 
 ## 16.12.2026
+- Automatisches Backup in einen gewählten Ordner (verschlüsselt, Passwort in der App, behält die letzten 5).
+- Wecker auch im Songmenü; Spracheingabe bei "Ente fragen"; Schalter "Alte Knopfreihe" unter Design.
+- Bibliothek und Verlauf aktualisieren sich über ein Datenbank-Signal statt per Dauerabfrage.
 
 - Navigation: Leiste unten (Start, Playlists, Bibliothek, Ente), Bibliothek als Kacheln mit Zählern, Suche oben, Künstler-Ansicht, Wecker-Kachel; die alte Knopfreihe ist per Einstellung wieder da.
 - Discord: Speichern- und Test-Button für den Token, Risiko-Dialog beim Einschalten.
