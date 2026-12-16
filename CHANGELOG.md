@@ -1,5 +1,17 @@
 # Changelog
 
+## 16.12.2026
+
+- Navigation: Leiste unten (Start, Playlists, Bibliothek, Ente), Bibliothek als Kacheln mit Zählern, Suche oben, Künstler-Ansicht, Wecker-Kachel; die alte Knopfreihe ist per Einstellung wieder da.
+- Discord: Speichern- und Test-Button für den Token, Risiko-Dialog beim Einschalten.
+- Links von youtube.com und youtu.be werden erkannt und von Android angeboten.
+- Offline: Hinweis statt Fehlercode; Überblenden auch in den Einstellungen.
+- Wecker: Knopf auf der Startseite, im Player wählbar, Einschlafen-Timer im Wecker.
+- Playlist: Doppelte entfernen, Sortierung übernehmen, in andere Playlist übernehmen; ListenBrainz-Top-Songs als Playlist.
+- Songtexte im Vollbild; Ente zu diesem Song mit Album, Länge und Hörverhalten; Rückblick-Schleife behoben.
+- Android Auto: Ordner „Mag ich“. Über EntenMusic mit Dank und Spendenlinks an Kreate.
+- Ungenutzte Texte und Klassen entfernt.
+
 ## 15.12.2026
 - Startseite: die Startseite von YouTube Music lädt bis zu zwei weitere Teile nach (mehr Reihen, zum Beispiel Zurzeit angesagt).
 - Design-Auswahl (inklusive Nacht-Neon) jetzt auch in Einstellungen, Aussehen; Startseite: Angesagte Songs aus der ersten Chart-Playlist, Neue Alben mit Ersatzanzeige und Log der Seitenelemente.
