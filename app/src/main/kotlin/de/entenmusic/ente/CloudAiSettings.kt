@@ -18,6 +18,7 @@
 package de.entenmusic.ente
 
 import android.content.Context
+import me.knighthat.kreate3.preferences.Secrets
 import androidx.core.content.edit
 import de.entenmusic.ai.AiMode
 
@@ -34,9 +35,28 @@ class CloudAiSettings(context: Context) {
         get() = store.getBoolean("enabled", false)
         set(value) = store.edit { putBoolean("enabled", value) }
 
+    /**
+     * The key is a secret: it is kept encrypted with the others. A key saved by an earlier version
+     * in this file is moved on the first read and removed here once the secret has it.
+     */
     var apiKey: String
-        get() = store.getString("key", "").orEmpty()
-        set(value) = store.edit { putString("key", value.trim()) }
+        get() {
+            val secret = Secrets.GEMINI_API_KEY.value
+            val legacy = store.getString("key", "").orEmpty()
+            if (secret.isNotEmpty()) {
+                if (legacy.isNotEmpty()) store.edit { remove("key") }
+                return secret
+            }
+            if (legacy.isNotEmpty()) {
+                Secrets.GEMINI_API_KEY.update(legacy)
+                return legacy
+            }
+            return ""
+        }
+        set(value) {
+            Secrets.GEMINI_API_KEY.update(value.trim())
+            store.edit { remove("key") }
+        }
 
     /** The "KI-Modus": which of the two Gemini models a task gets, see [de.entenmusic.ai.getModelForTask]. */
     var mode: AiMode

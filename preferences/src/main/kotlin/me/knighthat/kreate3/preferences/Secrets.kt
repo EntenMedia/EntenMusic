@@ -47,6 +47,9 @@ object Secrets : KoinComponent {
     /** The password of the automatic backups; it stays on the device, in the secrets, like the keys. */
     val BACKUP_PASSWORD by lazy { store.secret("backup_password") }
 
+    /** The user's key for the Gemini API (the AI Ente); it was in the app's own settings file before. */
+    val GEMINI_API_KEY by lazy { store.secret("gemini_api_key") }
+
     /** The user's own Discord token, used for the "Listening to" status; see `DiscordPresence` in `:app`. */
     val DISCORD_TOKEN by lazy { store.secret("discord_token") }
 

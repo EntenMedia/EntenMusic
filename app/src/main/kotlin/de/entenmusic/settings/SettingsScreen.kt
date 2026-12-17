@@ -157,7 +157,8 @@ fun SettingsScreen(
                     Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic, signedInStatus(subsonicUser.isNotEmpty() || subsonicKey.isNotEmpty()))
                 }
                 Group(R.string.keys_gemini, PlayerIcons.Similar) {
-                    Entry(R.string.keys_gemini_open, PlayerIcons.Similar, onOpenCloudAi)
+                    val cloudAi = koinInject<de.entenmusic.ente.CloudAiSettings>()
+                    Entry(R.string.keys_gemini_open, PlayerIcons.Similar, onOpenCloudAi, keyStatus(cloudAi.apiKey.isNotEmpty()))
                 }
                 Group(R.string.keys_listenbrainz, PlayerIcons.Cloud) {
                     ListenBrainzKeyBlock()
