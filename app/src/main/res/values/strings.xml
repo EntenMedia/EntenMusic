@@ -903,4 +903,6 @@
     <string name="recap_similar_note">Von ListenBrainz: Nutzer mit ähnlichem Geschmack. Die Liste gilt für alle Zeiträume.</string>
     <string name="recap_hits">Mehr von deinen Lieblingskünstlern</string>
     <string name="recap_hits_note">Von ListenBrainz: die meistgehörten Songs dieser Künstler.</string>
+    <string name="recap_hits_save">Als Playlist speichern</string>
+    <string name="recap_hits_playlist">Hits meiner Lieblingskünstler</string>
 </resources>

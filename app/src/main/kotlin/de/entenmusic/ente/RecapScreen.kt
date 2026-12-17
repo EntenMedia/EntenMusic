@@ -161,6 +161,32 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
     val pager = rememberPagerState(pageCount = { slides.size })
     var running by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
+    // The hits of the favorite artists as a playlist; it runs here so leaving the page does not stop it
+    val resolver = org.koin.compose.koinInject<de.entenmusic.importing.TrackResolver>()
+    val listSaver = org.koin.compose.koinInject<de.entenmusic.library.SongListSaver>()
+    var hitsMessage by remember { mutableStateOf<String?>(null) }
+    var hitsSaving by remember { mutableStateOf(false) }
+    val hitsPlaylistName = stringResource(R.string.recap_hits_playlist)
+    fun saveHits(found: RecapExtras) {
+        val wanted = found.hits.flatMap { it.songs }.map { de.entenmusic.ai.WantedTrack(it.title, listOfNotNull(it.artist)) }
+        scope.launch {
+            hitsSaving = true
+            hitsMessage = null
+            try {
+                val result = resolver.resolveAll(wanted) { done, total -> hitsMessage = "Suche Songs: $done von $total" }
+                val name = hitsPlaylistName + " " + java.time.LocalDate.now()
+                val count = if (result.songs.isEmpty()) 0 else listSaver.save(name, result.songs.map { it.song.id })
+                hitsMessage = if (count == 0) "Nichts gefunden, keine Playlist angelegt"
+                else "Playlist \"$name\" mit $count Songs gespeichert"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                hitsMessage = "Fehler: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                hitsSaving = false
+            }
+        }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     // The song of the recap plays behind it, and stops with the slideshow
@@ -226,7 +252,7 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
                     .bubbles(seed = page * 31 + recap.period.ordinal),
                 contentAlignment = Alignment.Center,
             ) {
-                Page(slides[page], recap, extras, visible = pager.currentPage == page)
+                Page(slides[page], recap, extras, visible = pager.currentPage == page, hitsMessage = hitsMessage, hitsSaving = hitsSaving, onSaveHits = ::saveHits)
             }
         }
 
@@ -309,7 +335,15 @@ private fun Modifier.bubbles(seed: Int): Modifier {
 }
 
 @Composable
-private fun Page(slide: RecapSlide, recap: ListeningRecap, extras: RecapExtras?, visible: Boolean) {
+private fun Page(
+    slide: RecapSlide,
+    recap: ListeningRecap,
+    extras: RecapExtras?,
+    visible: Boolean,
+    hitsMessage: String?,
+    hitsSaving: Boolean,
+    onSaveHits: (RecapExtras) -> Unit,
+) {
     Column(
         modifier = Modifier.padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -398,6 +432,8 @@ private fun Page(slide: RecapSlide, recap: ListeningRecap, extras: RecapExtras?,
                     artist.songs.forEach { Small(it.title) }
                 }
                 Small(stringResource(R.string.recap_hits_note))
+                Button(enabled = !hitsSaving, onClick = { onSaveHits(found) }) { Text(stringResource(R.string.recap_hits_save)) }
+                hitsMessage?.let { Small(it) }
             }
 
             RecapSlide.OUTRO -> {
