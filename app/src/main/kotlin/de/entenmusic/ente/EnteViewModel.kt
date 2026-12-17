@@ -122,7 +122,6 @@ class EnteViewModel(
     private companion object {
         const val CACHE_MS = 60_000L
         const val BEST_OF_MIN = 5
-        const val BEST_OF_PLAY = 15
         val BEST_OF_SPANS = listOf(
             Triple("Best-of der Woche", 7, AutoPeriod.WEEK),
             Triple("Best-of der letzten 3 Wochen", 21, AutoPeriod.WEEK),
@@ -421,10 +420,6 @@ class EnteViewModel(
             if (tracks.size >= BEST_OF_MIN) BestOf(title, days, tracks) else null
         }
     }
-
-    /** Resolves up to [BEST_OF_PLAY] songs of a best-of list so they can be played. */
-    suspend fun playAll(tracks: List<Track>): List<PlayableSong> =
-        tracks.take(BEST_OF_PLAY).mapNotNull { playable(it) }
 
     // The history can be years of listens. It is read once and reused for a minute, so changing the
     // level or making several playlists in a row doesn't read it all again

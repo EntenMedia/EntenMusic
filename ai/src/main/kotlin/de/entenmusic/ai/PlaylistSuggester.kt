@@ -100,7 +100,6 @@ class PlaylistSuggester(
 
     companion object {
         const val DEFAULT_COUNT = 8
-        const val MIN_COUNT = 6
         private const val PER_SEED = 25
     }
 }

@@ -126,7 +126,6 @@
     <string name="cloudai_test_failed">Fehlgeschlagen: %1$s</string>
     <string name="cloudai_test_running">Gemini wird gefragt …</string>
     <string name="ente_model_online">Antwortet Google Gemini, das verbraucht Datenvolumen. Die Ente wartet kurz auf die Antwort.</string>
-    <string name="settings_entry_sources">Quellen</string>
     <string name="smarthome_title">Smart Home</string>
     <string name="smarthome_explain">Die App sendet bei Play, Pause und Songwechsel eine Nachricht (JSON) an eine Webhook-Adresse, die du einträgst, zum Beispiel von Home Assistant (/api/webhook/…), Node-RED oder IFTTT. Was dann passiert, etwa das Licht dimmen, bestimmt deine Automatisierung. Die App ist kein Gerät, das Google Home, Alexa oder Matter finden könnten, und sie steuert keine Geräte selbst. Nur https-Adressen sind erlaubt, die Nachricht enthält Titel und Interpret.</string>
     <string name="smarthome_url">Webhook-Adresse (https://…)</string>
