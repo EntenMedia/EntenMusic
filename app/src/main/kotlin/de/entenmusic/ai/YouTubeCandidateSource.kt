@@ -42,15 +42,19 @@ class YouTubeCandidateSource(private val provider: YouTubeProvider) : CandidateS
         return this
     }
 
-    private companion object {
-        const val MAX_SONG_MINUTES = 12
-        val COLLECTION_WORDS = Regex("""\b(playlist|megamix|non[- ]?stop|compilation|full album|best of|greatest hits|top \d+)\b""", RegexOption.IGNORE_CASE)
+    internal companion object {
+        private const val MAX_SONG_MINUTES = 12
+        private val COLLECTION_WORDS = Regex("""\b(playlist|megamix|non[- ]?stop|compilation|full album|best of|greatest hits|top \d+)\b""", RegexOption.IGNORE_CASE)
 
         /**
          * A recommendation run asks about ten seeds with about fifty songs each. With 300 places the
          * first ones were gone by the time one was picked, then it could not be queued or kept.
          */
-        const val MAX_SEEN = 3000
+        private const val MAX_SEEN = 3000
+
+        /** Whether a title and length (in minutes, if known) belong to a mix or album rather than a song. */
+        fun isCollection(title: String?, minutes: Long?): Boolean =
+            (minutes ?: 0) >= MAX_SONG_MINUTES || COLLECTION_WORDS.containsMatchIn(title.orEmpty())
     }
 
     /** The radio of the seed, which is YouTube Music's own "songs like this". */
@@ -84,9 +88,7 @@ class YouTubeCandidateSource(private val provider: YouTubeProvider) : CandidateS
 
     /** Mixes, compilations and whole albums are not songs: the title says so or the length is far above a song's. */
     private fun looksLikeCollection(remote: RemoteSong): Boolean {
-        val title = remote.song.name.orEmpty()
-        val tooLong = (remote.song.duration?.inWholeMinutes ?: 0) >= MAX_SONG_MINUTES
-        return tooLong || COLLECTION_WORDS.containsMatchIn(title)
+        return isCollection(remote.song.name, remote.song.duration?.inWholeMinutes)
     }
 
     /** The song results for the artist's name, kept to songs that credit the artist. */
