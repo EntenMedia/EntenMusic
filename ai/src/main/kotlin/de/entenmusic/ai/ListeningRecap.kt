@@ -32,6 +32,22 @@ val AutoPeriod.spanDays: Int
 /** The day of the span with the most listening and how long it was, in whole minutes. */
 data class BusiestDay(val date: LocalDate, val minutes: Int)
 
+/** The song heard on the most different days of the span, [days] is how many. */
+data class LoyalSong(val name: String, val days: Int)
+
+/** The part of the day with the most listening. */
+enum class PartOfDay(val hours: IntRange) {
+    MORNING(5..10), AFTERNOON(11..16), EVENING(17..21), NIGHT(22..28);
+
+    companion object {
+        /** The part with the most minutes in [hourly] (24 values, midnight first), `null` when nothing was heard. */
+        fun of(hourly: List<Int>): PartOfDay? {
+            if (hourly.size != 24 || hourly.none { it > 0 }) return null
+            return entries.maxByOrNull { part -> part.hours.sumOf { hourly[it % 24] } }
+        }
+    }
+}
+
 /**
  * The look back at a week, a month or a year, counted from the user's own listens only: the time
  * listened, what was played most, which artists were heard for the first time, on how many days
@@ -48,6 +64,9 @@ data class BusiestDay(val date: LocalDate, val minutes: Int)
  * @property busiestDay the day with the most minutes, `null` when nothing was played
  * @property dailyMinutes the minutes played on each day of the span, the oldest day first and today
  * last, empty when nothing was played
+ * @property hourlyMinutes the minutes played in each hour of the day (24 values, midnight first), empty when nothing was played
+ * @property longestStreak the most days in a row with something played in the span
+ * @property loyalSong the song played on the most different days, `null` unless one was played on at least two days
  * @property topTrack the song behind [topSong], to play it behind the slideshow, `null` when nothing was played
  */
 data class ListeningRecap(
@@ -66,6 +85,9 @@ data class ListeningRecap(
     val busiestDay: BusiestDay?,
     val dailyMinutes: List<Int> = emptyList(),
     val topTrack: Track? = null,
+    val hourlyMinutes: List<Int> = emptyList(),
+    val longestStreak: Int = 0,
+    val loyalSong: LoyalSong? = null,
 ) {
 
     val isEmpty: Boolean get() = plays == 0
@@ -111,6 +133,21 @@ data class ListeningRecap(
                 minutesOf(perDay[today.minusDays(back.toLong())].orEmpty())
             }
 
+            val hourlySeconds = IntArray(24)
+            span.forEach {
+                val hour = Instant.ofEpochMilli(it.atMillis).atZone(zone).hour
+                hourlySeconds[hour] += it.playedSeconds
+            }
+            val loyal = span.groupBy { it.track.key }.values
+                .map { listens ->
+                    val days = listens.map { Instant.ofEpochMilli(it.atMillis).atZone(zone).toLocalDate() }.distinct().size
+                    Triple(listens.first().track, days, listens.size)
+                }
+                .filter { it.second >= 2 }
+                .sortedWith(compareByDescending<Triple<Track, Int, Int>> { it.second }.thenByDescending { it.third }.thenBy { it.first.id })
+                .firstOrNull()
+                ?.let { (track, days, _) -> LoyalSong(track.title + " – " + track.artists.joinToString(", "), days) }
+
             return ListeningRecap(
                 period = period,
                 plays = stats.plays,
@@ -126,11 +163,27 @@ data class ListeningRecap(
                 activeDays = perDay.size,
                 busiestDay = busiest,
                 dailyMinutes = daily,
+                hourlyMinutes = hourlySeconds.map { it / 60 },
+                longestStreak = longestRun(perDay.keys),
+                loyalSong = loyal,
                 topTrack = span.groupBy { it.track.key }.values
                     .map { listens -> listens.first().track to listens.size }
                     .sortedWith(compareByDescending<Pair<Track, Int>> { it.second }.thenBy { it.first.id })
                     .firstOrNull()?.first,
             )
+        }
+
+        /** The most days in a row among [days]. */
+        internal fun longestRun(days: Collection<LocalDate>): Int {
+            var best = 0
+            var run = 0
+            var previous: LocalDate? = null
+            for (day in days.sorted()) {
+                run = if (previous != null && previous.plusDays(1) == day) run + 1 else 1
+                best = maxOf(best, run)
+                previous = day
+            }
+            return best
         }
 
         private fun minutesOf(listens: List<Listen>) = listens.sumOf { it.playedSeconds } / 60

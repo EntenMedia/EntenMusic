@@ -905,4 +905,26 @@
     <string name="recap_hits_note">Von ListenBrainz: die meistgehörten Songs dieser Künstler.</string>
     <string name="recap_hits_save">Als Playlist speichern</string>
     <string name="recap_hits_playlist">Hits meiner Lieblingskünstler</string>
+    <string name="recap_daypart_title">Deine Hörzeit</string>
+    <string name="recap_daypart_morning">Frühaufsteher</string>
+    <string name="recap_daypart_afternoon">Tagsüber-Hörer</string>
+    <string name="recap_daypart_evening">Feierabend-Hörer</string>
+    <string name="recap_daypart_night">Nachteule</string>
+    <string name="recap_daypart_axis">Die Balken zeigen 0 bis 23 Uhr.</string>
+    <string name="recap_daypart_morning_note">Die meiste Musik läuft bei dir zwischen 5 und 11 Uhr.</string>
+    <string name="recap_daypart_afternoon_note">Die meiste Musik läuft bei dir zwischen 11 und 17 Uhr.</string>
+    <string name="recap_daypart_evening_note">Die meiste Musik läuft bei dir zwischen 17 und 22 Uhr.</string>
+    <string name="recap_daypart_night_note">Die meiste Musik läuft bei dir zwischen 22 und 5 Uhr.</string>
+    <string name="recap_streak_title">Deine längste Serie</string>
+    <string name="recap_streak_note">So viele Tage hintereinander lief bei dir Musik.</string>
+    <plurals name="recap_days_in_a_row">
+        <item quantity="one">%d Tag in Folge</item>
+        <item quantity="other">%d Tage in Folge</item>
+    </plurals>
+    <string name="recap_loyal_title">Dein Treue-Song</string>
+    <string name="recap_loyal_note">Dieser Song kam an den meisten verschiedenen Tagen zu dir zurück.</string>
+    <plurals name="recap_loyal_days">
+        <item quantity="one">an %d Tag gehört</item>
+        <item quantity="other">an %d verschiedenen Tagen gehört</item>
+    </plurals>
 </resources>

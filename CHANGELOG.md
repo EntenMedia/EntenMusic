@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Rückblick: drei neue Folgen aus der eigenen Hörhistorie: Hörzeit (Tageszeit-Typ mit Balken über 24 Stunden), längste Serie (Tage in Folge) und Treue-Song (an den meisten verschiedenen Tagen gehört).
 - Rückblick: zwei neue Folgen von ListenBrainz, nur mit eingetragenem und erkanntem Token: Hörverwandte (ähnlicher Geschmack) und die Hits der drei meistgehörten Künstler des Zeitraums (mit "Als Playlist speichern").
 - Künstlerliste: Favoriten-Reihe, Wiedergabezahl und letztes Hören pro Künstler (aus dem Verlauf), Sortierung nach Meist gehört und Zuletzt gehört, Buchstabenleiste zum Springen.
 - Der Gemini-Key liegt jetzt bei den verschlüsselten Secrets (vorher unverschlüsselt in einer eigenen Datei); ein vorhandener Key wird beim ersten Start umgezogen. Status in Konten und Schlüssel.

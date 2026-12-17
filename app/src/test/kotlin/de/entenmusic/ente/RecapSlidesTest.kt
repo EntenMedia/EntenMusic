@@ -19,6 +19,7 @@ package de.entenmusic.ente
 
 import de.entenmusic.ai.AutoPeriod
 import de.entenmusic.ai.BusiestDay
+import de.entenmusic.ai.LoyalSong
 import de.entenmusic.ai.ListeningRecap
 import de.entenmusic.ai.Ranked
 import de.entenmusic.scrobble.ArtistHits
@@ -51,6 +52,9 @@ class RecapSlidesTest {
         newArtistCount = newArtistCount,
         activeDays = 6,
         busiestDay = BusiestDay(LocalDate.of(2026, 12, 1), 20),
+        hourlyMinutes = List(24) { if (it == 21) 30 else 0 },
+        longestStreak = 4,
+        loyalSong = LoyalSong("S – X", 5),
     )
 
     @Test

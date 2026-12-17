@@ -104,6 +104,37 @@ class ListeningRecapTest {
     }
 
     @Test
+    fun `the longest run of days in a row is found`() {
+        val days = listOf(1, 2, 3, 5, 6, 10).map { LocalDate.of(2026, 12, it) }
+        assertEquals(3, ListeningRecap.longestRun(days))
+        assertEquals(0, ListeningRecap.longestRun(emptyList()))
+    }
+
+    @Test
+    fun `the part of the day with the most minutes names the listener`() {
+        val night = List(24) { if (it == 23 || it == 1) 20 else 1 }
+        assertEquals(PartOfDay.NIGHT, PartOfDay.of(night))
+        val morning = List(24) { if (it == 8) 50 else 0 }
+        assertEquals(PartOfDay.MORNING, PartOfDay.of(morning))
+        assertNull(PartOfDay.of(List(24) { 0 }))
+    }
+
+    @Test
+    fun `the loyal song is the one heard on most different days`() {
+        val a = track("a", artist = "A")
+        val b = track("b", artist = "B")
+        val result = recap(
+            AutoPeriod.WEEK,
+            // a: three plays on one day, b: one play each on two days
+            listen(a, now - DAY, 180), listen(a, now - DAY + 1, 180), listen(a, now - DAY + 2, 180),
+            listen(b, now - 2 * DAY, 180), listen(b, now - 4 * DAY, 180),
+        )
+        assertEquals(2, result.loyalSong?.days)
+        assertTrue(result.loyalSong!!.name.contains("B"))
+        assertTrue(result.hourlyMinutes.size == 24 && result.hourlyMinutes.sum() > 0)
+    }
+
+    @Test
     fun `a skipped listen counts nowhere`() {
         val a = track("a")
         val result = recap(AutoPeriod.WEEK, listen(a, now - DAY, 5))
