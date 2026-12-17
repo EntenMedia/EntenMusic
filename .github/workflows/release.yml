@@ -2,10 +2,10 @@
 # from GitHub Secrets and exist only on the runner for the duration of the job.
 #
 # Secrets (Settings > Secrets and variables > Actions):
-#   ENTENMUSIC_KEYSTORE_BASE64    the .jks file, base64 encoded (base64 -w0 release.jks)
-#   ENTENMUSIC_KEYSTORE_PASSWORD
-#   ENTENMUSIC_KEY_ALIAS
-#   ENTENMUSIC_KEY_PASSWORD
+#   SIGNING_KEY_BASE64    the .jks/.keystore file, base64 encoded (base64 -w0 release.keystore)
+#   KEY_STORE_PASSWORD
+#   KEY_ALIAS
+#   KEY_PASSWORD
 name: Release
 
 on:
@@ -39,11 +39,11 @@ jobs:
 
       - name: Decode keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.ENTENMUSIC_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
         shell: bash
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret ENTENMUSIC_KEYSTORE_BASE64 is missing, no signed APK without it"
+            echo "::error::Secret SIGNING_KEY_BASE64 is missing, no signed APK without it"
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -51,9 +51,9 @@ jobs:
       - name: Build signed release APK
         env:
           ENTENMUSIC_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          ENTENMUSIC_KEYSTORE_PASSWORD: ${{ secrets.ENTENMUSIC_KEYSTORE_PASSWORD }}
-          ENTENMUSIC_KEY_ALIAS: ${{ secrets.ENTENMUSIC_KEY_ALIAS }}
-          ENTENMUSIC_KEY_PASSWORD: ${{ secrets.ENTENMUSIC_KEY_PASSWORD }}
+          ENTENMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ENTENMUSIC_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ENTENMUSIC_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew --console=plain --warning-mode all assembleRelease
 
       - name: Verify signature and write SHA-256
