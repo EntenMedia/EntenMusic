@@ -899,4 +899,8 @@
     <string name="hub_sort_recent">Zuletzt gehört</string>
     <string name="hub_favorites">Deine Favoriten</string>
     <string name="hub_artist_heard">%1$dx gehört</string>
+    <string name="recap_similar">Deine Hörverwandten</string>
+    <string name="recap_similar_note">Von ListenBrainz: Nutzer mit ähnlichem Geschmack. Die Liste gilt für alle Zeiträume.</string>
+    <string name="recap_hits">Mehr von deinen Lieblingskünstlern</string>
+    <string name="recap_hits_note">Von ListenBrainz: die meistgehörten Songs dieser Künstler.</string>
 </resources>

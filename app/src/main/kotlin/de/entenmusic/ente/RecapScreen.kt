@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -77,6 +78,9 @@ import de.entenmusic.R
 import de.entenmusic.ai.AutoPeriod
 import de.entenmusic.ai.ListeningRecap
 import de.entenmusic.ai.Ranked
+import de.entenmusic.scrobble.ListenBrainzStats
+import de.entenmusic.scrobble.ListenRange
+import de.entenmusic.scrobble.RecapExtras
 import de.entenmusic.playback.PlayerIcons
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
@@ -84,10 +88,10 @@ import java.time.format.FormatStyle
 import kotlin.random.Random
 
 /** The pages of a recap, in the order they are shown. */
-internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, NEW_ARTISTS, DAYS, OUTRO }
+internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, NEW_ARTISTS, DAYS, SIMILAR, HITS, OUTRO }
 
 /** The pages there is something to say on: a recap without listens has none, one without new artists skips that page. */
-internal fun slidesOf(recap: ListeningRecap): List<RecapSlide> {
+internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<RecapSlide> {
     if (recap.isEmpty) return emptyList()
     return RecapSlide.entries.filter { slide ->
         when (slide) {
@@ -96,6 +100,8 @@ internal fun slidesOf(recap: ListeningRecap): List<RecapSlide> {
             RecapSlide.TOP_ARTISTS -> recap.topArtists.isNotEmpty()
             RecapSlide.NEW_ARTISTS -> recap.newArtistCount > 0
             RecapSlide.DAYS -> recap.busiestDay != null
+            RecapSlide.SIMILAR -> extras?.similar?.isNotEmpty() == true
+            RecapSlide.HITS -> extras?.hits?.isNotEmpty() == true
             else -> true
         }
     }
@@ -123,7 +129,20 @@ private val PALETTES = listOf(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -> Unit = {}) {
-    val slides = remember(recap) { slidesOf(recap) }
+    // What ListenBrainz adds, only with a token that it knows; no token or no answer shows nothing of it
+    val token by me.knighthat.kreate3.preferences.Secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
+    val stats = org.koin.compose.koinInject<ListenBrainzStats>()
+    var extras by remember { mutableStateOf<RecapExtras?>(null) }
+    LaunchedEffect(recap.period, token) {
+        extras = if (token.isBlank()) null else stats.recapExtras(
+            when (recap.period) {
+                AutoPeriod.WEEK -> ListenRange.WEEK
+                AutoPeriod.MONTH -> ListenRange.MONTH
+                AutoPeriod.YEAR -> ListenRange.YEAR
+            },
+        ).takeUnless { it.isEmpty }
+    }
+    val slides = remember(recap, extras) { slidesOf(recap, extras) }
     val scope = rememberCoroutineScope()
 
     if (slides.isEmpty()) {
@@ -207,7 +226,7 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
                     .bubbles(seed = page * 31 + recap.period.ordinal),
                 contentAlignment = Alignment.Center,
             ) {
-                Page(slides[page], recap, visible = pager.currentPage == page)
+                Page(slides[page], recap, extras, visible = pager.currentPage == page)
             }
         }
 
@@ -290,7 +309,7 @@ private fun Modifier.bubbles(seed: Int): Modifier {
 }
 
 @Composable
-private fun Page(slide: RecapSlide, recap: ListeningRecap, visible: Boolean) {
+private fun Page(slide: RecapSlide, recap: ListeningRecap, extras: RecapExtras?, visible: Boolean) {
     Column(
         modifier = Modifier.padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -364,6 +383,21 @@ private fun Page(slide: RecapSlide, recap: ListeningRecap, visible: Boolean) {
                         )
                     )
                 }
+            }
+
+            RecapSlide.SIMILAR -> extras?.let { found ->
+                Small(stringResource(R.string.recap_similar))
+                found.similar.forEach { Chip("${it.name} · ${it.percent} %") }
+                Small(stringResource(R.string.recap_similar_note))
+            }
+
+            RecapSlide.HITS -> extras?.let { found ->
+                Small(stringResource(R.string.recap_hits))
+                found.hits.forEach { artist ->
+                    Big(artist.artist)
+                    artist.songs.forEach { Small(it.title) }
+                }
+                Small(stringResource(R.string.recap_hits_note))
             }
 
             RecapSlide.OUTRO -> {

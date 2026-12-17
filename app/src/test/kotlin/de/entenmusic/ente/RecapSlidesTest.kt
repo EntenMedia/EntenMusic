@@ -21,6 +21,10 @@ import de.entenmusic.ai.AutoPeriod
 import de.entenmusic.ai.BusiestDay
 import de.entenmusic.ai.ListeningRecap
 import de.entenmusic.ai.Ranked
+import de.entenmusic.scrobble.ArtistHits
+import de.entenmusic.scrobble.ListenEntry
+import de.entenmusic.scrobble.RecapExtras
+import de.entenmusic.scrobble.SimilarListener
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,7 +55,26 @@ class RecapSlidesTest {
 
     @Test
     fun aFullRecapShowsEveryPage() {
-        assertEquals(RecapSlide.entries, slidesOf(recap()))
+        // The pages of ListenBrainz only come with what it delivered
+        assertEquals(RecapSlide.entries - RecapSlide.SIMILAR - RecapSlide.HITS, slidesOf(recap()))
+    }
+
+    @Test
+    fun listenBrainzPagesComeBeforeTheEndWhenThereIsSomethingToShow() {
+        val extras = RecapExtras(
+            similar = listOf(SimilarListener("anna", 80)),
+            hits = listOf(ArtistHits("X", listOf(ListenEntry("Song", "X", 10)))),
+        )
+        val slides = slidesOf(recap(), extras)
+        assertEquals(RecapSlide.entries, slides)
+        assertEquals(RecapSlide.OUTRO, slides.last())
+    }
+
+    @Test
+    fun anEmptyListenBrainzAnswerAddsNoPage() {
+        val slides = slidesOf(recap(), RecapExtras(emptyList(), emptyList()))
+        assertFalse(RecapSlide.SIMILAR in slides)
+        assertFalse(RecapSlide.HITS in slides)
     }
 
     @Test
