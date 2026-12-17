@@ -437,9 +437,10 @@ private fun Page(
                     if (compare.previousPlays == 0) stringResource(R.string.recap_compare_new, compare.plays)
                     else stringResource(R.string.recap_compare_plays, compare.plays, compare.previousPlays)
                 )
+                val before = compare.previousTop
                 Small(
-                    if (compare.previousTop == null || compare.previousTop == compare.artist) stringResource(R.string.recap_compare_same)
-                    else stringResource(R.string.recap_compare_before, compare.previousTop)
+                    if (before == null || before == compare.artist) stringResource(R.string.recap_compare_same)
+                    else stringResource(R.string.recap_compare_before, before)
                 )
             }
 
