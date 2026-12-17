@@ -935,4 +935,9 @@
         <item quantity="one">%d neuer Song</item>
         <item quantity="other">%d neue Songs</item>
     </plurals>
+    <string name="recap_compare_title">Dein Künstler des Zeitraums</string>
+    <string name="recap_compare_plays">%1$dx gehört, im Zeitraum davor %2$dx</string>
+    <string name="recap_compare_new">%1$dx gehört, davor gar nicht</string>
+    <string name="recap_compare_same">Er war auch davor dein Künstler Nummer 1.</string>
+    <string name="recap_compare_before">Davor war %1$s bei dir vorn.</string>
 </resources>

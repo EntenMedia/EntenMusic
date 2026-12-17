@@ -35,6 +35,12 @@ data class BusiestDay(val date: LocalDate, val minutes: Int)
 /** The song heard on the most different days of the span, [days] is how many. */
 data class LoyalSong(val name: String, val days: Int)
 
+/**
+ * The artist most played in the span against the span before: [plays] now, [previousPlays] then, and
+ * who was ahead then ([previousTop], `null` when nothing was played then).
+ */
+data class ArtistCompare(val artist: String, val plays: Int, val previousPlays: Int, val previousTop: String?)
+
 /** The part of the day with the most listening. */
 enum class PartOfDay(val hours: IntRange) {
     MORNING(5..10), AFTERNOON(11..16), EVENING(17..21), NIGHT(22..28);
@@ -69,6 +75,7 @@ enum class PartOfDay(val hours: IntRange) {
  * @property loyalSong the song played on the most different days, `null` unless one was played on at least two days
  * @property newSongs how many songs were heard for the first time in the span
  * @property newSongsAgain how many of those were played more than once in the span
+ * @property artistCompare the favorite artist of the span against the span before, `null` when there is no span before to compare with
  * @property topTrack the song behind [topSong], to play it behind the slideshow, `null` when nothing was played
  */
 data class ListeningRecap(
@@ -92,6 +99,7 @@ data class ListeningRecap(
     val loyalSong: LoyalSong? = null,
     val newSongs: Int = 0,
     val newSongsAgain: Int = 0,
+    val artistCompare: ArtistCompare? = null,
 ) {
 
     val isEmpty: Boolean get() = plays == 0
@@ -155,6 +163,22 @@ data class ListeningRecap(
             val knownSongs = before.map { it.track.key }.toHashSet()
             val freshSongs = span.groupBy { it.track.key }.filterKeys { it !in knownSongs }.values
 
+            val compare = stats.topArtists.firstOrNull()?.takeIf { previous.isNotEmpty() }?.let { top ->
+                val before = HashMap<String, Pair<String, Int>>()
+                previous.forEach { listen ->
+                    listen.track.artists.distinctBy { normalizeText(it) }.forEach { name ->
+                        val key = normalizeText(name)
+                        if (key.isNotEmpty()) before.merge(key, name to 1) { old, _ -> old.first to old.second + 1 }
+                    }
+                }
+                ArtistCompare(
+                    artist = top.name,
+                    plays = top.plays,
+                    previousPlays = before[normalizeText(top.name)]?.second ?: 0,
+                    previousTop = before.values.maxWithOrNull(compareBy<Pair<String, Int>> { it.second }.thenByDescending { it.first })?.first,
+                )
+            }
+
             return ListeningRecap(
                 period = period,
                 plays = stats.plays,
@@ -173,6 +197,7 @@ data class ListeningRecap(
                 hourlyMinutes = hourlySeconds.map { it / 60 },
                 longestStreak = longestRun(perDay.keys),
                 loyalSong = loyal,
+                artistCompare = compare,
                 newSongs = freshSongs.size,
                 newSongsAgain = freshSongs.count { it.size >= 2 },
                 topTrack = span.groupBy { it.track.key }.values

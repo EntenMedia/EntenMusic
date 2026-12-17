@@ -89,7 +89,7 @@ import java.time.format.FormatStyle
 import kotlin.random.Random
 
 /** The pages of a recap, in the order they are shown. */
-internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, NEW_ARTISTS, DISCOVERIES, DAYS, DAYPART, STREAK, LOYAL, SIMILAR, HITS, OUTRO }
+internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, ARTIST_COMPARE, NEW_ARTISTS, DISCOVERIES, DAYS, DAYPART, STREAK, LOYAL, SIMILAR, HITS, OUTRO }
 
 /** The pages there is something to say on: a recap without listens has none, one without new artists skips that page. */
 internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<RecapSlide> {
@@ -101,6 +101,7 @@ internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<
             RecapSlide.TOP_ARTISTS -> recap.topArtists.isNotEmpty()
             RecapSlide.NEW_ARTISTS -> recap.newArtistCount > 0
             RecapSlide.DAYS -> recap.busiestDay != null
+            RecapSlide.ARTIST_COMPARE -> recap.artistCompare != null
             RecapSlide.DISCOVERIES -> recap.newSongs > 0
             RecapSlide.DAYPART -> PartOfDay.of(recap.hourlyMinutes) != null
             RecapSlide.STREAK -> recap.longestStreak >= 2
@@ -427,6 +428,19 @@ private fun Page(
             RecapSlide.TOP_ARTISTS -> {
                 Small(stringResource(R.string.recap_top_artists))
                 Ranking(recap.topArtists, visible)
+            }
+
+            RecapSlide.ARTIST_COMPARE -> recap.artistCompare?.let { compare ->
+                Small(stringResource(R.string.recap_compare_title))
+                Huge(compare.artist, size = 40)
+                Chip(
+                    if (compare.previousPlays == 0) stringResource(R.string.recap_compare_new, compare.plays)
+                    else stringResource(R.string.recap_compare_plays, compare.plays, compare.previousPlays)
+                )
+                Small(
+                    if (compare.previousTop == null || compare.previousTop == compare.artist) stringResource(R.string.recap_compare_same)
+                    else stringResource(R.string.recap_compare_before, compare.previousTop)
+                )
             }
 
             RecapSlide.NEW_ARTISTS -> {

@@ -134,6 +134,28 @@ class ListeningRecapTest {
     }
 
     @Test
+    fun `the favorite artist is compared with the span before`() {
+        val a = track("a", artist = "A")
+        val b = track("b", artist = "B")
+        val result = recap(
+            AutoPeriod.WEEK,
+            listen(a, now - DAY), listen(a, now - 2 * DAY), listen(a, now - 3 * DAY),
+            listen(a, now - 10 * DAY), listen(b, now - 11 * DAY), listen(b, now - 12 * DAY),
+        )
+        val compare = result.artistCompare!!
+        assertEquals("A", compare.artist)
+        assertEquals(3, compare.plays)
+        assertEquals(1, compare.previousPlays)
+        assertEquals("B", compare.previousTop)
+    }
+
+    @Test
+    fun `without a span before there is nothing to compare`() {
+        val a = track("a", artist = "A")
+        assertNull(recap(AutoPeriod.WEEK, listen(a, now - DAY)).artistCompare)
+    }
+
+    @Test
     fun `the loyal song is the one heard on most different days`() {
         val a = track("a", artist = "A")
         val b = track("b", artist = "B")

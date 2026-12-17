@@ -18,6 +18,7 @@
 package de.entenmusic.ente
 
 import de.entenmusic.ai.AutoPeriod
+import de.entenmusic.ai.ArtistCompare
 import de.entenmusic.ai.BusiestDay
 import de.entenmusic.ai.LoyalSong
 import de.entenmusic.ai.ListeningRecap
@@ -56,6 +57,7 @@ class RecapSlidesTest {
         longestStreak = 4,
         loyalSong = LoyalSong("S – X", 5),
         newSongs = 4,
+        artistCompare = ArtistCompare("X", 4, 2, "Y"),
     )
 
     @Test
