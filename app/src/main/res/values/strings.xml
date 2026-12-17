@@ -728,6 +728,9 @@
     <string name="subsonic_err_not_subsonic">Unter der Adresse antwortet kein Subsonic-Server.</string>
     <string name="subsonic_err_rejected">Der Server hat die Anmeldung abgelehnt (Benutzername, Passwort oder Schlüssel falsch).</string>
     <string name="subsonic_err_unreachable">Der Server ist nicht erreichbar (Adresse, Netzwerk oder Server prüfen).</string>
+    <string name="battery_allowed">Akku: EntenMusic darf im Hintergrund weiterspielen, auch bei ausgeschaltetem Display.</string>
+    <string name="battery_limited">Akku: Das Handy darf die Wiedergabe bei ausgeschaltetem Display beenden, um Strom zu sparen. Erlaube der App, den Akkusparmodus zu übergehen.</string>
+    <string name="battery_allow">Weiterspielen erlauben</string>
     <string name="pip_enable">Bild-im-Bild: Player beim Verlassen der App als kleines Fenster zeigen (mit Songtext)</string>
     <string name="cache_title">Speicher und Cache</string>
     <string name="cache_total">Zusammen belegt: %1$s (Downloads, gehörte Songs, Bilder)</string>

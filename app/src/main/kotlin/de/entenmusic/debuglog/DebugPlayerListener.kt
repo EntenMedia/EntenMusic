@@ -41,6 +41,24 @@ internal class DebugPlayerListener : Player.Listener {
         )
     }
 
+    // Why the player stopped without a tap of the user: audio focus lost, headphones out, another app, ...
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        val why = when (reason) {
+            Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "USER_REQUEST"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "AUDIO_FOCUS_LOSS"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "AUDIO_BECOMING_NOISY"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "REMOTE"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "END_OF_MEDIA_ITEM"
+            Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "SUPPRESSED_TOO_LONG"
+            else -> reason.toString()
+        }
+        DebugLog.i("Player", "playWhenReady=$playWhenReady reason=$why")
+    }
+
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        DebugLog.i("Player", "suppression=$playbackSuppressionReason (0 none, 1 transient audio focus loss)")
+    }
+
     override fun onPlayerError(error: PlaybackException) {
         val chain = generateSequence<Throwable>(error) { it.cause }.take(6)
             .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message?.take(160)}" }

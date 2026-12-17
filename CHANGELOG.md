@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Wiedergabe: Einstellung "Weiterspielen erlauben" (Akkusparmodus uebergehen), damit der Player bei ausgeschaltetem Display nicht vom Handy beendet wird. Das Debug-Log zeigt jetzt, warum der Player pausiert (Audiofokus, Kopfhoerer, Fernsteuerung).
 - Rückblick (mit ListenBrainz-Token): Folge "Aus welcher Zeit deine Musik kommt" (Jahrzehnte und Lieblingsjahr nach Erscheinungsjahr, für den Zeitraum) und Folge "Deine Genres" (meistgehörte Genres, gilt für alle Zeiträume).
 - Energie: Der Player laedt in groesseren Schueben (60 bis 120 Sekunden voraus, Funkmodul wacht seltener auf), die Wellenform prueft bei ausgeschaltetem Bildschirm nur alle 5 Sekunden, der Verlauf zaehlt alle 5 statt 2 Sekunden, die Schallplatte dreht sich mit 20 statt bis zu 120 Bildern pro Sekunde und steht im Hintergrund still.
 - Rückblick: Folge "Dein Künstler des Zeitraums" mit Vergleich zum Zeitraum davor.

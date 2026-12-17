@@ -189,6 +189,7 @@ fun SettingsScreen(
                     Entry(R.string.alarm_title, PlayerIcons.Alarm, onOpenAlarm)
                     KeepQueueRow()
                     PictureInPictureRow()
+                    BatteryRow()
                     FadeRow()
                 }
                 Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
@@ -985,6 +986,39 @@ private fun KeepQueueRow() {
     SwitchRow(R.string.queue_keep, keep) { on ->
         keep = on
         settings.keepQueue = on
+    }
+}
+
+/**
+ * Some phones stop music a short time after the screen goes off to save power. An app that is
+ * allowed to ignore the battery saving keeps playing; the system asks the person for it.
+ */
+@Composable
+private fun BatteryRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val power = remember { context.getSystemService(android.os.PowerManager::class.java) }
+    var allowed by remember { mutableStateOf(power?.isIgnoringBatteryOptimizations(context.packageName) == true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        allowed = power?.isIgnoringBatteryOptimizations(context.packageName) == true
+        onPauseOrDispose {}
+    }
+    Text(
+        stringResource(if (allowed) R.string.battery_allowed else R.string.battery_limited),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (!allowed) {
+        androidx.compose.material3.OutlinedButton(onClick = {
+            val request = android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:${context.packageName}"),
+            )
+            try {
+                context.startActivity(request)
+            } catch (_: Exception) {
+                // The phone has no such window: the list of all apps is the way left
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            }
+        }) { Text(stringResource(R.string.battery_allow)) }
     }
 }
 
