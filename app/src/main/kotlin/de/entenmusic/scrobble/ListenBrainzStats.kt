@@ -43,9 +43,26 @@ data class SimilarListener(val name: String, val percent: Int)
 /** The songs most heard of [artist] by everyone on ListenBrainz. */
 data class ArtistHits(val artist: String, val songs: List<ListenEntry>)
 
-/** What ListenBrainz adds to a recap: listeners alike and the hits of the favorite artists of the period. */
-data class RecapExtras(val similar: List<SimilarListener>, val hits: List<ArtistHits>) {
-    val isEmpty: Boolean get() = similar.isEmpty() && hits.isEmpty()
+/** How often songs of the years [from] to [to] (a decade, or less at the edges) were heard. */
+data class DecadeShare(val from: Int, val to: Int, val listens: Int)
+
+/** The years the heard songs came out in: the decades, most heard first, and the single year heard most. */
+data class EraStats(val decades: List<DecadeShare>, val topYear: Int?, val topYearListens: Int)
+
+/** How often music of a genre was heard. */
+data class GenreShare(val genre: String, val listens: Int)
+
+/**
+ * What ListenBrainz adds to a recap: listeners alike, the hits of the favorite artists of the period,
+ * the decades the heard songs came from and the genres heard most.
+ */
+data class RecapExtras(
+    val similar: List<SimilarListener>,
+    val hits: List<ArtistHits>,
+    val eras: EraStats? = null,
+    val genres: List<GenreShare> = emptyList(),
+) {
+    val isEmpty: Boolean get() = similar.isEmpty() && hits.isEmpty() && eras == null && genres.isEmpty()
 }
 
 /** What the lists show. */
@@ -180,6 +197,37 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
         }
     }
 
+    /** The release years of the songs heard in [range], grouped to decades; `null` while ListenBrainz has none. */
+    suspend fun eras(range: ListenRange): EraStats? {
+        val name = user()
+        val items = get("stats/user/$name/era-activity?range=${range.value}", null)
+            ?.get("payload")?.jsonObject?.get("era_activity")?.jsonArray ?: return null
+        val years = items.mapNotNull { item ->
+            val o = item.jsonObject
+            val year = o["year"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            val count = o["listen_count"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            year to count
+        }
+        return decadesOf(years)
+    }
+
+    /**
+     * The genres heard most. ListenBrainz gives them per hour of the day and for all time, not for one
+     * period, so every recap shows the same list.
+     */
+    suspend fun genres(count: Int = GENRES): List<GenreShare> {
+        val name = user()
+        val answer = getElement("stats/user/$name/genre-activity", null) ?: return emptyList()
+        val items = (answer as? JsonArray) ?: (answer as? JsonObject)?.get("result") as? JsonArray ?: return emptyList()
+        val rows = items.mapNotNull { item ->
+            val o = item.jsonObject
+            val genre = o["genre"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val listens = o["listen_count"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            genre to listens
+        }
+        return genresOf(rows, count)
+    }
+
     /**
      * What a recap of [range] gets from ListenBrainz. Never fails: without a token, without a
      * connection or with nothing to say it is empty, and the recap shows nothing of it.
@@ -187,18 +235,42 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
     suspend fun recapExtras(range: ListenRange): RecapExtras {
         val similar = try { similarListeners() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
         val hits = try { hitsOfTopArtists(range) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
-        return RecapExtras(similar, hits)
+        val eras = try { eras(range) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        val genres = try { genres() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        return RecapExtras(similar, hits, eras, genres)
     }
 
     /** The message to show for a failure of the calls above. */
     fun explain(e: Exception): String =
         if (e is CancellationException) throw e else (e as? ListenBrainzException)?.message ?: "Keine Verbindung zu ListenBrainz"
 
-    private companion object {
-        const val BASE = "https://api.listenbrainz.org/1"
-        const val COUNT = 25
-        const val SIMILAR = 5
-        const val HIT_ARTISTS = 3
-        const val HIT_SONGS = 5
+    internal companion object {
+        private const val BASE = "https://api.listenbrainz.org/1"
+        private const val COUNT = 25
+        private const val SIMILAR = 5
+        private const val HIT_ARTISTS = 3
+        private const val HIT_SONGS = 5
+        private const val GENRES = 5
+        private const val DECADES = 5
+
+        /** Groups (year, listens) to decades, the most heard first. `null` when nothing was heard. */
+        internal fun decadesOf(years: List<Pair<Int, Int>>): EraStats? {
+            val valid = years.filter { it.first in 1900..2100 && it.second > 0 }
+            if (valid.isEmpty()) return null
+            val decades = valid.groupBy { it.first / 10 * 10 }
+                .map { (start, rows) -> DecadeShare(start, start + 9, rows.sumOf { it.second }) }
+                .sortedWith(compareByDescending<DecadeShare> { it.listens }.thenBy { it.from })
+                .take(DECADES)
+            val top = valid.maxWithOrNull(compareBy<Pair<Int, Int>> { it.second }.thenByDescending { it.first })
+            return EraStats(decades, top?.first, top?.second ?: 0)
+        }
+
+        /** Adds the hours of each genre together, the most heard first. */
+        internal fun genresOf(rows: List<Pair<String, Int>>, count: Int): List<GenreShare> =
+            rows.filter { it.first.isNotBlank() && it.second > 0 }
+                .groupBy { it.first.trim().lowercase() }
+                .map { (_, same) -> GenreShare(same.first().first.trim(), same.sumOf { it.second }) }
+                .sortedWith(compareByDescending<GenreShare> { it.listens }.thenBy { it.genre })
+                .take(count)
     }
 }

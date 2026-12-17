@@ -24,6 +24,9 @@ import de.entenmusic.ai.LoyalSong
 import de.entenmusic.ai.ListeningRecap
 import de.entenmusic.ai.Ranked
 import de.entenmusic.scrobble.ArtistHits
+import de.entenmusic.scrobble.DecadeShare
+import de.entenmusic.scrobble.EraStats
+import de.entenmusic.scrobble.GenreShare
 import de.entenmusic.scrobble.ListenEntry
 import de.entenmusic.scrobble.RecapExtras
 import de.entenmusic.scrobble.SimilarListener
@@ -63,7 +66,7 @@ class RecapSlidesTest {
     @Test
     fun aFullRecapShowsEveryPage() {
         // The pages of ListenBrainz only come with what it delivered
-        assertEquals(RecapSlide.entries - RecapSlide.SIMILAR - RecapSlide.HITS, slidesOf(recap()))
+        assertEquals(RecapSlide.entries - RecapSlide.SIMILAR - RecapSlide.HITS - RecapSlide.ERAS - RecapSlide.GENRES, slidesOf(recap()))
     }
 
     @Test
@@ -71,6 +74,8 @@ class RecapSlidesTest {
         val extras = RecapExtras(
             similar = listOf(SimilarListener("anna", 80)),
             hits = listOf(ArtistHits("X", listOf(ListenEntry("Song", "X", 10)))),
+            eras = EraStats(listOf(DecadeShare(1990, 1999, 5)), 1994, 3),
+            genres = listOf(GenreShare("rock", 7)),
         )
         val slides = slidesOf(recap(), extras)
         assertEquals(RecapSlide.entries, slides)
@@ -82,6 +87,8 @@ class RecapSlidesTest {
         val slides = slidesOf(recap(), RecapExtras(emptyList(), emptyList()))
         assertFalse(RecapSlide.SIMILAR in slides)
         assertFalse(RecapSlide.HITS in slides)
+        assertFalse(RecapSlide.ERAS in slides)
+        assertFalse(RecapSlide.GENRES in slides)
     }
 
     @Test

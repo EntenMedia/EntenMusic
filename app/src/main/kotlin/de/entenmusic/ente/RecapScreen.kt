@@ -89,7 +89,7 @@ import java.time.format.FormatStyle
 import kotlin.random.Random
 
 /** The pages of a recap, in the order they are shown. */
-internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, ARTIST_COMPARE, NEW_ARTISTS, DISCOVERIES, DAYS, DAYPART, STREAK, LOYAL, SIMILAR, HITS, OUTRO }
+internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, ARTIST_COMPARE, NEW_ARTISTS, DISCOVERIES, DAYS, DAYPART, STREAK, LOYAL, ERAS, GENRES, SIMILAR, HITS, OUTRO }
 
 /** The pages there is something to say on: a recap without listens has none, one without new artists skips that page. */
 internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<RecapSlide> {
@@ -106,6 +106,8 @@ internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<
             RecapSlide.DAYPART -> PartOfDay.of(recap.hourlyMinutes) != null
             RecapSlide.STREAK -> recap.longestStreak >= 2
             RecapSlide.LOYAL -> recap.loyalSong != null
+            RecapSlide.ERAS -> extras?.eras != null
+            RecapSlide.GENRES -> extras?.genres?.isNotEmpty() == true
             RecapSlide.SIMILAR -> extras?.similar?.isNotEmpty() == true
             RecapSlide.HITS -> extras?.hits?.isNotEmpty() == true
             else -> true
@@ -516,6 +518,19 @@ private fun Page(
                 Huge(song.name, size = 34)
                 Chip(pluralStringResource(R.plurals.recap_loyal_days, song.days, song.days))
                 Small(stringResource(R.string.recap_loyal_note))
+            }
+
+            RecapSlide.ERAS -> extras?.eras?.let { era ->
+                Small(stringResource(R.string.recap_eras))
+                Ranking(era.decades.map { Ranked("${it.from}er", it.listens) }, visible)
+                era.topYear?.let { Chip(stringResource(R.string.recap_eras_year, it, era.topYearListens)) }
+                Small(stringResource(R.string.recap_eras_note))
+            }
+
+            RecapSlide.GENRES -> extras?.let { found ->
+                Small(stringResource(R.string.recap_genres))
+                Ranking(found.genres.map { Ranked(it.genre, it.listens) }, visible)
+                Small(stringResource(R.string.recap_genres_note))
             }
 
             RecapSlide.SIMILAR -> extras?.let { found ->
