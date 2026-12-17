@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Energie: Der Player laedt in groesseren Schueben (60 bis 120 Sekunden voraus, Funkmodul wacht seltener auf), die Wellenform prueft bei ausgeschaltetem Bildschirm nur alle 5 Sekunden, der Verlauf zaehlt alle 5 statt 2 Sekunden, die Schallplatte dreht sich mit 20 statt bis zu 120 Bildern pro Sekunde und steht im Hintergrund still.
 - Rückblick: Folge "Dein Künstler des Zeitraums" mit Vergleich zum Zeitraum davor.
 - Rückblick: Folge "Entdeckungen" (neue Songs im Zeitraum, davon mehrmals gehört) und Teilen der angezeigten Folie als Bild.
 - Rückblick: drei neue Folgen aus der eigenen Hörhistorie: Hörzeit (Tageszeit-Typ mit Balken über 24 Stunden), längste Serie (Tage in Folge) und Treue-Song (an den meisten verschiedenen Tagen gehört).

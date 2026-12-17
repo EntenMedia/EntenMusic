@@ -125,6 +125,11 @@ internal const val EXTRA_SLEEP_TRACK_END = "sleep_track_end"
 internal const val EXTRA_SLEEP_ENDS_AT = "sleep_ends_at"
 
 private const val TICK_MS = 1_000L
+private const val BUFFER_MIN_MS = 60_000
+private const val BUFFER_MAX_MS = 120_000
+private const val BUFFER_FOR_PLAYBACK_MS = 2_500
+private const val BUFFER_AFTER_REBUFFER_MS = 5_000
+private const val SCREEN_OFF_CHECK_MS = 5_000L
 private const val FADE_TICK_MS = 100L
 private const val CROSSFADE_TICK_MS = 50L
 private const val WIDGET_COVER_PX = 200
@@ -211,7 +216,7 @@ class PlaybackService : MediaLibraryService() {
 
         /** A pause this long ends the play for the history, a later start is a new play. */
         private const val PAUSE_ENDS_PLAY_MS = 20_000L
-        private const val LIVE_TICK_MS = 2_000L
+        private const val LIVE_TICK_MS = 5_000L
 
         /** How long a new headset gets before the audio output is built again for it. */
         private const val ROUTE_SETTLE_MS = 700L
@@ -355,12 +360,14 @@ class PlaybackService : MediaLibraryService() {
             job = mainScope.launch {
                 val power = getSystemService(android.os.PowerManager::class.java)
                 while (true) {
-                    delay(Waveform.BUCKET_MS)
-                    // Nobody sees the waveform with the screen off, so it costs no power then
+                    // Nobody sees the waveform with the screen off: then it only looks again every few
+                    // seconds instead of waking the processor ten times a second
                     if (!power.isInteractive) {
+                        delay(SCREEN_OFF_CHECK_MS)
                         LevelTap.take()
                         continue
                     }
+                    delay(Waveform.BUCKET_MS)
                     Waveforms.record(
                         player.currentMediaItem?.mediaId, player.currentPosition, player.duration, LevelTap.take()
                     )
@@ -607,8 +614,17 @@ class PlaybackService : MediaLibraryService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setLoadControl(batchedLoadControl())
             .build()
     }
+
+    /**
+     * Loads far ahead in few, larger bursts: the mobile radio stays in its high-power state for a while
+     * after each transfer, so many small loads cost more energy than a few big ones.
+     */
+    private fun batchedLoadControl() = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+        .setBufferDurationsMs(BUFFER_MIN_MS, BUFFER_MAX_MS, BUFFER_FOR_PLAYBACK_MS, BUFFER_AFTER_REBUFFER_MS)
+        .build()
 
     /**
      * What the player does when a song fails: YouTube refusing the address (403) asks once more

@@ -44,7 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -131,17 +131,25 @@ fun PlayerLayout.coverShape(): Shape = when (this) {
     PlayerLayout.COMPACT -> RoundedCornerShape(12.dp)
 }
 
+private const val SPIN_STEP_MS = 50L
+
 /** A turning angle in degrees that advances while [active] and stays where it is when it is not. */
 @Composable
 fun rememberSpin(active: Boolean): State<Float> {
     val angle = remember { mutableFloatStateOf(0f) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (true) {
-            val now = withFrameNanos { it }
-            angle.floatValue = (angle.floatValue + (now - last) / 1_000_000_000f * 24f) % 360f
-            last = now
+        // Slow turning needs no frame per refresh: 20 steps a second look the same and cost a sixth
+        // of the work on a 120 Hz screen. Out of sight (app in the background) it stands still.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            var last = android.os.SystemClock.elapsedRealtime()
+            while (true) {
+                kotlinx.coroutines.delay(SPIN_STEP_MS)
+                val now = android.os.SystemClock.elapsedRealtime()
+                angle.floatValue = (angle.floatValue + (now - last) / 1_000f * 24f) % 360f
+                last = now
+            }
         }
     }
     return angle
