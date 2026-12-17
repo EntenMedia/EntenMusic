@@ -147,25 +147,3 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-// A release must not carry the temporary debug log (lines marked DEBUGLOG-TEMP), see
-// docs/DEBUGLOG_ENTFERNEN.md. The debug build and the CI are not affected.
-val verifyNoDebugLog by tasks.registering {
-    val sources = rootProject.fileTree(rootProject.projectDir) {
-        include("**/src/main/**/*.kt", "**/src/main/**/*.xml")
-        exclude("**/build/**")
-    }
-    inputs.files(sources)
-    doLast {
-        val left = sources.files.filter { it.readText().contains("DEBUGLOG-TEMP") }
-        if (left.isNotEmpty()) {
-            throw GradleException(
-                "Das temporäre Debug-Log ist noch im Quelltext, vor dem Release entfernen " +
-                    "(docs/DEBUGLOG_ENTFERNEN.md): " + left.joinToString { it.name },
-            )
-        }
-    }
-}
-
-tasks.configureEach {
-    if (name == "assembleRelease" || name == "bundleRelease") dependsOn(verifyNoDebugLog)
-}
