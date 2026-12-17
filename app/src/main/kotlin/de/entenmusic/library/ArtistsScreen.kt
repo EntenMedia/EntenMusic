@@ -27,7 +27,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import android.text.format.DateUtils
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import me.knighthat.kreate3.database.repository.HistoryRepository
+import me.knighthat.kreate3.database.repository.UserSongRepository
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -56,20 +68,58 @@ import me.knighthat.kreate3.database.paging.UserArtistSort
 import me.knighthat.kreate3.database.repository.UserArtistRepository
 import org.koin.compose.koinInject
 
-/** The artists of the library by name; a tap opens the page of the artist. */
+/** How often an artist was heard (a play of any of the songs) and when last. */
+private class ArtistStats(val plays: Int, val lastMillis: Long)
+
+private enum class ArtistOrder { NAME, SONGS, MOST_HEARD, RECENT }
+
+/** The artists of the library with search, sorting, a row of favorites and a jump bar; a tap opens the page of the artist. */
 @Composable
 internal fun ArtistsScreen(onBack: () -> Unit) {
     val repository = koinInject<UserArtistRepository>()
     val navigator = koinInject<RemoteNavigator>()
     var artists by remember { mutableStateOf<List<UserArtistView>?>(null) }
     var query by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf(UserArtistSort.NAME) }
+    var sort by remember { mutableStateOf(ArtistOrder.NAME) }
+    val songs = koinInject<UserSongRepository>()
+    val history = koinInject<HistoryRepository>()
+    var stats by remember { mutableStateOf<Map<String, ArtistStats>>(emptyMap()) }
+    LaunchedEffect(Unit) {
+        stats = runCatching {
+            // The plays of the history belong to songs, and the songs to their artists
+            val artistsOfSong = songs.list().associate { it.songId to it.artistIds }
+            val counts = HashMap<String, Pair<Int, Long>>()
+            for (play in history.recentPlays(PLAY_LIMIT).first()) {
+                val at = play.createdAt.toEpochMilliseconds()
+                for (artist in artistsOfSong[play.songId].orEmpty().distinct()) {
+                    val old = counts[artist]
+                    counts[artist] = ((old?.first ?: 0) + 1) to maxOf(old?.second ?: 0L, at)
+                }
+            }
+            counts.mapValues { ArtistStats(it.value.first, it.value.second) }
+        }.getOrDefault(emptyMap())
+    }
     LaunchedEffect(query, sort) {
-        val order = SortOrder(sort, if (sort == UserArtistSort.SONG_COUNT) SortDirection.DESCENDING else SortDirection.ASCENDING)
+        val db = if (sort == ArtistOrder.SONGS) UserArtistSort.SONG_COUNT else UserArtistSort.NAME
+        val order = SortOrder(db, if (db == UserArtistSort.SONG_COUNT) SortDirection.DESCENDING else SortDirection.ASCENDING)
         artists = runCatching {
             if (query.isBlank()) repository.list(order) else repository.listSearch(query.trim(), order)
         }.getOrDefault(emptyList())
     }
+    val shown = remember(artists, sort, stats) {
+        val base = artists ?: return@remember null
+        when (sort) {
+            ArtistOrder.MOST_HEARD -> base.sortedByDescending { stats[it.artistId]?.plays ?: 0 }
+            ArtistOrder.RECENT -> base.sortedByDescending { stats[it.artistId]?.lastMillis ?: 0L }
+            else -> base
+        }
+    }
+    val favorites = remember(artists, stats) {
+        (artists ?: emptyList()).filter { (stats[it.artistId]?.plays ?: 0) > 0 }
+            .sortedByDescending { stats[it.artistId]?.plays ?: 0 }.take(FAVORITES)
+    }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,14 +134,37 @@ internal fun ArtistsScreen(onBack: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.hub_search_artists)) },
             )
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(sort == UserArtistSort.NAME, { sort = UserArtistSort.NAME }, { Text(stringResource(R.string.hub_sort_name)) })
-                FilterChip(sort == UserArtistSort.SONG_COUNT, { sort = UserArtistSort.SONG_COUNT }, { Text(stringResource(R.string.hub_sort_songs)) })
+                FilterChip(sort == ArtistOrder.NAME, { sort = ArtistOrder.NAME }, { Text(stringResource(R.string.hub_sort_name)) })
+                FilterChip(sort == ArtistOrder.SONGS, { sort = ArtistOrder.SONGS }, { Text(stringResource(R.string.hub_sort_songs)) })
+                FilterChip(sort == ArtistOrder.MOST_HEARD, { sort = ArtistOrder.MOST_HEARD }, { Text(stringResource(R.string.hub_sort_most)) })
+                FilterChip(sort == ArtistOrder.RECENT, { sort = ArtistOrder.RECENT }, { Text(stringResource(R.string.hub_sort_recent)) })
             }
-            val list = artists
+            if (query.isBlank() && favorites.isNotEmpty()) {
+                Text(stringResource(R.string.hub_favorites), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(favorites, key = { it.artistId }) { artist ->
+                        val name = artist.name ?: artist.artistId
+                        Column(
+                            Modifier.width(72.dp).clickable { navigator.open(RemoteKind.ARTIST, artist.artistId, name, artist.thumbnail?.toString()) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AsyncImage(
+                                model = artist.thumbnail?.toString(),
+                                contentDescription = null,
+                                modifier = Modifier.size(60.dp).clip(CircleShape),
+                                contentScale = ContentScale.Crop,
+                            )
+                            Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+            val list = shown
             when {
                 list == null -> Text(stringResource(R.string.home_loading))
                 list.isEmpty() -> Text(stringResource(if (query.isBlank()) R.string.hub_artists_empty else R.string.hub_none_found))
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                else -> Box(Modifier.fillMaxSize()) {
+                  LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(end = 20.dp)) {
                     items(list, key = { it.artistId }) { artist ->
                         val name = artist.name ?: artist.artistId
                         Row(
@@ -109,16 +182,44 @@ internal fun ArtistsScreen(onBack: () -> Unit) {
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(name, style = MaterialTheme.typography.bodyLarge)
+                                val heard = stats[artist.artistId]
+                                val extra = if (heard == null) "" else
+                                    " · " + stringResource(R.string.hub_artist_heard, heard.plays) + " · " +
+                                        DateUtils.getRelativeTimeSpanString(heard.lastMillis, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS)
                                 Text(
-                                    stringResource(R.string.hub_artist_songs, artist.songCount),
+                                    stringResource(R.string.hub_artist_songs, artist.songCount) + extra,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                     }
+                  }
+                  // Jump bar, only with the list by name and enough artists to need one
+                  val letters = remember(list) { list.map { firstLetter(it.name) }.distinct() }
+                  if (sort == ArtistOrder.NAME && query.isBlank() && list.size > JUMP_BAR_FROM) {
+                      Column(Modifier.align(Alignment.CenterEnd).width(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                          letters.forEach { letter ->
+                              Text(
+                                  letter.toString(),
+                                  style = MaterialTheme.typography.labelSmall,
+                                  color = MaterialTheme.colorScheme.secondary,
+                                  modifier = Modifier.clickable {
+                                      val index = list.indexOfFirst { firstLetter(it.name) == letter }
+                                      if (index >= 0) scope.launch { listState.scrollToItem(index) }
+                                  },
+                              )
+                          }
+                      }
+                  }
                 }
             }
         }
     }
 }
+
+private fun firstLetter(name: String?): Char = name?.trim()?.firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#'
+
+private const val PLAY_LIMIT = 20_000
+private const val FAVORITES = 8
+private const val JUMP_BAR_FROM = 25

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Künstlerliste: Favoriten-Reihe, Wiedergabezahl und letztes Hören pro Künstler (aus dem Verlauf), Sortierung nach Meist gehört und Zuletzt gehört, Buchstabenleiste zum Springen.
 - Der Gemini-Key liegt jetzt bei den verschlüsselten Secrets (vorher unverschlüsselt in einer eigenen Datei); ein vorhandener Key wird beim ersten Start umgezogen. Status in Konten und Schlüssel.
 - Einstellungen neu geordnet: Daten und Profile, Konten und Schlüssel (YouTube, OpenSubsonic, Gemini, ListenBrainz, Discord, Backup-Passwort mit Status), Design und Anzeige, Wiedergabe, Ente, Quellen und Verbindungen, Speicher und Offline, App.
 - Secrets (Tokens, Passwörter, Cookies) werden mit einem Schlüssel im Android-Keystore verschlüsselt gespeichert; alte Werte werden beim ersten Lesen automatisch umgeschrieben.

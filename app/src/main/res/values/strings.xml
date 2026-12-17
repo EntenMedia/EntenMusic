@@ -895,4 +895,8 @@
     <string name="keys_status_signed_in">angemeldet</string>
     <string name="keys_status_signed_out">nicht angemeldet</string>
     <string name="keys_missing_hint">Das Token fehlt, trag es unter Konten und Schlüssel ein.</string>
+    <string name="hub_sort_most">Meist gehört</string>
+    <string name="hub_sort_recent">Zuletzt gehört</string>
+    <string name="hub_favorites">Deine Favoriten</string>
+    <string name="hub_artist_heard">%1$dx gehört</string>
 </resources>
