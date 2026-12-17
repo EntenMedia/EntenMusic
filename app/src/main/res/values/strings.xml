@@ -927,4 +927,12 @@
         <item quantity="one">an %d Tag gehört</item>
         <item quantity="other">an %d verschiedenen Tagen gehört</item>
     </plurals>
+    <string name="recap_share">Diese Folie teilen</string>
+    <string name="recap_share_failed">Die Folie konnte nicht geteilt werden.</string>
+    <string name="recap_discoveries_title">Deine Entdeckungen</string>
+    <string name="recap_discoveries_again">%1$d davon hast du mehrmals gehört</string>
+    <plurals name="recap_new_songs">
+        <item quantity="one">%d neuer Song</item>
+        <item quantity="other">%d neue Songs</item>
+    </plurals>
 </resources>

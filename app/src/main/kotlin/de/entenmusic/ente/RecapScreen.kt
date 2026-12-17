@@ -89,7 +89,7 @@ import java.time.format.FormatStyle
 import kotlin.random.Random
 
 /** The pages of a recap, in the order they are shown. */
-internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, NEW_ARTISTS, DAYS, DAYPART, STREAK, LOYAL, SIMILAR, HITS, OUTRO }
+internal enum class RecapSlide { INTRO, TIME, TOP_SONG, TOP_SONGS, TOP_ARTISTS, NEW_ARTISTS, DISCOVERIES, DAYS, DAYPART, STREAK, LOYAL, SIMILAR, HITS, OUTRO }
 
 /** The pages there is something to say on: a recap without listens has none, one without new artists skips that page. */
 internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<RecapSlide> {
@@ -101,6 +101,7 @@ internal fun slidesOf(recap: ListeningRecap, extras: RecapExtras? = null): List<
             RecapSlide.TOP_ARTISTS -> recap.topArtists.isNotEmpty()
             RecapSlide.NEW_ARTISTS -> recap.newArtistCount > 0
             RecapSlide.DAYS -> recap.busiestDay != null
+            RecapSlide.DISCOVERIES -> recap.newSongs > 0
             RecapSlide.DAYPART -> PartOfDay.of(recap.hourlyMinutes) != null
             RecapSlide.STREAK -> recap.longestStreak >= 2
             RecapSlide.LOYAL -> recap.loyalSong != null
@@ -211,6 +212,33 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
         }
     }
 
+    // Shares the page that is shown as a picture; the slideshow stops so the page stays
+    fun shareCurrent() {
+        running = false
+        scope.launch {
+            try {
+                val bitmap = layers[pager.currentPage].toImageBitmap().asAndroidBitmap()
+                val dir = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
+                val file = java.io.File(dir, "EntenMusic-Rueckblick.png")
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".updates", file)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(
+                    android.content.Intent.createChooser(send, resources.getString(R.string.recap_share))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(context, resources.getString(R.string.recap_share_failed), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     // Saves every page as a picture in Pictures/EntenMusic, each one after its animations have run
     fun saveAll() {
         if (saving) return
@@ -285,6 +313,9 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
+                IconButton(enabled = !saving, onClick = ::shareCurrent) {
+                    Icon(PlayerIcons.Share, stringResource(R.string.recap_share), tint = Color.White)
+                }
                 IconButton(enabled = !saving, onClick = ::saveAll) {
                     Icon(PlayerIcons.Download, stringResource(R.string.recap_save), tint = Color.White)
                 }
@@ -405,6 +436,14 @@ private fun Page(
                 if (recap.newArtistCount > recap.newArtists.size) {
                     Small(stringResource(R.string.recap_and_more, recap.newArtistCount - recap.newArtists.size))
                 }
+                Small(stringResource(R.string.recap_new_note))
+            }
+
+            RecapSlide.DISCOVERIES -> {
+                Small(stringResource(R.string.recap_discoveries_title))
+                Huge(countUp(recap.newSongs, visible).toString())
+                Big(pluralStringResource(R.plurals.recap_new_songs, recap.newSongs, recap.newSongs).substringAfter(' '))
+                if (recap.newSongsAgain > 0) Chip(stringResource(R.string.recap_discoveries_again, recap.newSongsAgain))
                 Small(stringResource(R.string.recap_new_note))
             }
 

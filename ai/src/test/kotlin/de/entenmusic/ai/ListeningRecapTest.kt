@@ -120,6 +120,20 @@ class ListeningRecapTest {
     }
 
     @Test
+    fun `songs never heard before the span are discoveries, some of them heard again`() {
+        val old = track("old")
+        val a = track("a")
+        val b = track("b")
+        val result = recap(
+            AutoPeriod.WEEK,
+            listen(old, now - 30 * DAY), listen(old, now - DAY),
+            listen(a, now - 2 * DAY), listen(a, now - DAY), listen(b, now - 3 * DAY),
+        )
+        assertEquals(2, result.newSongs)
+        assertEquals(1, result.newSongsAgain)
+    }
+
+    @Test
     fun `the loyal song is the one heard on most different days`() {
         val a = track("a", artist = "A")
         val b = track("b", artist = "B")

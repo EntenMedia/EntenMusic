@@ -67,6 +67,8 @@ enum class PartOfDay(val hours: IntRange) {
  * @property hourlyMinutes the minutes played in each hour of the day (24 values, midnight first), empty when nothing was played
  * @property longestStreak the most days in a row with something played in the span
  * @property loyalSong the song played on the most different days, `null` unless one was played on at least two days
+ * @property newSongs how many songs were heard for the first time in the span
+ * @property newSongsAgain how many of those were played more than once in the span
  * @property topTrack the song behind [topSong], to play it behind the slideshow, `null` when nothing was played
  */
 data class ListeningRecap(
@@ -88,6 +90,8 @@ data class ListeningRecap(
     val hourlyMinutes: List<Int> = emptyList(),
     val longestStreak: Int = 0,
     val loyalSong: LoyalSong? = null,
+    val newSongs: Int = 0,
+    val newSongsAgain: Int = 0,
 ) {
 
     val isEmpty: Boolean get() = plays == 0
@@ -148,6 +152,9 @@ data class ListeningRecap(
                 .firstOrNull()
                 ?.let { (track, days, _) -> LoyalSong(track.title + " – " + track.artists.joinToString(", "), days) }
 
+            val knownSongs = before.map { it.track.key }.toHashSet()
+            val freshSongs = span.groupBy { it.track.key }.filterKeys { it !in knownSongs }.values
+
             return ListeningRecap(
                 period = period,
                 plays = stats.plays,
@@ -166,6 +173,8 @@ data class ListeningRecap(
                 hourlyMinutes = hourlySeconds.map { it / 60 },
                 longestStreak = longestRun(perDay.keys),
                 loyalSong = loyal,
+                newSongs = freshSongs.size,
+                newSongsAgain = freshSongs.count { it.size >= 2 },
                 topTrack = span.groupBy { it.track.key }.values
                     .map { listens -> listens.first().track to listens.size }
                     .sortedWith(compareByDescending<Pair<Track, Int>> { it.second }.thenBy { it.first.id })

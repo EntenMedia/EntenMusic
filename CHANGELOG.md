@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Rückblick: Folge "Entdeckungen" (neue Songs im Zeitraum, davon mehrmals gehört) und Teilen der angezeigten Folie als Bild.
 - Rückblick: drei neue Folgen aus der eigenen Hörhistorie: Hörzeit (Tageszeit-Typ mit Balken über 24 Stunden), längste Serie (Tage in Folge) und Treue-Song (an den meisten verschiedenen Tagen gehört).
 - Rückblick: zwei neue Folgen von ListenBrainz, nur mit eingetragenem und erkanntem Token: Hörverwandte (ähnlicher Geschmack) und die Hits der drei meistgehörten Künstler des Zeitraums (mit "Als Playlist speichern").
 - Künstlerliste: Favoriten-Reihe, Wiedergabezahl und letztes Hören pro Künstler (aus dem Verlauf), Sortierung nach Meist gehört und Zuletzt gehört, Buchstabenleiste zum Springen.

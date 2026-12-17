@@ -55,6 +55,7 @@ class RecapSlidesTest {
         hourlyMinutes = List(24) { if (it == 21) 30 else 0 },
         longestStreak = 4,
         loyalSong = LoyalSong("S – X", 5),
+        newSongs = 4,
     )
 
     @Test
