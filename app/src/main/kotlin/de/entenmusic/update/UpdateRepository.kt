@@ -47,7 +47,7 @@ sealed interface UpdateCheck {
 class UpdateRepository(
     private val http: OkHttpClient,
     private val cacheDir: File,
-    private val repository: String = "EntenMedia/EntenMusic1",
+    private val repository: String = "EntenMedia/EntenMusic",
 ) {
 
     /** @throws IOException when GitHub can't be reached or answers with an error */

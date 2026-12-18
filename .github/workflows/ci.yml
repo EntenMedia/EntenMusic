@@ -61,7 +61,7 @@ jobs:
             echo
             echo "### Lint warnings"
             for f in app/build/reports/lint-results-*.txt; do
-              [ -f "$f" ] && grep -E ': Warning: ' "$f" | sed 's#.*/EntenMusic1/##' | sort -u | head -200
+              [ -f "$f" ] && grep -E ': Warning: ' "$f" | sed 's#.*/EntenMusic/##' | sort -u | head -200
             done || true
             echo
             echo "### Errors"

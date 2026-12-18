@@ -109,7 +109,7 @@ class RadioBrowserClient(private val http: OkHttpClient) {
     }
 
     internal companion object {
-        const val USER_AGENT = "EntenMusic/1.0 (https://github.com/EntenMedia/EntenMusic1)"
+        const val USER_AGENT = "EntenMusic/1.0 (https://github.com/EntenMedia/EntenMusic)"
         /** Stations asked of each country, the ones listened to most. */
         const val LIMIT = 500
 

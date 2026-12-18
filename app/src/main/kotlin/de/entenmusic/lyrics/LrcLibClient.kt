@@ -78,7 +78,7 @@ class LrcLibClient(private val http: OkHttpClient) {
     }
 
     internal companion object {
-        const val USER_AGENT = "EntenMusic (https://github.com/EntenMedia/EntenMusic1)"
+        const val USER_AGENT = "EntenMusic (https://github.com/EntenMedia/EntenMusic)"
         private val json = Json { ignoreUnknownKeys = true }
 
         /** One answer of `get`; `null` for an instrumental or when it has no lyrics at all. */
