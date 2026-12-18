@@ -196,7 +196,7 @@ fun StatusScreen(
     val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
     val fullNav = listOf(
         NavItem(R.string.library_search_title, PlayerIcons.Queue, onOpenLibrarySearch, true),
-        NavItem(R.string.ente_title, PlayerIcons.Similar, onOpenEnte, true),
+        NavItem(R.string.ente_title, PlayerIcons.Duck, onOpenEnte, true),
         NavItem(R.string.favorites_title, PlayerIcons.Heart, onOpenFavorites, false),
         NavItem(R.string.history_title, PlayerIcons.History, onOpenHistory, false),
         NavItem(R.string.downloads_title, PlayerIcons.Download, onOpenDownloads, false),

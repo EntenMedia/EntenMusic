@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Neues Enten-Icon: App-Symbol (auch als Themen-Icon), Reiter und Kachel "Ente" und "Ente fragen" im Songmenue nutzen die neue Ente.
 - Release: Das Debug-Log steckt nur noch in der Debug-APK, die signierte Release-APK hat statt dessen leere Attrappen und baut ohne Sperre. Die Namen der Signatur-Secrets sind SIGNING_KEY_BASE64, KEY_STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
 - Wiedergabe: Einstellung "Weiterspielen erlauben" (Akkusparmodus uebergehen), damit der Player bei ausgeschaltetem Display nicht vom Handy beendet wird. Das Debug-Log zeigt jetzt, warum der Player pausiert (Audiofokus, Kopfhoerer, Fernsteuerung).
 - Rückblick (mit ListenBrainz-Token): Folge "Aus welcher Zeit deine Musik kommt" (Jahrzehnte und Lieblingsjahr nach Erscheinungsjahr, für den Zeitraum) und Folge "Deine Genres" (meistgehörte Genres, gilt für alle Zeiträume).

@@ -452,7 +452,7 @@ class MainActivity : ComponentActivity() {
                         )
                         NavigationBarItem(
                             selected = screen == Screen.ENTE, onClick = { go(Screen.ENTE) },
-                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Similar, null) },
+                            icon = { androidx.compose.material3.Icon(de.entenmusic.playback.PlayerIcons.Duck, null) },
                             label = { androidx.compose.material3.Text(stringResource(R.string.ente_title)) },
                         )
                     }

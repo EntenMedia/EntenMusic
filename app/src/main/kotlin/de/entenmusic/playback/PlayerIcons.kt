@@ -75,12 +75,14 @@ internal object PlayerIcons {
             "20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z",
     )
 
-    /** A duck in profile: body, head and beak. */
-    val Duck = icon(
-        "Duck",
-        "M16 2.5a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2zM19.4 5.6l3.1 1.2l-3.1 1.5zM3 15.2c0 3.6 2.6 5.8 6.2 5.8h3.8c3.3 0 5.8-2.4 " +
-            "5.8-5.6V11.6c-.6.3-1.2.4-1.9.4c-1.2 0-2.3-.5-3.1-1.2C13.6 9.9 12 9.4 10.4 9.4C6.3 9.4 3 11.2 3 15.2z",
-    )
+    /** The duck of the app: also the symbol of the Assistant "Ente". */
+    val Duck: ImageVector = ImageVector.Builder(
+        name = "Duck",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 512f,
+        viewportHeight = 512f,
+    ).addPath(PathParser().parsePathString(DUCK_PATH).toNodes(), fill = SolidColor(Color.Black)).build()
 
     val Heart = icon(
         "Heart",
