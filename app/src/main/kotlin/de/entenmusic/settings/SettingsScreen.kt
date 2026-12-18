@@ -206,9 +206,8 @@ fun SettingsScreen(
             Category(R.string.cat_ai, PlayerIcons.Similar) {
                 Group(R.string.settings_section_ente, PlayerIcons.Similar) {
                     EnteSettingsBlock(onOpenCloudAi)
-                    var weekly by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.value) }
+                    val weekly by me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.state.collectAsStateWithLifecycle()
                     SwitchRow(R.string.ente_weekly, weekly) {
-                        weekly = it
                         me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.update(it)
                     }
                 }
@@ -225,9 +224,8 @@ fun SettingsScreen(
 
             Category(R.string.cat_storage, PlayerIcons.Download) {
                 Group(R.string.offline_title, PlayerIcons.Download) {
-                    var offline by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value) }
+                    val offline by me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.state.collectAsStateWithLifecycle()
                     SwitchRow(R.string.offline_enable, offline) {
-                        offline = it
                         me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.update(it)
                     }
                     Text(
@@ -637,11 +635,10 @@ private fun LibraryExportButton() {
 @Composable
 private fun ScrobbleSettingsBlock() {
     val scrobbler = koinInject<de.entenmusic.scrobble.ListenBrainzScrobbler>()
-    var on by remember { mutableStateOf(me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.value) }
+    val on by me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.state.collectAsStateWithLifecycle()
     val stored by me.knighthat.kreate3.preferences.Secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
 
     SwitchRow(R.string.scrobble_enable, on) {
-        on = it
         me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.update(it)
     }
     if (stored.isEmpty()) Text(
@@ -693,7 +690,7 @@ private fun ListenBrainzKeyBlock() {
 private fun DiscordSettingsBlock() {
     val preference = me.knighthat.kreate3.preferences.Preferences.DISCORD_PRESENCE
     val discordStatus by de.entenmusic.discord.DiscordPresence.status.collectAsStateWithLifecycle()
-    var on by remember { mutableStateOf(preference.value) }
+    val on by preference.state.collectAsStateWithLifecycle()
     val stored by me.knighthat.kreate3.preferences.Secrets.DISCORD_TOKEN.state.collectAsStateWithLifecycle()
 
     Text(
@@ -707,7 +704,6 @@ private fun DiscordSettingsBlock() {
             // Switching it on needs a confirmation of the risk
             confirm = true
         } else {
-            on = false
             preference.update(false)
             de.entenmusic.discord.DiscordPresence.stop()
         }
@@ -719,7 +715,6 @@ private fun DiscordSettingsBlock() {
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
                 confirm = false
-                on = true
                 preference.update(true)
             }) { Text(stringResource(R.string.discord_risk_accept)) }
         },
@@ -991,7 +986,8 @@ private fun KeepQueueRow() {
 
 /**
  * Some phones stop music a short time after the screen goes off to save power. An app that is
- * allowed to ignore the battery saving keeps playing; the system asks the person for it.
+ * allowed to ignore the battery saving keeps playing. The system asks the person to allow it; it
+ * can only be taken back in the system's own list, so switching off opens that list.
  */
 @Composable
 private fun BatteryRow() {
@@ -1002,24 +998,27 @@ private fun BatteryRow() {
         allowed = power?.isIgnoringBatteryOptimizations(context.packageName) == true
         onPauseOrDispose {}
     }
-    Text(
-        stringResource(if (allowed) R.string.battery_allowed else R.string.battery_limited),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    if (!allowed) {
-        androidx.compose.material3.OutlinedButton(onClick = {
-            val request = android.content.Intent(
+    SwitchRow(R.string.battery_enable, allowed) { wanted ->
+        val intent = if (wanted) {
+            android.content.Intent(
                 android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 android.net.Uri.parse("package:${context.packageName}"),
             )
-            try {
-                context.startActivity(request)
-            } catch (_: Exception) {
-                // The phone has no such window: the list of all apps is the way left
-                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-            }
-        }) { Text(stringResource(R.string.battery_allow)) }
+        } else {
+            android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            // The phone has no such window: the list of all apps is the way left
+            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
     }
+    Text(
+        stringResource(if (allowed) R.string.battery_allowed else R.string.battery_limited),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The switch for the small window when the app is left while the player plays. */

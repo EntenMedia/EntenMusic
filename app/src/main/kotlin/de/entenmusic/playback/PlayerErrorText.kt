@@ -29,7 +29,9 @@ import de.entenmusic.R
 @Composable
 internal fun playerErrorText(error: String): String {
     val context = LocalContext.current
-    return if (!online(context) || error.contains("NETWORK") || error.contains("TIMEOUT")) {
+    return if (me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value) {
+        stringResource(R.string.player_offline_mode)
+    } else if (!online(context) || error.contains("NETWORK") || error.contains("TIMEOUT")) {
         stringResource(R.string.player_offline)
     } else {
         stringResource(R.string.player_error, error)

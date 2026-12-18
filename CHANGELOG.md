@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Fixes aus Testliste 4: Schalter fuer Scrobbling, Discord, Offline-Modus und Ente-Wochenrueckblick zeigen immer den gespeicherten Stand, Scrobbling wartet beim Start auf die geladenen Einstellungen. Offline-Modus: nach zwei nicht geladenen Songs bleibt der Player stehen und zeigt sofort die Meldung. "Weiterspielen bei ausgeschaltetem Display erlauben" ist ein Schalter, der an und aus geht (aus oeffnet die Systemliste).
 - Neues Enten-Icon: App-Symbol (auch als Themen-Icon), Reiter und Kachel "Ente" und "Ente fragen" im Songmenue nutzen die neue Ente.
 - Release: Das Debug-Log steckt nur noch in der Debug-APK, die signierte Release-APK hat statt dessen leere Attrappen und baut ohne Sperre. Die Namen der Signatur-Secrets sind SIGNING_KEY_BASE64, KEY_STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
 - Wiedergabe: Einstellung "Weiterspielen erlauben" (Akkusparmodus uebergehen), damit der Player bei ausgeschaltetem Display nicht vom Handy beendet wird. Das Debug-Log zeigt jetzt, warum der Player pausiert (Audiofokus, Kopfhoerer, Fernsteuerung).

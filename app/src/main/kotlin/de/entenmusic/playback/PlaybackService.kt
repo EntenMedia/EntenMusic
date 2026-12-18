@@ -658,8 +658,10 @@ class PlaybackService : MediaLibraryService() {
             failedInARow++
             // Without internet every online song fails the same way: after two the player stays, so the
             // message comes at once and not after the whole queue went by (downloaded songs are still reachable by hand)
+            // Same with the offline mode: a queue of songs that are not downloaded fails song by song
             val network = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value
             if (failedInARow >= player.mediaItemCount || (network && failedInARow >= 2)) {
                 // An alarm that can't play its songs rings with the sound of the phone
                 if (alarmArmed) playAlarmSound(player)

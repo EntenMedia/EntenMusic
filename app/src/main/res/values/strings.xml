@@ -28,6 +28,7 @@
     <string name="player_pause">Pause</string>
     <string name="player_previous">Zurück</string>
     <string name="player_next">Weiter</string>
+    <string name="player_offline_mode">Offline-Modus ist an: Dieser Song ist nicht geladen. Lade Songs herunter oder schalte den Offline-Modus aus (Einstellungen, Speicher).</string>
     <string name="player_offline">Keine Verbindung zum Internet. Offline-Modus einschalten oder Downloads spielen.</string>
     <string name="player_error">Wiedergabe fehlgeschlagen (%1$s)</string>
     <string name="action_delete">Löschen</string>
@@ -730,7 +731,7 @@
     <string name="subsonic_err_unreachable">Der Server ist nicht erreichbar (Adresse, Netzwerk oder Server prüfen).</string>
     <string name="battery_allowed">Akku: EntenMusic darf im Hintergrund weiterspielen, auch bei ausgeschaltetem Display.</string>
     <string name="battery_limited">Akku: Das Handy darf die Wiedergabe bei ausgeschaltetem Display beenden, um Strom zu sparen. Erlaube der App, den Akkusparmodus zu übergehen.</string>
-    <string name="battery_allow">Weiterspielen erlauben</string>
+    <string name="battery_enable">Weiterspielen bei ausgeschaltetem Display erlauben</string>
     <string name="pip_enable">Bild-im-Bild: Player beim Verlassen der App als kleines Fenster zeigen (mit Songtext)</string>
     <string name="cache_title">Speicher und Cache</string>
     <string name="cache_total">Zusammen belegt: %1$s (Downloads, gehörte Songs, Bilder)</string>

@@ -108,6 +108,8 @@ class ListenBrainzScrobbler(
     fun scrobble(songId: String, playedMillis: Long): Job? {
         return scope.launch {
             try {
+                // Right after the start the settings may not be read yet, which looked like "off"
+                Preferences.awaitLoaded()
                 if (!Preferences.SCROBBLE_LISTENBRAINZ.value) {
                     lastResult("Übersprungen: Scrobbling ist ausgeschaltet.")
                     return@launch
