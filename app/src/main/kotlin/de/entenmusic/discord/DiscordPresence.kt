@@ -215,6 +215,9 @@ object DiscordPresence {
 
     private fun push() {
         socket?.send(JSONObject().put("op", 3).put("d", presence()).toString())
+        // So the settings show what Discord was told, and whether anything was sent at all
+        _status.value = activity?.let { "Verbunden, gesendet: ${it.optString("details")} (${it.optString("state")})" }
+            ?: "Verbunden, nichts gesendet (es spielt nichts)"
     }
 
     @Synchronized
