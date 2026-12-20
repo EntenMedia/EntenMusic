@@ -55,11 +55,14 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
     val albumRepo = org.koin.compose.koinInject<me.knighthat.kreate3.database.repository.UserAlbumRepository>()
     val artistRepo = org.koin.compose.koinInject<me.knighthat.kreate3.database.repository.UserArtistRepository>()
     val playlistRepo = org.koin.compose.koinInject<me.knighthat.kreate3.database.repository.PlaylistRepository>()
+    val userSongs = org.koin.compose.koinInject<me.knighthat.kreate3.database.repository.UserSongRepository>()
     var albums by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     var artists by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     var playlists by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     // Counted again whenever one of the tables changes, so a new album shows up at once
     androidx.compose.runtime.LaunchedEffect(Unit) {
+        // The albums and artists of the songs in the library belong to it, also without a YouTube account
+        runCatching { userSongs.adoptPlayedSongs() }
         kotlinx.coroutines.flow.merge(
             albumRepo.origins().map { },
             artistRepo.origins().map { },

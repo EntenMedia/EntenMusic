@@ -255,7 +255,14 @@ internal class UserSongRepositoryImpl(
         }
     }
 
-    override suspend fun adoptPlayedSongs() = userSongDao.adoptPlayed(scope.requireId(), clock.now())
+    override suspend fun adoptPlayedSongs() {
+        val userId = scope.requireId()
+        val now = clock.now()
+        // Each step can be repeated, so they need no common transaction
+        userSongDao.adoptPlayed(userId, now)
+        userSongDao.adoptAlbums(userId, now)
+        userSongDao.adoptArtists(userId, now)
+    }
 
     override suspend fun remove(songId: String) =
         userSongDao.delete(scope.requireId(), songId)

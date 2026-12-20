@@ -111,6 +111,26 @@ internal interface UserSongDao {
     )
     suspend fun adoptPlayed(userId: String, now: Instant)
 
+    /** Gives every album of a library song an entry of its own, so the library lists it. Existing ones stay. */
+    @Query(
+        """
+        INSERT OR IGNORE INTO user_album (user_id, album_id, created_at, updated_at)
+        SELECT DISTINCT us.user_id, s.album_id, :now, :now FROM user_song us JOIN song s ON s.id = us.song_id
+        WHERE us.user_id = :userId AND s.album_id IS NOT NULL
+        """
+    )
+    suspend fun adoptAlbums(userId: String, now: Instant)
+
+    /** Gives every artist of a library song an entry of its own, so the library lists it. Existing ones stay. */
+    @Query(
+        """
+        INSERT OR IGNORE INTO user_artist (user_id, artist_id, created_at, updated_at)
+        SELECT DISTINCT us.user_id, m.artist_id, :now, :now FROM user_song us JOIN song_artist_map m ON m.song_id = us.song_id
+        WHERE us.user_id = :userId
+        """
+    )
+    suspend fun adoptArtists(userId: String, now: Instant)
+
     /**
      * Adds the songs the user doesn't have yet. Songs already there keep their overrides.
      */
