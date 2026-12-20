@@ -492,7 +492,7 @@ private fun Page(
                     ),
                     size = 44,
                 )
-                DayBars(recap.hourlyMinutes, visible)
+                DayBars(recap.hourlyMinutes, visible, hourLabels = true)
                 Small(stringResource(R.string.recap_daypart_axis))
                 Small(
                     stringResource(
@@ -605,7 +605,7 @@ private fun Ranking(entries: List<Ranked>, visible: Boolean) {
  * that can be seen, there a bar is a stretch of about a month.
  */
 @Composable
-private fun DayBars(minutes: List<Int>, visible: Boolean) {
+private fun DayBars(minutes: List<Int>, visible: Boolean, hourLabels: Boolean = false) {
     val bars = remember(minutes) { binned(minutes) }
     val most = bars.maxOrNull()?.coerceAtLeast(1) ?: 1
     Row(
@@ -626,6 +626,27 @@ private fun DayBars(minutes: List<Int>, visible: Boolean) {
                     .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                     .background(Color.White.copy(alpha = if (value == most) 0.95f else 0.55f)),
             )
+        }
+    }
+    if (hourLabels) {
+        // The hour under its bar: every third one, and the busiest, so the peak can be read off
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (bars.size > 14) 2.dp else 4.dp),
+        ) {
+            bars.forEachIndexed { index, value ->
+                val shown = index % 3 == 0 || (value == most && value > 0)
+                Text(
+                    if (shown) index.toString() else "",
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    fontWeight = if (value == most) FontWeight.Bold else FontWeight.Normal,
+                    color = Color.White.copy(alpha = if (value == most) 0.95f else 0.6f),
+                )
+            }
         }
     }
 }

@@ -144,6 +144,11 @@ fun RemoteListScreen(
                         enabled = enabled,
                         onClick = { viewModel.songIds { ids -> downloads.download(ids) } },
                     ) { Text(stringResource(R.string.download_all)) }
+                    if ((kind == RemoteKind.ALBUM && state.saved == null) || (kind == RemoteKind.ARTIST && !state.loading)) {
+                        OutlinedButton(onClick = viewModel::toggleKept) {
+                            Text(stringResource(if (state.kept) R.string.remote_kept else R.string.remote_keep))
+                        }
+                    }
                     state.saved?.let { saved ->
                         OutlinedButton(onClick = viewModel::toggleSaved) {
                             Text(stringResource(if (saved) R.string.remote_saved else R.string.remote_save))

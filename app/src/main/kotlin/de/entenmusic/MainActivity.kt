@@ -319,7 +319,8 @@ class MainActivity : ComponentActivity() {
                 val wideNav = de.entenmusic.ui.rememberIsWide()
                 androidx.compose.runtime.LaunchedEffect(Unit) { ScreenRequests.flow.collect { stack.push(it) } }
                 val showTabs = !classicNav && !wideNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
-                    screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH || screen == Screen.PLAYLISTS)
+                    screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH || screen == Screen.PLAYLISTS ||
+                    screen == Screen.SETTINGS)
                 Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                 Box(

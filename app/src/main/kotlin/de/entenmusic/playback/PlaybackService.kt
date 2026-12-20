@@ -626,6 +626,13 @@ class PlaybackService : MediaLibraryService() {
         .setBufferDurationsMs(BUFFER_MIN_MS, BUFFER_MAX_MS, BUFFER_FOR_PLAYBACK_MS, BUFFER_AFTER_REBUFFER_MS)
         .build()
 
+    /** Whether the phone has a connection to the internet at all (airplane mode, no network: no). */
+    private fun hasInternet(): Boolean {
+        val manager = getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     /**
      * What the player does when a song fails: YouTube refusing the address (403) asks once more
      * without the client that gave it, anything else moves on to the next song. The song at the end
@@ -661,7 +668,8 @@ class PlaybackService : MediaLibraryService() {
             // Same with the offline mode: a queue of songs that are not downloaded fails song by song
             val network = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
-                me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value
+                me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.value ||
+                !hasInternet()
             if (failedInARow >= player.mediaItemCount || (network && failedInARow >= 2)) {
                 // An alarm that can't play its songs rings with the sound of the phone
                 if (alarmArmed) playAlarmSound(player)

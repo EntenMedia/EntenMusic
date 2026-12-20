@@ -17,6 +17,7 @@
  */
 package de.entenmusic.library
 
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,11 +58,17 @@ internal fun LibraryHubScreen(onOpen: (Screen) -> Unit) {
     var albums by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     var artists by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     var playlists by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
-    // Counted once when the screen opens; a failed count just leaves the tile without a number
+    // Counted again whenever one of the tables changes, so a new album shows up at once
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        albums = runCatching { albumRepo.count() }.getOrNull()
-        artists = runCatching { artistRepo.count() }.getOrNull()
-        playlists = runCatching { playlistRepo.count() }.getOrNull()
+        kotlinx.coroutines.flow.merge(
+            albumRepo.origins().map { },
+            artistRepo.origins().map { },
+            playlistRepo.origins().map { },
+        ).collect {
+            albums = runCatching { albumRepo.count() }.getOrNull()
+            artists = runCatching { artistRepo.count() }.getOrNull()
+            playlists = runCatching { playlistRepo.count() }.getOrNull()
+        }
     }
     val groups = listOf(
         TileGroup(

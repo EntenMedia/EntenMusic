@@ -17,6 +17,7 @@
  */
 package de.entenmusic.library
 
+import kotlinx.coroutines.flow.map
 import me.knighthat.kreate3.database.repository.ArtistRepository
 import me.knighthat.kreate3.database.repository.RemoteSong
 import me.knighthat.kreate3.database.repository.SongRepository
@@ -30,7 +31,39 @@ class SongStore(
     private val artists: ArtistRepository,
     private val userSongs: me.knighthat.kreate3.database.repository.UserSongRepository,
     private val albums: me.knighthat.kreate3.database.repository.AlbumRepository,
+    private val userAlbums: me.knighthat.kreate3.database.repository.UserAlbumRepository,
+    private val userArtists: me.knighthat.kreate3.database.repository.UserArtistRepository,
 ) {
+
+    /** Whether the album is bookmarked in the app's own library, no YouTube sign-in needed. */
+    fun albumKept(albumId: String): kotlinx.coroutines.flow.Flow<Boolean> =
+        userAlbums.find(albumId).map { it?.bookmarkedAt != null }
+
+    /** Whether the artist is followed in the app's own library. */
+    fun artistKept(artistId: String): kotlinx.coroutines.flow.Flow<Boolean> =
+        userArtists.find(artistId).map { it?.followSince != null }
+
+    /** Puts a stored album into the library as a bookmark, or takes the bookmark away. */
+    suspend fun keepAlbum(albumId: String, keep: Boolean) {
+        if (keep) {
+            val now = kotlin.time.Clock.System.now()
+            userAlbums.update(albumId) { it.copy(bookmarkedAt = now) }
+        } else {
+            userAlbums.syncBookmark(albumId, false)
+        }
+    }
+
+    /** Follows the artist in the app's own library, or stops following. */
+    suspend fun keepArtist(artist: me.knighthat.kreate3.database.model.Artist, keep: Boolean) {
+        if (keep) {
+            artists.save(artist)
+            val now = kotlin.time.Clock.System.now()
+            userArtists.update(artist.id) { it.copy(followSince = now) }
+        } else {
+            userArtists.syncFollow(artist.id, false)
+        }
+    }
+
 
     /**
      * Stores the song with its artists. Its album is not stored here, the song is kept without
@@ -59,6 +92,8 @@ class SongStore(
                 artists = remotes.firstOrNull()?.artists?.mapNotNull { it.name }?.takeIf { it.isNotEmpty() },
             ),
         )
+        // The album belongs to the library once its songs do
+        userAlbums.update(albumId) { it }
         remotes.forEachIndexed { index, remote ->
             remote.artists.forEach { artists.save(it) }
             songs.save(remote.song.copy(albumId = albumId, albumPosition = remote.song.albumPosition ?: (index + 1)))

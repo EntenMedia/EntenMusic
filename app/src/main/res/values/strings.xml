@@ -434,6 +434,8 @@
     <string name="remote_list_empty">YouTube Music hat dazu keine abspielbaren Songs geliefert.</string>
     <string name="remote_queue_add">Zur Warteschlange</string>
     <string name="remote_save">In Bibliothek speichern</string>
+    <string name="remote_keep">Zur Bibliothek hinzufügen</string>
+    <string name="remote_kept">In der Bibliothek</string>
     <string name="remote_saved">In der Bibliothek</string>
     <string name="remote_reverse">Reihenfolge umdrehen</string>
     <string name="remote_edit">Playlist bearbeiten</string>
@@ -878,6 +880,7 @@
     <string name="lb_times">%1$d Mal</string>
     <string name="hub_search_artists">Künstler suchen</string>
     <string name="hub_search_albums">Alben suchen</string>
+    <string name="hub_sort_by">Sortieren nach:</string>
     <string name="hub_sort_name">Name</string>
     <string name="hub_sort_songs">Songs</string>
     <string name="hub_sort_year">Jahr</string>

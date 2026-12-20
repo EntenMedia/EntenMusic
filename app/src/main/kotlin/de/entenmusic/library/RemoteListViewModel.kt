@@ -63,6 +63,8 @@ data class RemoteListState(
     val loadingMore: Boolean = false,
     /** The picture of the artist, when the page knows one. */
     val image: String? = null,
+    /** Whether it is in the app's own library, without any YouTube sign-in. */
+    val kept: Boolean = false,
 ) {
     val songs: List<RemoteSong> get() = entries.map { it.remote }
 }
@@ -87,6 +89,8 @@ class RemoteListViewModel(
 
     private var title: String = ""
     private var image: String? = null
+    private var artistModel: me.knighthat.kreate3.database.model.Artist? = null
+    private var keptJob: kotlinx.coroutines.Job? = null
 
     /** Stores the songs, those of an album with the album. */
     private suspend fun storeAll(songs: List<RemoteSong>) {
@@ -121,6 +125,17 @@ class RemoteListViewModel(
         this.kind = kind
         this.id = id
         _state.value = RemoteListState()
+        keptJob?.cancel()
+        val keptFlow = when (kind) {
+            RemoteKind.ALBUM -> store.albumKept(id)
+            RemoteKind.ARTIST -> store.artistKept(id)
+            else -> null
+        }
+        keptJob = keptFlow?.let { flow ->
+            viewModelScope.launch {
+                flow.collect { kept -> _state.update { it.copy(kept = kept) } }
+            }
+        }
         viewModelScope.launch {
             try {
                 _state.value = when (kind) {
@@ -137,6 +152,7 @@ class RemoteListViewModel(
                     RemoteKind.ARTIST -> {
                         val page = youTube.artistPage(id)
                         artistSongsPlaylist = page?.songsPlaylistId
+                        artistModel = page?.artist
                         val albums = page?.sections.orEmpty().flatMap { it.items }
                             .filterIsInstance<YouTubeItem.AlbumItem>().map { it.album }.distinctBy { it.id }
                         RemoteListState(
@@ -252,6 +268,30 @@ class RemoteListViewModel(
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
+    /** Keeps the album, or follows the artist, in the app's own library, with or without YouTube. */
+    fun toggleKept() {
+        val keep = !_state.value.kept
+        viewModelScope.launch {
+            try {
+                when (kind) {
+                    RemoteKind.ALBUM -> {
+                        if (keep) storeAll(_state.value.songs)
+                        store.keepAlbum(id, keep)
+                    }
+                    RemoteKind.ARTIST -> {
+                        val artist = artistModel ?: return@launch
+                        store.keepArtist(artist, keep)
+                    }
+                    RemoteKind.PLAYLIST -> return@launch
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(e)
+            }
+        }
+    }
+
     /** Puts the album or playlist into the library of the user, or takes it out. */
     fun toggleSaved() {
         val now = _state.value.saved ?: return
@@ -264,6 +304,7 @@ class RemoteListViewModel(
                 }
                 // Saved to the library: every song of it comes into the app's library, not only the first
                 if (!now) storeAll(_state.value.songs)
+                if (kind == RemoteKind.ALBUM) store.keepAlbum(id, !now)
                 _state.update { it.copy(saved = !now) }
             } catch (e: CancellationException) {
                 throw e

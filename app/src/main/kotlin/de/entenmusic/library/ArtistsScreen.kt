@@ -134,6 +134,7 @@ internal fun ArtistsScreen(onBack: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.hub_search_artists)) },
             )
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.hub_sort_by), style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
                 FilterChip(sort == ArtistOrder.NAME, { sort = ArtistOrder.NAME }, { Text(stringResource(R.string.hub_sort_name)) })
                 FilterChip(sort == ArtistOrder.SONGS, { sort = ArtistOrder.SONGS }, { Text(stringResource(R.string.hub_sort_songs)) })
                 FilterChip(sort == ArtistOrder.MOST_HEARD, { sort = ArtistOrder.MOST_HEARD }, { Text(stringResource(R.string.hub_sort_most)) })

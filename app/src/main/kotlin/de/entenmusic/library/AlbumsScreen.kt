@@ -86,6 +86,7 @@ internal fun AlbumsScreen(onBack: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.hub_search_albums)) },
             )
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.hub_sort_by), style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
                 FilterChip(sort == UserAlbumSort.NAME, { sort = UserAlbumSort.NAME }, { Text(stringResource(R.string.hub_sort_name)) })
                 FilterChip(sort == UserAlbumSort.ARTISTS, { sort = UserAlbumSort.ARTISTS }, { Text(stringResource(R.string.hub_sort_artist)) })
                 FilterChip(sort == UserAlbumSort.YEAR, { sort = UserAlbumSort.YEAR }, { Text(stringResource(R.string.hub_sort_year)) })

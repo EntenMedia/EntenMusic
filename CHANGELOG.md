@@ -1,6 +1,8 @@
 # Changelog
 
 ## 16.12.2026
+- Neues App-Symbol: die goldene Ente als adaptives Icon (Vordergrund mit Sicherheitsrand, dunkler Hintergrund mit blauem Schimmer, rundes Icon, Themen-Icon), dazu die Bilder fuer aeltere Android-Versionen.
+- Bibliothek: Alben und Kuenstler lassen sich auch ohne YouTube-Anmeldung hinzufuegen ("Zur Bibliothek hinzufuegen" auf der Album- und Kuenstlerseite); die Kacheln Alben, Kuenstler und Playlists zaehlen live mit. Einstellungen zeigen die untere Leiste, Rueckblick-Tageszeit zeigt Stundenzahlen, Offline: ohne Internet bleibt der Player nach zwei Fehlversuchen stehen.
 - Das GitHub-Projekt heisst jetzt EntenMusic (vorher EntenMusic1): Update-Pruefung und Kennungen der Anfragen zeigen auf den neuen Namen.
 - Fixes aus Testliste 4: Schalter fuer Scrobbling, Discord, Offline-Modus und Ente-Wochenrueckblick zeigen immer den gespeicherten Stand, Scrobbling wartet beim Start auf die geladenen Einstellungen. Offline-Modus: nach zwei nicht geladenen Songs bleibt der Player stehen und zeigt sofort die Meldung. "Weiterspielen bei ausgeschaltetem Display erlauben" ist ein Schalter, der an und aus geht (aus oeffnet die Systemliste).
 - Neues Enten-Icon: App-Symbol (auch als Themen-Icon), Reiter und Kachel "Ente" und "Ente fragen" im Songmenue nutzen die neue Ente.
