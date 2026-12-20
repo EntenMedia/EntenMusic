@@ -18,6 +18,7 @@
 
 package de.entenmusic.scrobble
 
+import de.entenmusic.debuglog.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -181,22 +182,38 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
         val payload = get("stats/user/$name/artists?range=${range.value}&count=$artists", null)
             ?.get("payload")?.jsonObject
         val top = payload?.get("artists")?.jsonArray ?: return emptyList()
-        return top.mapNotNull { item ->
-            val o = item.jsonObject
-            val artist = o["artist_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            // Scrobbles from YouTube carry no ids, then MusicBrainz is asked by name
-            val mbid = o["artist_mbid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                ?: musicBrainzArtist(artist)?.first
-                ?: return@mapNotNull null
-            val recordings = (getElement("popularity/top-recordings-for-artist/$mbid", null) as? JsonArray)
-                ?: return@mapNotNull null
-            val hits = recordings.mapNotNull { r ->
-                val ro = r.jsonObject
-                val title = ro["recording_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                ListenEntry(title, artist, ro["total_listen_count"]?.jsonPrimitive?.intOrNull)
-            }.distinctBy { it.title.lowercase() }.take(songs)
-            if (hits.isEmpty()) null else ArtistHits(artist, hits)
+        val result = ArrayList<ArtistHits>()
+        for (item in top) {
+            // One artist that fails must not take the others with it
+            try {
+                val o = item.jsonObject
+                val artist = o["artist_name"]?.jsonPrimitive?.contentOrNull ?: continue
+                // Scrobbles from YouTube carry no ids, then MusicBrainz is asked by name
+                val mbid = o["artist_mbid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: musicBrainzArtist(artist)?.first
+                if (mbid == null) {
+                    DebugLog.w("Recap", "hits: no id for '$artist'") // DEBUGLOG-TEMP
+                    continue
+                }
+                val recordings = getElement("popularity/top-recordings-for-artist/$mbid", null) as? JsonArray
+                if (recordings == null) {
+                    DebugLog.w("Recap", "hits: no recordings for '$artist' ($mbid)") // DEBUGLOG-TEMP
+                    continue
+                }
+                val hits = recordings.mapNotNull { r ->
+                    val ro = r.jsonObject
+                    val title = ro["recording_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    ListenEntry(title, artist, ro["total_listen_count"]?.jsonPrimitive?.intOrNull)
+                }.distinctBy { it.title.lowercase() }.take(songs)
+                if (hits.isNotEmpty()) result += ArtistHits(artist, hits)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugLog.e("Recap", "hits failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
+            }
         }
+        DebugLog.i("Recap", "hits: ${result.size} of ${top.size} artists") // DEBUGLOG-TEMP
+        return result
     }
 
     /** The release years of the songs heard in [range], grouped to decades; `null` while ListenBrainz has none. */
@@ -247,6 +264,7 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
             val total = tags.sumOf { it.second }.coerceAtLeast(1)
             tags.take(TAGS_PER_ARTIST).forEach { (tag, votes) -> rows += tag to (listens * votes / total).coerceAtLeast(1) }
         }
+        DebugLog.i("Recap", "genres from artists: ${rows.size} tags of ${top.size} artists") // DEBUGLOG-TEMP
         return genresOf(rows, count)
     }
 
