@@ -171,6 +171,7 @@ class PlaybackService : MediaLibraryService() {
     private val songCache: SongCache by inject()
     // Takes over where the system equalizer refuses to start
     private val softEqualizer = SoftwareEqualizer()
+    private val softBoost = de.entenmusic.audio.SoftwareBoost()
     private val analyzer by lazy { WaveformAnalyzer(downloads.cache, cacheDir) }
     private val recorder: PlayRecorder by inject()
     private val audioSettings: AudioSettings by inject()
@@ -600,7 +601,7 @@ class PlaybackService : MediaLibraryService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink? = DefaultAudioSink.Builder(context)
-                .setAudioProcessors(arrayOf(softEqualizer, PeakProcessor()))
+                .setAudioProcessors(arrayOf(softEqualizer, softBoost, PeakProcessor()))
                 .build()
         }
         return ExoPlayer.Builder(this, renderers)
@@ -768,9 +769,10 @@ class PlaybackService : MediaLibraryService() {
         levelVolume = level.volume
         // While the sleep timer fades the music out it sets the volume itself
         if (!sleepTimer.isActive) player.volume = castMute * alarmGain * levelVolume * fadeGain
-        // The user's own boost above the device maximum, in millibels: 20 * log10(percent / 100) dB
-        val userMb = (2000 * kotlin.math.log10(state.boostPercent / 100.0)).toInt()
-        effects.applyBoost(level.boostMb + userMb)
+        // The user's own boost above the device maximum is done in the sound itself, the system effect
+        // only evens out the loudness of the songs
+        softBoost.set(state.boostPercent)
+        effects.applyBoost(level.boostMb)
     }
 
     /** Sets the fade again whenever the position or the playing state jumps. */

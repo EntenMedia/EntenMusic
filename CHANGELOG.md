@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Lautstaerke-Verstaerkung ueber das Geraetemaximum wieder da: sie wirkt jetzt direkt im Klang (mit weichem Begrenzer gegen Verzerren) und haengt nicht mehr vom System-Effekt ab, den manche Geraete ignorieren.
 - YouTube-Anmeldung bleibt laenger bestehen: Was Google an der Sitzung erneuert (Set-Cookie), uebernimmt die App jetzt, bisher blieb die Sitzung starr und lief nach einer Weile ab.
 - Rueckblick: Hits und Genres funktionieren auch ohne ListenBrainz-IDs (YouTube-Scrobbles): Kuenstler werden ueber MusicBrainz per Name gesucht, Genres aus deren Tags berechnet.
 - Neues App-Symbol: die goldene Ente als adaptives Icon (Vordergrund mit Sicherheitsrand, dunkler Hintergrund mit blauem Schimmer, rundes Icon, Themen-Icon), dazu die Bilder fuer aeltere Android-Versionen.
