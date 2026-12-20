@@ -198,10 +198,17 @@ fun RadioScreen(onBack: () -> Unit, viewModel: RadioViewModel = koinViewModel())
                     )
                 }
             }
-            Button(
-                enabled = !search.searching,
-                onClick = { viewModel.find(searchText, country, genre) },
-            ) { Text(stringResource(R.string.radio_search_go)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = !search.searching,
+                    onClick = { viewModel.find(searchText, country, genre) },
+                ) { Text(stringResource(R.string.radio_search_go)) }
+                // Asks the directory again with the same filters, for stations that came or went
+                OutlinedButton(
+                    enabled = !search.searching,
+                    onClick = { viewModel.find(searchText, country, genre) },
+                ) { Text(stringResource(R.string.radio_refresh)) }
+            }
             Text(
                 stringResource(R.string.radio_search_hint),
                 style = MaterialTheme.typography.bodySmall,

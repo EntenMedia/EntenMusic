@@ -420,6 +420,7 @@
     <string name="radio_search_title">Sender suchen</string>
     <string name="radio_search_query">Sender suchen oder filtern</string>
     <string name="radio_country_all">D-A-CH</string>
+    <string name="radio_refresh">Liste aktualisieren</string>
     <string name="radio_search_go">Im Verzeichnis suchen</string>
     <string name="radio_search_hint">Gesucht wird im Senderverzeichnis radio-browser.info, nur deutschsprachige Sender aus Deutschland, Österreich und der Schweiz. Ein Sender kann trotzdem gerade nicht erreichbar sein.</string>
     <string name="radio_searching">Lade Senderliste …</string>

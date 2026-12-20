@@ -1,6 +1,7 @@
 # Changelog
 
 ## 16.12.2026
+- Radio: Knopf "Liste aktualisieren" fragt das Verzeichnis mit den gewaehlten Filtern neu ab.
 - Einstellungen, Wiedergabe: auf Xiaomi, Redmi und POCO (HyperOS) Knoepfe, die Autostart und den Akku-Modus der App oeffnen, dazu ein Hinweis, damit die Musik bei ausgeschaltetem Display weiterlaeuft.
 - Lautstaerke-Verstaerkung ueber das Geraetemaximum wieder da: sie wirkt jetzt direkt im Klang (mit weichem Begrenzer gegen Verzerren) und haengt nicht mehr vom System-Effekt ab, den manche Geraete ignorieren.
 - YouTube-Anmeldung bleibt laenger bestehen: Was Google an der Sitzung erneuert (Set-Cookie), uebernimmt die App jetzt, bisher blieb die Sitzung starr und lief nach einer Weile ab.
