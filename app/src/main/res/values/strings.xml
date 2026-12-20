@@ -733,6 +733,9 @@
     <string name="subsonic_err_unreachable">Der Server ist nicht erreichbar (Adresse, Netzwerk oder Server prüfen).</string>
     <string name="battery_allowed">Akku: EntenMusic darf im Hintergrund weiterspielen, auch bei ausgeschaltetem Display.</string>
     <string name="battery_limited">Akku: Das Handy darf die Wiedergabe bei ausgeschaltetem Display beenden, um Strom zu sparen. Erlaube der App, den Akkusparmodus zu übergehen.</string>
+    <string name="battery_xiaomi_hint">Xiaomi und HyperOS beenden Apps mit eigenen Regeln. Damit die Musik bei ausgeschaltetem Display weiterläuft: Autostart erlauben und den Akku-Modus der App auf "Keine Einschränkungen" stellen (probiere zuerst den Energiesparmodus).</string>
+    <string name="battery_xiaomi_autostart">Autostart öffnen</string>
+    <string name="battery_xiaomi_power">Akku-Modus öffnen</string>
     <string name="battery_enable">Weiterspielen bei ausgeschaltetem Display erlauben</string>
     <string name="pip_enable">Bild-im-Bild: Player beim Verlassen der App als kleines Fenster zeigen (mit Songtext)</string>
     <string name="cache_title">Speicher und Cache</string>

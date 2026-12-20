@@ -1019,6 +1019,49 @@ private fun BatteryRow() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (android.os.Build.MANUFACTURER.lowercase() in XIAOMI_MAKERS) {
+        Text(
+            stringResource(R.string.battery_xiaomi_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { openXiaomi(context, autostart = true) }) { Text(stringResource(R.string.battery_xiaomi_autostart)) }
+            OutlinedButton(onClick = { openXiaomi(context, autostart = false) }) { Text(stringResource(R.string.battery_xiaomi_power)) }
+        }
+    }
+}
+
+private val XIAOMI_MAKERS = setOf("xiaomi", "redmi", "poco")
+
+/**
+ * Opens the pages of Xiaomi's security app (MIUI and HyperOS) for autostart or the battery mode of
+ * this app. Those pages are not part of Android and may be called otherwise on a version; then the
+ * settings page of the app opens.
+ */
+private fun openXiaomi(context: android.content.Context, autostart: Boolean) {
+    val intent = android.content.Intent().apply {
+        if (autostart) {
+            setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        } else {
+            setClassName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
+            putExtra("package_name", context.packageName)
+            putExtra("package_label", context.getString(R.string.app_name))
+        }
+        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        runCatching {
+            context.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:${context.packageName}"),
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 }
 
 /** The switch for the small window when the app is left while the player plays. */
