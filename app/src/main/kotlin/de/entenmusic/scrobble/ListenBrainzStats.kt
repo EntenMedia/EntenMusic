@@ -184,7 +184,9 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
         return top.mapNotNull { item ->
             val o = item.jsonObject
             val artist = o["artist_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            // Scrobbles from YouTube carry no ids, then MusicBrainz is asked by name
             val mbid = o["artist_mbid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: musicBrainzArtist(artist)?.first
                 ?: return@mapNotNull null
             val recordings = (getElement("popularity/top-recordings-for-artist/$mbid", null) as? JsonArray)
                 ?: return@mapNotNull null
@@ -217,15 +219,76 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
      */
     suspend fun genres(count: Int = GENRES): List<GenreShare> {
         val name = user()
-        val answer = getElement("stats/user/$name/genre-activity", null) ?: return emptyList()
-        val items = (answer as? JsonArray) ?: (answer as? JsonObject)?.get("result") as? JsonArray ?: return emptyList()
+        val answer = try { getElement("stats/user/$name/genre-activity", null) } catch (e: ListenBrainzException) { null }
+        val items = (answer as? JsonArray) ?: (answer as? JsonObject)?.get("result") as? JsonArray
+        if (items == null || items.isEmpty()) return genresFromArtists(name, count)
         val rows = items.mapNotNull { item ->
             val o = item.jsonObject
             val genre = o["genre"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val listens = o["listen_count"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
             genre to listens
         }
+        return genresOf(rows, count).ifEmpty { genresFromArtists(name, count) }
+    }
+
+    /**
+     * Genres for listeners whose listens carry no ids, which ListenBrainz needs for its own genres:
+     * the tags MusicBrainz knows for the most heard artists, weighted by how often each was heard.
+     */
+    private suspend fun genresFromArtists(name: String, count: Int): List<GenreShare> {
+        val top = get("stats/user/$name/artists?range=${ListenRange.ALL.value}&count=$TAG_ARTISTS", null)
+            ?.get("payload")?.jsonObject?.get("artists")?.jsonArray ?: return emptyList()
+        val rows = ArrayList<Pair<String, Int>>()
+        for (item in top) {
+            val o = item.jsonObject
+            val artist = o["artist_name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val listens = o["listen_count"]?.jsonPrimitive?.intOrNull ?: continue
+            val tags = musicBrainzArtist(artist)?.second.orEmpty()
+            val total = tags.sumOf { it.second }.coerceAtLeast(1)
+            tags.take(TAGS_PER_ARTIST).forEach { (tag, votes) -> rows += tag to (listens * votes / total).coerceAtLeast(1) }
+        }
         return genresOf(rows, count)
+    }
+
+    private val musicBrainzCache = HashMap<String, Pair<String, List<Pair<String, Int>>>?>()
+    private var lastMusicBrainz = 0L
+
+    /** The MusicBrainz id and tags (name, votes) of the artist best matching [name]; `null` when unknown. */
+    private suspend fun musicBrainzArtist(name: String): Pair<String, List<Pair<String, Int>>>? {
+        val key = name.trim().lowercase()
+        if (musicBrainzCache.containsKey(key)) return musicBrainzCache[key]
+        val found = try {
+            // MusicBrainz allows one request a second
+            val wait = lastMusicBrainz + 1_100L - System.currentTimeMillis()
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            val url = okhttp3.HttpUrl.Builder().scheme("https").host("musicbrainz.org")
+                .addPathSegments("ws/2/artist").addQueryParameter("query", "artist:\"" + name.replace("\"", " ") + "\"")
+                .addQueryParameter("limit", "1").addQueryParameter("fmt", "json").build()
+            withContext(Dispatchers.IO) {
+                lastMusicBrainz = System.currentTimeMillis()
+                val request = Request.Builder().url(url).header("User-Agent", MB_AGENT).build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val artist = json.parseToJsonElement(response.body.string().orEmpty()).jsonObject["artists"]
+                        ?.jsonArray?.firstOrNull()?.jsonObject ?: return@use null
+                    val score = artist["score"]?.jsonPrimitive?.intOrNull ?: 0
+                    val id = artist["id"]?.jsonPrimitive?.contentOrNull ?: return@use null
+                    if (score < MB_MIN_SCORE) return@use null
+                    val tags = (artist["tags"] as? JsonArray).orEmpty().mapNotNull { t ->
+                        val to = t.jsonObject
+                        val tag = to["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                        tag to (to["count"]?.jsonPrimitive?.intOrNull ?: 1).coerceAtLeast(1)
+                    }.sortedByDescending { it.second }
+                    id to tags
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+        musicBrainzCache[key] = found
+        return found
     }
 
     /**
@@ -251,6 +314,10 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
         private const val HIT_ARTISTS = 3
         private const val HIT_SONGS = 5
         private const val GENRES = 5
+        private const val TAG_ARTISTS = 8
+        private const val TAGS_PER_ARTIST = 3
+        private const val MB_MIN_SCORE = 90
+        private const val MB_AGENT = "EntenMusic/1.0 (https://github.com/EntenMedia/EntenMusic)"
         private const val DECADES = 5
 
         /** Groups (year, listens) to decades, the most heard first. `null` when nothing was heard. */

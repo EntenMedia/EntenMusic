@@ -1129,6 +1129,14 @@ class YouTubeProvider internal constructor(
             pageId = pageId,
             poTokens = context?.let { WebPoTokenProvider(it, client) },
             playbackLogin = { Preferences.YOUTUBE_PLAYBACK_LOGIN.value },
+            onSetCookies = { lines ->
+                // Takes over what Google renews of the session, so it does not run out
+                val current = Secrets.YOUTUBE_COOKIES.current()
+                if (current.isNotBlank()) {
+                    val merged = YouTubeSession.merged(current, lines)
+                    if (merged != current && YouTubeSession.of(merged) != null) Secrets.YOUTUBE_COOKIES.update(merged)
+                }
+            },
         )
 
         suspend fun profileCookies(): String =

@@ -106,6 +106,31 @@ internal class YouTubeSession private constructor(
     companion object {
 
         /**
+         * The cookie header [current] with the `Set-Cookie` lines [setCookies] applied: a cookie
+         * with the name of one already there replaces it, an expired one removes it.
+         */
+        fun merged(current: String, setCookies: List<String>): String {
+            val jar = LinkedHashMap<String, String>()
+            current.split(';').forEach { pair ->
+                val i = pair.indexOf('=')
+                if (i > 0) jar[pair.substring(0, i).trim()] = pair.substring(i + 1).trim()
+            }
+            for (line in setCookies) {
+                val parts = line.split(';')
+                val first = parts.firstOrNull().orEmpty()
+                val i = first.indexOf('=')
+                if (i <= 0) continue
+                val name = first.substring(0, i).trim()
+                val value = first.substring(i + 1).trim()
+                val attrs = parts.drop(1).map { it.trim().lowercase() }
+                val gone = value.isEmpty() || attrs.any { it == "max-age=0" || it.startsWith("max-age=-") } ||
+                    attrs.any { it.startsWith("expires=") && it.contains("1970") }
+                if (gone) jar.remove(name) else jar[name] = value
+            }
+            return jar.entries.joinToString("; ") { it.key + "=" + it.value }
+        }
+
+        /**
          * @param pageId page id of the channel to act as, empty or `null` for the account's own
          * @return `null` when [cookies] are not of a signed in session
          */
@@ -155,6 +180,8 @@ internal class InnerTube(
     private val pageId: suspend () -> String = { "" },
     private val poTokens: TokenProvider? = null,
     private val playbackLogin: () -> PlaybackLogin = { PlaybackLogin.NEVER },
+    /** Gets the `Set-Cookie` lines of an answer in the session, to keep the session fresh. */
+    private val onSetCookies: suspend (List<String>) -> Unit = {},
 ) {
 
     /** The visitor id YouTube gave, with the [YouTubeSession.id] it was given to. */
@@ -474,6 +501,13 @@ internal class InnerTube(
             throw e
         } catch (e: Exception) {
             throw YouTubeException("Couldn't reach YouTube", cause = e)
+        }
+
+        // Google renews parts of the session in its answers; a session that never takes them over
+        // runs out after a while and the user is signed out
+        if (session != null) {
+            val renewed = response.headers.getAll(HttpHeaders.SetCookie).orEmpty()
+            if (renewed.isNotEmpty()) runCatching { onSetCookies(renewed) }
         }
 
         // Decoding an answer takes long, they are large, never on the caller's thread, which may be
