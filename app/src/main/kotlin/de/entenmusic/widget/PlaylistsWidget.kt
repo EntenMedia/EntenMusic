@@ -33,6 +33,7 @@ import me.knighthat.kreate3.database.repository.PlaylistRepository
 /** The large widget with the playlists of the user; a tap on one plays it. */
 class PlaylistsWidget : AppWidgetProvider() {
 
+    @Suppress("DEPRECATION") // The call that asks for new rows is marked deprecated, there is no other for an adapter from a service
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { manager.updateAppWidget(it, views(context)) }
         manager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
@@ -40,6 +41,7 @@ class PlaylistsWidget : AppWidgetProvider() {
 
     companion object {
         /** Loads the list again, for when playlists came, went or changed. */
+        @Suppress("DEPRECATION") // See onUpdate
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, PlaylistsWidget::class.java))
