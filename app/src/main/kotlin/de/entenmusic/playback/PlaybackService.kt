@@ -436,6 +436,7 @@ class PlaybackService : MediaLibraryService() {
                 // The cover stays while the same song goes on, a new song loads its own
                 keepCover = same,
             )
+            radioWidget(player)
             if (!same) {
                 widgetSong = song
                 val art = meta.artworkUri
@@ -459,6 +460,41 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private var widgetSong: String? = null
+    private var widgetStation: String? = null
+
+    /** Tells the radio widget which station plays, or that something else does. */
+    private fun radioWidget(player: Player) {
+        val id = player.currentMediaItem?.mediaId
+        if (!RadioIds.isRadio(id)) {
+            de.entenmusic.widget.RadioWidget.stopped(this)
+            return
+        }
+        val stationId = id!!.removePrefix(RadioIds.PREFIX)
+        val changed = stationId != widgetStation || !de.entenmusic.widget.RadioWidget.shows(this, stationId)
+        de.entenmusic.widget.RadioWidget.publish(this, stationId, player.isPlaying)
+        if (!changed) return
+        widgetStation = stationId
+        val logo = player.mediaMetadata.artworkUri
+        if (logo == null) {
+            de.entenmusic.widget.RadioWidget.publish(this, stationId, player.isPlaying, null, keepLogo = false)
+            return
+        }
+        mainScope.launch {
+            val bitmap = try {
+                val request = coil3.request.ImageRequest.Builder(this@PlaybackService)
+                    .data(logo.toString()).size(WIDGET_COVER_PX).allowHardware(false).build()
+                (coil3.SingletonImageLoader.get(this@PlaybackService).execute(request) as? coil3.request.SuccessResult)
+                    ?.image?.toBitmap()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (widgetStation == stationId) {
+                de.entenmusic.widget.RadioWidget.publish(this@PlaybackService, stationId, player.isPlaying, bitmap, keepLogo = false)
+            }
+        }
+    }
 
     /** The quality the person chose for the server, one for networks that are metered and one for the others. */
     private fun serverQuality(): StreamQuality {

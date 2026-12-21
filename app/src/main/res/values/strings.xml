@@ -358,6 +358,17 @@
     <string name="theme_neon">Nacht-Neon</string>
     <string name="theme_note">Das Theme gilt für das aktive Profil. Das Hell-Theme ist eine Ergänzung, das Maskottchen fehlt noch.</string>
     <string name="widget_description">Zeigt den laufenden Song mit Zurück, Pause und Weiter</string>
+    <string name="widget_square_description">Der laufende Song mit Cover und Steuerung, klein</string>
+    <string name="widget_radio_description">Radio: Senderlogo, Sender wechseln, Wiedergabe oder Pause</string>
+    <string name="widget_playlists_description">Deine Playlists, antippen spielt sie ab</string>
+    <string name="widget_playlists_title">Deine Playlists</string>
+    <string name="widget_playlists_empty">Noch keine Playlists</string>
+    <string name="widget_radio_idle">Radio</string>
+    <string name="widget_radio_hint">Sender antippen und hören</string>
+    <string name="widget_radio_live">Läuft</string>
+    <string name="widget_radio_none">Keine Sender gespeichert, füge sie im Radio hinzu</string>
+    <string name="widget_radio_previous_description">Vorheriger Sender</string>
+    <string name="widget_radio_next_description">Nächster Sender</string>
     <string name="widget_idle">EntenMusic</string>
     <string name="widget_previous" translatable="false">⏮</string>
     <string name="widget_play" translatable="false">▶</string>

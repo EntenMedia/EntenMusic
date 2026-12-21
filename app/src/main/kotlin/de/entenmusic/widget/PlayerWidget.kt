@@ -67,19 +67,25 @@ class PlayerWidget : AppWidgetProvider() {
                 putString("next", next)
             }
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, PlayerWidget::class.java))
+            // The wide widget and the small one show the same
+            redraw(context, manager, PlayerWidget::class.java, R.layout.widget_player)
+            redraw(context, manager, PlayerSquareWidget::class.java, R.layout.widget_player_square)
+        }
+
+        private fun redraw(context: Context, manager: AppWidgetManager, provider: Class<*>, layout: Int) {
+            val ids = manager.getAppWidgetIds(ComponentName(context, provider))
             // Nothing placed, nothing to draw
             if (ids.isEmpty()) return
-            val views = views(context)
+            val views = views(context, layout)
             ids.forEach { manager.updateAppWidget(it, views) }
         }
 
-        private fun views(context: Context): RemoteViews {
+        internal fun views(context: Context, layout: Int = R.layout.widget_player): RemoteViews {
             val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
             val title = store.getString("title", null)
             val playing = store.getBoolean("playing", false)
 
-            return RemoteViews(context.packageName, R.layout.widget_player).apply {
+            return RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.widget_title, title ?: context.getString(R.string.widget_idle))
                 setTextViewText(R.id.widget_artist, store.getString("artist", null).orEmpty())
                 val next = store.getString("next", null)
@@ -109,7 +115,7 @@ class PlayerWidget : AppWidgetProvider() {
             }
         }
 
-        private fun key(context: Context, code: Int): PendingIntent {
+        internal fun key(context: Context, code: Int): PendingIntent {
             val intent = Intent(Intent.ACTION_MEDIA_BUTTON)
                 // By name: the class is marked unstable and only its name is needed here
                 .setComponent(ComponentName(context.packageName, "androidx.media3.session.MediaButtonReceiver"))

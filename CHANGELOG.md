@@ -1,6 +1,8 @@
 # Changelog
 
 ## 16.12.2026
+- Neue Widgets: Player klein (2x2: Cover, Titel, Zurueck, Pause, Weiter), Playlists gross (Liste deiner Playlists, antippen spielt sie ab) und Radio (2x2: Senderlogo und -name, Sender davor und danach, Wiedergabe oder Pause; wechselt zwischen den Favoriten, ohne Favoriten zwischen allen gespeicherten Sendern).
+- Testbuild ist jetzt die signierte APK mit Debug-Log (Pre-Release "test-latest"), sie aktualisiert die installierte App ohne Neuinstallation und ohne Verlust der Einstellungen. Die Debug-APK wird nicht mehr veroeffentlicht. Das Debug-Log liegt dafuer uebergangsweise im Hauptquelltext und ist in jeder APK.
 - Rueckblick: Hits der Lieblingskuenstler: ein Kuenstler, der fehlschlaegt, bricht die anderen nicht mehr ab; im Debug-Log steht, woran es liegt.
 - Bibliothek: Alben und Kuenstler der Songs in der Bibliothek erscheinen jetzt auch ohne YouTube-Konto in den Listen (beim Oeffnen der Bibliothek werden sie eingetragen).
 - Radio: Knopf "Liste aktualisieren" fragt das Verzeichnis mit den gewaehlten Filtern neu ab.

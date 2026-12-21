@@ -1,5 +1,5 @@
 # Build, checks and tests on every push to main and on pull requests.
-# Unsigned debug APK as pre-release "debug-latest" and as artifact. Warnings and errors of the Kotlin compiler and of lint are
+# Signed test APK (with the debug log) as pre-release "test-latest". Warnings and errors of the Kotlin compiler and of lint are
 # collected in the job summary, so a failed or noisy build can be read without opening the log.
 name: CI
 
@@ -82,31 +82,49 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      # The test build to install: a release is no artifact, so a full artifact quota doesn't
-      # stop it. One pre-release "debug-latest" holds the newest debug APK of main.
-      - name: Publish debug APK as pre-release
+      # The test build to install is the signed release APK, so it updates over the one already on
+      # the device and nothing there is lost. Not for pull requests: they get no secrets.
+      - name: Decode keystore
+        if: github.event_name != 'pull_request' && steps.gradle.outcome == 'success'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        shell: bash
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret SIGNING_KEY_BASE64 is missing, no signed test build without it"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed test APK
+        if: github.event_name != 'pull_request' && steps.gradle.outcome == 'success'
+        env:
+          ENTENMUSIC_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          ENTENMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ENTENMUSIC_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ENTENMUSIC_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --console=plain --warning-mode all assembleRelease
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      # A release is no artifact, so a full artifact quota doesn't stop it. One pre-release
+      # "test-latest" holds the newest signed APK of main.
+      - name: Publish signed test APK as pre-release
         if: github.event_name != 'pull_request' && steps.gradle.outcome == 'success'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          cp "$apk" EntenMusic-debug.apk
-          gh release delete debug-latest --cleanup-tag --yes || true
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          case "$apk" in *unsigned*) echo "::error::The APK is unsigned"; exit 1;; esac
+          cp "$apk" EntenMusic-test.apk
+          gh release delete test-latest --cleanup-tag --yes || true
           sleep 5
-          gh release create debug-latest EntenMusic-debug.apk \
+          gh release create test-latest EntenMusic-test.apk \
             --prerelease --target "$GITHUB_SHA" \
-            --title "EntenMusic Testbuild (debug)" \
-            --notes "Debug-APK von main, Stand $GITHUB_SHA. Nur zum Testen, nicht signiert."
+            --title "EntenMusic Testbuild (signiert)" \
+            --notes "Signierte APK von main, Stand $GITHUB_SHA. Zum Testen, mit Debug-Log, aktualisiert die installierte App ohne Neuinstallation."
           # A release left as a draft has no fixed link, so it is published on purpose
-          gh release edit debug-latest --draft=false --prerelease
-
-      - name: Upload debug APK
-        # The release above is the way to the APK, a full artifact quota must not fail the build
-        continue-on-error: true
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
-        with:
-          name: EntenMusic-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 3
+          gh release edit test-latest --draft=false --prerelease

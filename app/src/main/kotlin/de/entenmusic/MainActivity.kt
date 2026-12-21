@@ -227,6 +227,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         player.disconnect()
+        // Playlists may have changed, the widget with the list shows them again
+        de.entenmusic.widget.PlaylistsWidget.refresh(applicationContext)
         super.onStop()
     }
 

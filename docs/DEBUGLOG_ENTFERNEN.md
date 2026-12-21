@@ -1,4 +1,8 @@
-# Debug-Log: nur in der Debug-APK
+# Debug-Log (zur Zeit in jeder APK, auch der signierten)
+
+**Übergangsweise** liegt das Debug-Log seit dem 21.12.2026 in `app/src/main/kotlin/de/entenmusic/debuglog/` und ist damit in Debug- und Release-APK, damit die signierte APK ohne Neuinstallation aktualisierbar zum Testen taugt. Zurück zur alten Trennung: die vier Dateien nach `app/src/debug/kotlin/de/entenmusic/debuglog/` verschieben und in `app/src/release/kotlin/de/entenmusic/debuglog/` leere Attrappen (`DebugLog` mit leeren Funktionen, `DebugLogUi`) anlegen, siehe Git-Verlauf (Commit vor dem 21.12.2026).
+
+## Alter Stand: nur in der Debug-APK
 
 Das Debug-Log (Markierung `DEBUGLOG-TEMP`) liegt im Quelltext der **Debug**-Variante
 (`app/src/debug/kotlin/de/entenmusic/debuglog/`). Die **Release**-Variante hat an derselben Stelle

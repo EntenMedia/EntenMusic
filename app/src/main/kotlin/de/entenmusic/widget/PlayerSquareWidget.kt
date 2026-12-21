@@ -15,17 +15,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package de.entenmusic.debuglog
 
-import androidx.compose.runtime.Composable
-import androidx.media3.common.Player
+package de.entenmusic.widget
 
-/** Release build: no log screen, the button to download it and the player's log listener do nothing. */
-@Suppress("UNUSED_PARAMETER", "unused")
-@Composable
-fun DebugLogScreen(onBack: () -> Unit) = Unit
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import de.entenmusic.R
 
-@Composable
-fun DebugLogDownloadButton() = Unit
+/** The small, square widget of the player: cover, song and the buttons. It shows what [PlayerWidget] knows. */
+class PlayerSquareWidget : AppWidgetProvider() {
 
-internal class DebugPlayerListener : Player.Listener
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { manager.updateAppWidget(it, PlayerWidget.views(context, R.layout.widget_player_square)) }
+    }
+}

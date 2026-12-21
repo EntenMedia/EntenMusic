@@ -144,6 +144,52 @@
                 android:resource="@xml/player_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.PlayerSquareWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/player_square_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RadioWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/radio_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PlaylistsWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/playlists_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".widget.PlaylistsWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- Has no screen: carries out the buttons of the widgets that play a playlist or a station -->
+        <activity
+            android:name=".widget.WidgetActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- The buttons of the widget are media buttons, this passes them on to the playback service -->
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
