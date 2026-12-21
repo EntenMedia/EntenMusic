@@ -35,7 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.knighthat.kreate3.database.repository.PlaylistRepository
-import me.knighthat.kreate3.database.repository.UserSongRepository
+import me.knighthat.kreate3.database.repository.SongRepository
 import org.koin.android.ext.android.inject
 
 /**
@@ -46,7 +46,7 @@ import org.koin.android.ext.android.inject
 class WidgetActionActivity : ComponentActivity() {
 
     private val playlists: PlaylistRepository by inject()
-    private val userSongs: UserSongRepository by inject()
+    private val songRepo: SongRepository by inject()
     private val radio: RadioStore by inject()
 
     // Its own connection: closing it must not cut the one of a screen that is open
@@ -79,7 +79,7 @@ class WidgetActionActivity : ComponentActivity() {
         if (id < 0) return
         val songs = playlists.songsInOrder(id).first()
         if (songs.isEmpty()) return
-        val artists = userSongs.sourceValues(songs.map { it.id }).associate { it.song.id to it.artists.mapNotNull { artist -> artist.name } }
+        val artists = songRepo.sourceValues(songs.map { it.id }).associate { it.song.id to it.artists.mapNotNull { artist -> artist.name } }
         player.play(
             songs.map { PlayableSong(it.id, it.name ?: it.id, artists[it.id].orEmpty(), artwork = it.thumbnail) },
             0,
