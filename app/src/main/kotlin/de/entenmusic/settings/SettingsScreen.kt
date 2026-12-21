@@ -1271,4 +1271,5 @@ private fun AboutBlock() {
     OutlinedButton(onClick = { links.openUri("https://patreon.com/knighthat") }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.about_donate_patreon))
     }
+    InfoFaq()
 }
