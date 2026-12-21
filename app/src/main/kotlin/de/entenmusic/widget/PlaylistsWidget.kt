@@ -48,6 +48,7 @@ class PlaylistsWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
         }
 
+        @Suppress("DEPRECATION") // See onUpdate
         private fun views(context: Context): RemoteViews {
             val adapter = Intent(context, PlaylistsWidgetService::class.java)
             // Every tap on a row fills in its playlist
