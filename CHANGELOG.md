@@ -1,5 +1,8 @@
 # Changelog
 
+## 22.12.2026
+- Radio-Widget: Tipp auf Logo oder Name oeffnet eine Senderauswahl (gespeicherte Sender, Favoriten zuerst); ohne gespeicherte Sender oeffnet Play/Zurueck/Weiter die App mit Hinweis statt nichts zu tun. Info-Text erklaert, was MusicBrainz ist.
+
 ## 16.12.2026
 - Ueber EntenMusic: neuer Bereich "Info: Schluessel und Zugaenge" mit aufklappbaren Erklaerungen zu Gemini-Schluessel, ListenBrainz-Token, Discord (noch nicht verfuegbar), OpenSubsonic-Server und Backup-Passwort: wozu, was es freischaltet, Schritt-fuer-Schritt, Kosten, mit Links zu den Seiten.
 - Neue Widgets: Player klein (2x2: Cover, Titel, Zurueck, Pause, Weiter), Playlists gross (Liste deiner Playlists, antippen spielt sie ab) und Radio (2x2: Senderlogo und -name, Sender davor und danach, Wiedergabe oder Pause; wechselt zwischen den Favoriten, ohne Favoriten zwischen allen gespeicherten Sendern).

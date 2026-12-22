@@ -26,7 +26,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import androidx.core.content.edit
-import de.entenmusic.MainActivity
 import de.entenmusic.R
 import de.entenmusic.radio.RadioStore
 import java.io.File
@@ -107,7 +106,7 @@ class RadioWidget : AppWidgetProvider() {
                 setOnClickPendingIntent(
                     R.id.radio_info,
                     PendingIntent.getActivity(
-                        context, 0, Intent(context, MainActivity::class.java),
+                        context, 99, WidgetActionActivity.intent(context, WidgetActionActivity.ACTION_PICK_RADIO),
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                     ),
                 )

@@ -61,6 +61,7 @@ class WidgetActionActivity : ComponentActivity() {
                 when (action) {
                     ACTION_PLAY_PLAYLIST -> playPlaylist(intent.getLongExtra(EXTRA_PLAYLIST, -1L))
                     ACTION_RADIO -> radio(intent.getIntExtra(EXTRA_STEP, 0))
+                    ACTION_PICK_RADIO -> pickRadio()
                 }
                 // Gives the order time to reach the player before the connection goes
                 delay(CLOSE_DELAY_MS)
@@ -99,7 +100,7 @@ class WidgetActionActivity : ComponentActivity() {
         val all = radio.stations.value
         val list = all.filter { it.favorite }.ifEmpty { all }
         if (list.isEmpty()) {
-            Toast.makeText(applicationContext, R.string.widget_radio_none, Toast.LENGTH_LONG).show()
+            noStations()
             return
         }
         val last = if (radioPlays) state.mediaId?.removePrefix(RadioIds.PREFIX) else RadioWidget.lastStation(this)
@@ -112,12 +113,43 @@ class WidgetActionActivity : ComponentActivity() {
         player.play(list.map { it.playable() }, target)
     }
 
+    /** Nothing saved to choose from: the app opens, there the stations are searched and saved. */
+    private fun noStations() {
+        Toast.makeText(applicationContext, R.string.widget_radio_none, Toast.LENGTH_LONG).show()
+        startActivity(Intent(this, de.entenmusic.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Lets the person choose one of the saved stations (favorites first) and plays it. */
+    private suspend fun pickRadio() {
+        val all = radio.stations.value
+        if (all.isEmpty()) {
+            noStations()
+            return
+        }
+        val list = all.sortedByDescending { it.favorite }
+        val choice = kotlinx.coroutines.CompletableDeferred<Int>()
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.widget_radio_pick)
+            .setItems(list.map { it.name }.toTypedArray()) { _, which -> choice.complete(which) }
+            .setOnCancelListener { choice.complete(-1) }
+            .create()
+        dialog.show()
+        val which = try {
+            choice.await()
+        } finally {
+            dialog.dismiss()
+        }
+        if (which < 0) return
+        player.play(list.map { it.playable() }, which)
+    }
+
     private fun RadioStation.playable() =
         PlayableSong(RadioIds.of(id), name, emptyList(), artwork = favicon?.toUri(), uri = url.toUri())
 
     companion object {
         const val ACTION_PLAY_PLAYLIST = "de.entenmusic.widget.PLAY_PLAYLIST"
         const val ACTION_RADIO = "de.entenmusic.widget.RADIO"
+        const val ACTION_PICK_RADIO = "de.entenmusic.widget.PICK_RADIO"
         const val EXTRA_PLAYLIST = "playlist"
         const val EXTRA_STEP = "step"
         private const val CLOSE_DELAY_MS = 1_500L

@@ -366,7 +366,8 @@
     <string name="widget_radio_idle">Radio</string>
     <string name="widget_radio_hint">Sender antippen und hören</string>
     <string name="widget_radio_live">Läuft</string>
-    <string name="widget_radio_none">Keine Sender gespeichert, füge sie im Radio hinzu</string>
+    <string name="widget_radio_none">Keine Sender gespeichert. Suche im Radio einen Sender und speichere ihn.</string>
+    <string name="widget_radio_pick">Sender wählen</string>
     <string name="widget_radio_previous_description">Vorheriger Sender</string>
     <string name="widget_radio_next_description">Nächster Sender</string>
     <string name="widget_idle">EntenMusic</string>
