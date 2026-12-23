@@ -1,5 +1,12 @@
 # Changelog
 
+## 24.12.2026
+- Rueckblick: ListenBrainz-Abfragen senden jetzt immer den Token (Fehler 401 bei Hits und Genres); Kuenstler wie "A, B" werden ueber den ersten Namen gefunden.
+- Player: Tipp auf den Kuenstlernamen oeffnet die Kuenstlerseite.
+- Bibliothek Kuenstler: fehlende Bilder werden nachgeladen.
+- Radio und Charts zeigen die untere Navigationsleiste.
+- "Info: Schluessel und Zugaenge" ist ein eigener Punkt in den Einstellungen unter App.
+
 ## 22.12.2026
 - Radio-Widget: Tipp auf Logo oder Name oeffnet eine Senderauswahl (gespeicherte Sender, Favoriten zuerst); ohne gespeicherte Sender oeffnet Play/Zurueck/Weiter die App mit Hinweis statt nichts zu tun. Info-Text erklaert, was MusicBrainz ist.
 

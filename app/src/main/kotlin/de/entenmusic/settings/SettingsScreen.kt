@@ -246,6 +246,7 @@ fun SettingsScreen(
                 Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
                 Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
                 de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
+                Group(R.string.info_head, PlayerIcons.Info) { InfoFaq() }
                 Group(R.string.about_title, PlayerIcons.Info) { AboutBlock() }
             }
         }
@@ -1271,5 +1272,4 @@ private fun AboutBlock() {
     OutlinedButton(onClick = { links.openUri("https://patreon.com/knighthat") }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.about_donate_patreon))
     }
-    InfoFaq()
 }

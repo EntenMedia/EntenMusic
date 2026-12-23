@@ -322,7 +322,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(Unit) { ScreenRequests.flow.collect { stack.push(it) } }
                 val showTabs = !classicNav && !wideNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
                     screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH || screen == Screen.PLAYLISTS ||
-                    screen == Screen.SETTINGS)
+                    screen == Screen.SETTINGS || screen == Screen.RADIO || screen == Screen.CHARTS)
                 Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                 Box(

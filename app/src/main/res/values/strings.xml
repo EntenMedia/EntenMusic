@@ -967,4 +967,5 @@
     <string name="recap_compare_new">%1$dx gehört, davor gar nicht</string>
     <string name="recap_compare_same">Er war auch davor dein Künstler Nummer 1.</string>
     <string name="recap_compare_before">Davor war %1$s bei dir vorn.</string>
+    <string name="player_artist_not_found">Künstler nicht gefunden</string>
 </resources>

@@ -99,7 +99,29 @@ internal fun ArtistsScreen(onBack: () -> Unit) {
             counts.mapValues { ArtistStats(it.value.first, it.value.second) }
         }.getOrDefault(emptyMap())
     }
-    LaunchedEffect(query, sort) {
+    // Artists known only from their songs have no picture yet, it is fetched and kept, a few at a time
+    val catalog = koinInject<me.knighthat.kreate3.database.repository.ArtistRepository>()
+    val youTube = koinInject<me.knighthat.kreate3.provider.youtube.YouTubeProvider>()
+    var pictures by remember { mutableStateOf(0) }
+    val tried = remember { mutableSetOf<String>() }
+    LaunchedEffect(artists == null) {
+        val missing = artists.orEmpty().filter { it.thumbnail == null && it.artistId.startsWith("UC") && it.artistId !in tried }
+        for (artist in missing.take(PICTURES_PER_VISIT)) {
+            tried += artist.artistId
+            try {
+                val found = youTube.artistPage(artist.artistId)?.artist
+                if (found?.thumbnail != null) {
+                    catalog.save(found)
+                    pictures++
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The artist stays without a picture, the next visit tries again
+            }
+        }
+    }
+    LaunchedEffect(query, sort, pictures) {
         val db = if (sort == ArtistOrder.SONGS) UserArtistSort.SONG_COUNT else UserArtistSort.NAME
         val order = SortOrder(db, if (db == UserArtistSort.SONG_COUNT) SortDirection.DESCENDING else SortDirection.ASCENDING)
         artists = runCatching {
@@ -223,4 +245,5 @@ private fun firstLetter(name: String?): Char = name?.trim()?.firstOrNull()?.uppe
 
 private const val PLAY_LIMIT = 20_000
 private const val FAVORITES = 8
+private const val PICTURES_PER_VISIT = 60
 private const val JUMP_BAR_FROM = 25

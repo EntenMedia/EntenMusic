@@ -78,10 +78,9 @@ private val ENTRIES = listOf(
     InfoEntry(R.string.info_bk_title, R.string.info_bk_why, R.string.info_bk_how, R.string.info_bk_cost, emptyList()),
 )
 
-/** The info part of the About screen: why each key or login is needed, what it unlocks, how to get it. */
+/** The info topic of the app settings: why each key or login is needed, what it unlocks, how to get it. */
 @Composable
 internal fun InfoFaq() {
-    Text(stringResource(R.string.info_head), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.info_intro), style = MaterialTheme.typography.bodyMedium)
     ENTRIES.forEach { InfoItem(it) }
 }

@@ -90,7 +90,7 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
 
     private suspend fun get(path: String, token: String?): JsonObject? = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("$BASE/$path")
-            .apply { if (token != null) header("Authorization", "Token $token") }
+            .apply { (token ?: userToken)?.let { header("Authorization", "Token $it") } }
             .build()
         client.newCall(request).execute().use { response ->
             when {
@@ -105,7 +105,7 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
     /** Like [get], for answers that may be a list; `null` for no content. */
     private suspend fun getElement(path: String, token: String?): kotlinx.serialization.json.JsonElement? = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("$BASE/$path")
-            .apply { if (token != null) header("Authorization", "Token $token") }
+            .apply { (token ?: userToken)?.let { header("Authorization", "Token $it") } }
             .build()
         client.newCall(request).execute().use { response ->
             when {
@@ -121,6 +121,7 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
         val token = Secrets.LISTENBRAINZ_TOKEN.current().trim()
         if (token.isBlank()) throw ListenBrainzException("Kein ListenBrainz-Token eingetragen (Einstellungen)")
         userName?.takeIf { userToken == token }?.let { return it }
+        userToken = null
         val answer = get("validate-token", token)
         val name = answer?.get("user_name")?.jsonPrimitive?.contentOrNull
         if (answer?.get("valid")?.jsonPrimitive?.contentOrNull != "true" || name == null)
@@ -191,6 +192,8 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
                 // Scrobbles from YouTube carry no ids, then MusicBrainz is asked by name
                 val mbid = o["artist_mbid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                     ?: musicBrainzArtist(artist)?.first
+                    // "A, B" from YouTube is no artist of its own, the first one is asked then
+                    ?: artist.split(",", " & ").first().trim().takeIf { it != artist }?.let { musicBrainzArtist(it)?.first }
                 if (mbid == null) {
                     DebugLog.w("Recap", "hits: no id for '$artist'") // DEBUGLOG-TEMP
                     continue

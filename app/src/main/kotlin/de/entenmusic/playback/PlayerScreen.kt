@@ -167,6 +167,8 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val songStore = koinInject<de.entenmusic.library.SongStore>()
+    val navigator = koinInject<de.entenmusic.library.RemoteNavigator>()
+    var artistChoices by remember { mutableStateOf<List<me.knighthat.kreate3.database.model.Artist>>(emptyList()) }
     // The history links to stored songs: the songs of the list are stored first, then they play
     val playSimilar: (List<Track>, Int) -> Unit = { songs, start ->
         scope.launch {
@@ -298,6 +300,49 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
                 },
         )
     }
+    val artistNotFound = stringResource(R.string.player_artist_not_found)
+    // The artists of the song with their ids; a song without any is looked up by the name
+    val openArtist: () -> Unit = {
+        val songId = state.mediaId
+        val names = state.artist.orEmpty()
+        scope.launch {
+            try {
+                var found = songId?.let { provider.songDetails(it) }?.artists.orEmpty()
+                if (found.isEmpty()) {
+                    found = provider.search(names.substringBefore(",").trim(), me.knighthat.kreate3.provider.youtube.YouTubeSearchFilter.ARTISTS)
+                        .items.filterIsInstance<me.knighthat.kreate3.provider.youtube.YouTubeItem.ArtistItem>()
+                        .take(1).map { it.artist }
+                }
+                when (found.size) {
+                    0 -> android.widget.Toast.makeText(context, artistNotFound, android.widget.Toast.LENGTH_SHORT).show()
+                    1 -> found[0].let { navigator.open(de.entenmusic.library.RemoteKind.ARTIST, it.id, it.name.orEmpty(), it.thumbnail?.toString()) }
+                    else -> artistChoices = found
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DebugLog.e("Player", "artist failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
+                android.widget.Toast.makeText(context, artistNotFound, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    if (artistChoices.isNotEmpty()) AlertDialog(
+        onDismissRequest = { artistChoices = emptyList() },
+        confirmButton = {},
+        text = {
+            Column {
+                artistChoices.forEach { artist ->
+                    Text(
+                        artist.name.orEmpty(),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            artistChoices = emptyList()
+                            navigator.open(de.entenmusic.library.RemoteKind.ARTIST, artist.id, artist.name.orEmpty(), artist.thumbnail?.toString())
+                        }.padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+    )
     val details: @Composable ColumnScope.() -> Unit = {
             val startAligned = look.layout == PlayerLayout.POSTER || look.layout == PlayerLayout.COMPACT
             val error = state.error
@@ -314,7 +359,8 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
                 Text(
                     text = if (error != null) playerErrorText(error)
                     else state.artist.orEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(enabled = error == null && !state.artist.isNullOrBlank()) { openArtist() },
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = if (startAligned) TextAlign.Start else TextAlign.Center,
                     color = if (error != null) MaterialTheme.colorScheme.error
