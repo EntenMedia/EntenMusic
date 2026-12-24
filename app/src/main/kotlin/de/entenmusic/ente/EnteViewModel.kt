@@ -119,9 +119,13 @@ class EnteViewModel(
 
     private val rejected = HashSet<String>()
 
+    /** Recommendations already seen and asked to be replaced. */
+    private val shown = HashSet<String>()
+
     private companion object {
         const val CACHE_MS = 60_000L
         const val BEST_OF_MIN = 5
+        const val MIN_FRESH = 5
         val BEST_OF_SPANS = listOf(
             Triple("Best-of der Woche", 7, AutoPeriod.WEEK),
             Triple("Best-of der letzten 3 Wochen", 21, AutoPeriod.WEEK),
@@ -275,6 +279,8 @@ class EnteViewModel(
     }
 
     fun recommendAgain() {
+        // The same history gives the same ranking, so what was shown is left out to get other songs
+        shown += _state.value.recommendations.map { it.id }
         viewModelScope.launch { recommend() }
     }
 
@@ -391,8 +397,15 @@ class EnteViewModel(
         _state.value = _state.value.copy(loading = true)
         guarded {
             val history = history()
-            val result = withContext(Dispatchers.Default) {
-                Discoverer(candidates).discover(history, now(), _state.value.level, rejectedIds = rejected.toSet())
+            var result = withContext(Dispatchers.Default) {
+                Discoverer(candidates).discover(history, now(), _state.value.level, rejectedIds = rejected + shown)
+            }
+            // Once nearly everything was shown, it starts over
+            if (shown.isNotEmpty() && result.tracks.size < MIN_FRESH) {
+                shown.clear()
+                result = withContext(Dispatchers.Default) {
+                    Discoverer(candidates).discover(history, now(), _state.value.level, rejectedIds = rejected.toSet())
+                }
             }
             // The home screen's mix: mostly new songs by what is played, see HomeMix
             val mix = withContext(Dispatchers.Default) {

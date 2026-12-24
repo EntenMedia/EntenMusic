@@ -33,7 +33,21 @@ internal object TrustedControllers {
         "com.google.android.googlequicksearchbox", // Assistant
         "com.android.bluetooth", // headsets and car kits
         "com.google.android.wearable.app", // Wear OS
+        "com.xiaomi.wearable", // Mi Fitness, the app of Xiaomi and Redmi watches
+        "com.mi.health", // Mi Fitness in other stores
         "com.google.android.apps.automotive.templatehost", // cars with Google built in
+    )
+
+    /** What every other controller may do, the same as the buttons of a headset. */
+    val TRANSPORT = intArrayOf(
+        androidx.media3.common.Player.COMMAND_PLAY_PAUSE,
+        androidx.media3.common.Player.COMMAND_STOP,
+        androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT,
+        androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS,
+        androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+        androidx.media3.common.Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
+        androidx.media3.common.Player.COMMAND_GET_METADATA,
     )
 
     /** `true` for the app itself, controllers the system trusts and the apps in [KNOWN]. */

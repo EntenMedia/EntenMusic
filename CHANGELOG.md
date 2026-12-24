@@ -1,6 +1,9 @@
 # Changelog
 
 ## 24.12.2026
+- Smartwatch: Play, Pause, Vor und Zurueck werden auch von nicht als vertrauenswuerdig erkannten Apps (z. B. Mi Fitness) angenommen.
+- Ente: "Neu laden" zeigt andere Empfehlungen statt derselben.
+- Wochenrueckblick: Genres auch dann, wenn die Kuenstler der Woche keine Tags haben (Rueckgriff auf die Favoriten).
 - ListenBrainz-Anmeldeassistent im Info-Bereich: Konto anlegen, anmelden, Token wird automatisch uebernommen und geprueft.
 - Assistent: Scrobbeln laesst sich nach der Uebernahme gleich einschalten; Info-Texte erklaeren den Assistenten und nennen die richtigen Wege in den Einstellungen.
 - Rueckblick: die Genres kommen ohne ListenBrainz-Genres aus den MusicBrainz-Tags der in der App meistgehoerten Kuenstler.

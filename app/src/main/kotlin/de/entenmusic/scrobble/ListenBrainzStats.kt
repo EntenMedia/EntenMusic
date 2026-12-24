@@ -249,7 +249,10 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
             genre to listens
         }
         DebugLog.i("Recap", "genres: ${rows.size} from ListenBrainz, ${artists.size} local artists") // DEBUGLOG-TEMP
-        return genresOf(rows, count).ifEmpty { genresFromArtists(artists.ifEmpty { topArtistsOf(name) }, count) }
+        return genresOf(rows, count)
+            .ifEmpty { genresFromArtists(artists, count) }
+            // A short span may hold only artists without tags, then the all-time favorites stand in
+            .ifEmpty { genresFromArtists(topArtistsOf(name), count) }
     }
 
     private suspend fun topArtistsOf(name: String): List<Pair<String, Int>> =
@@ -293,7 +296,8 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
                 lastMusicBrainz = System.currentTimeMillis()
                 val request = Request.Builder().url(url).header("User-Agent", MB_AGENT).build()
                 client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@use null
+                    // Too many requests or a fault there: not kept as "unknown", it is asked again next time
+                    if (!response.isSuccessful) throw java.io.IOException("MusicBrainz ${response.code}")
                     val artist = json.parseToJsonElement(response.body.string().orEmpty()).jsonObject["artists"]
                         ?.jsonArray?.firstOrNull()?.jsonObject ?: return@use null
                     val score = artist["score"]?.jsonPrimitive?.intOrNull ?: 0

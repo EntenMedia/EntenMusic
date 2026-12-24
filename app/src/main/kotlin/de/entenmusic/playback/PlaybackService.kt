@@ -1100,9 +1100,15 @@ class PlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
-            // Not every app on the device may control the player and read the library
-            if (!TrustedControllers.allows(controller.packageName, controller.isTrusted, packageName)) {
-                return MediaSession.ConnectionResult.reject()
+            // Not every app on the device may read the library. An unknown one, such as the app of a
+            // smartwatch, may only do what a media button does anyway: play, pause and skip
+            val trusted = TrustedControllers.allows(controller.packageName, controller.isTrusted, packageName)
+            DebugLog.i("Session", "controller ${controller.packageName} trusted=$trusted") // DEBUGLOG-TEMP
+            if (!trusted) {
+                return MediaSession.ConnectionResult.accept(
+                    androidx.media3.session.SessionCommands.EMPTY,
+                    Player.Commands.Builder().addAll(*TrustedControllers.TRANSPORT).build(),
+                )
             }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(SessionCommand(COMMAND_SET_REPEAT, Bundle.EMPTY))
