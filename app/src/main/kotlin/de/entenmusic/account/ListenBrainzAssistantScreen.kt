@@ -30,12 +30,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,15 +47,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.entenmusic.R
 import de.entenmusic.scrobble.ListenBrainzScrobbler
 import de.entenmusic.ui.SimpleTopBar
 import kotlinx.coroutines.delay
+import me.knighthat.kreate3.preferences.Preferences
 import me.knighthat.kreate3.preferences.Secrets
 import org.koin.compose.koinInject
 
@@ -90,6 +95,7 @@ fun ListenBrainzAssistantScreen(onBack: () -> Unit) {
     var step by remember { mutableIntStateOf(0) }
     var found by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
+    val scrobbling by Preferences.SCROBBLE_LISTENBRAINZ.state.collectAsStateWithLifecycle()
     BackHandler { webView?.takeIf { it.canGoBack() }?.goBack() ?: onBack() }
 
     // The settings page builds itself after it has loaded, so the field is looked for again and again
@@ -146,6 +152,15 @@ fun ListenBrainzAssistantScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (found == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary,
             )
+            // Sending what is heard is the user's choice, it is offered here so it is not forgotten
+            if (found != null) Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.scrobble_enable), Modifier.weight(1f))
+                Switch(checked = scrobbling, onCheckedChange = { Preferences.SCROBBLE_LISTENBRAINZ.update(it) })
+            }
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {

@@ -8,13 +8,13 @@
 
     <string name="info_gemini_title">Gemini-Schlüssel (für Ente, die KI)</string>
     <string name="info_gemini_why">Ente ist die KI der App. Sie arbeitet mit Googles Gemini und braucht dafür deinen eigenen API-Schlüssel. Er schaltet frei: Playlists und Empfehlungen aus deinem Hörverhalten, Fragen an Ente und die KI-Funktionen im Rückblick. Ohne Schlüssel läuft die App normal weiter, nur Ente schweigt.</string>
-    <string name="info_gemini_how">1. Unten auf \"Google AI Studio öffnen\" tippen.\n2. Mit deinem Google-Konto anmelden und die Nutzungsbedingungen bestätigen.\n3. \"API-Schlüssel erstellen\" wählen (ein Projekt anlegen oder ein vorhandenes nehmen).\n4. Den langen Schlüssel kopieren.\n5. In EntenMusic: Einstellungen, Ente (KI), Schlüssel einfügen und speichern.</string>
+    <string name="info_gemini_how">1. Unten auf \"Google AI Studio öffnen\" tippen.\n2. Mit deinem Google-Konto anmelden und die Nutzungsbedingungen bestätigen.\n3. \"API-Schlüssel erstellen\" wählen (ein Projekt anlegen oder ein vorhandenes nehmen).\n4. Den langen Schlüssel kopieren.\n5. In EntenMusic: Einstellungen, Konten und Schlüssel, Gemini-Schlüssel, Schlüssel einfügen und speichern.</string>
     <string name="info_gemini_cost">Google bietet für Gemini einen kostenlosen Tarif an, ohne Kreditkarte. Er hat Grenzen pro Minute und pro Tag; wird eine erreicht, antwortet Ente erst später wieder. Kosten entstehen nur, wenn du bei Google selbst einen bezahlten Tarif einschaltest. Google kann die Grenzen ändern. Im kostenlosen Tarif darf Google die Eingaben laut seinen Bedingungen zur Verbesserung seiner Produkte nutzen; Ente sendet nur, was sie für ihre Antwort braucht.</string>
     <string name="info_gemini_link">Google AI Studio öffnen</string>
 
     <string name="info_lb_title">ListenBrainz-Token (Scrobbeln und Rückblick)</string>
     <string name="info_lb_why">ListenBrainz ist ein freier Dienst, der festhält, was du hörst. MusicBrainz ist die offene Musik-Datenbank derselben gemeinnützigen Stiftung (MetaBrainz): Sie kennt Künstler, Alben und Songs. Ein MusicBrainz-Konto dient als gemeinsame Anmeldung für beide Dienste, deshalb brauchst du es auch für ListenBrainz. Der Token schaltet frei: Hörverlauf dorthin senden (Scrobbeln), im Rückblick die Hits und Genres deiner Künstler und deine Statistik auf listenbrainz.org. Ohne Token zählt die App deinen Verlauf weiter lokal.</string>
-    <string name="info_lb_how">1. Unten auf \"ListenBrainz anmelden\" tippen und mit einem MusicBrainz-Konto anmelden (oder über \"MusicBrainz-Konto anlegen\" kostenlos ein Konto erstellen, mit E-Mail-Adresse und Passwort; es ist dasselbe Konto für beide Dienste).\n2. Danach \"Einstellungen\" von ListenBrainz öffnen.\n3. Den \"User Token\" kopieren.\n4. In EntenMusic: Einstellungen, Quellen und Verbindungen, ListenBrainz, Token einfügen und speichern.</string>
+    <string name="info_lb_how">1. Unten auf \"ListenBrainz anmelden\" tippen und mit einem MusicBrainz-Konto anmelden (oder über \"MusicBrainz-Konto anlegen\" kostenlos ein Konto erstellen, mit E-Mail-Adresse und Passwort; es ist dasselbe Konto für beide Dienste).\n2. Danach \"Einstellungen\" von ListenBrainz öffnen.\n3. Den \"User Token\" kopieren.\n4. In EntenMusic: Einstellungen, Konten und Schlüssel, ListenBrainz-Token, Token einfügen.\n\nEinfacher geht es mit dem Anmeldeassistenten unten: Er führt durch das Anlegen des MusicBrainz-Kontos (gilt auch für ListenBrainz) und die Anmeldung, übernimmt den Token von selbst und trägt ihn fest in EntenMusic ein. Du musst nichts kopieren oder erneut eingeben. Danach kannst du dort direkt das Scrobbeln einschalten.</string>
     <string name="info_lb_cost">Kostenlos. ListenBrainz gehört der gemeinnützigen MetaBrainz Foundation, ohne Werbung. Der Token ist wie ein Passwort für dein Hörprofil, gib ihn nicht weiter.</string>
     <string name="info_lb_link">ListenBrainz anmelden</string>
     <string name="info_lb_link2">ListenBrainz-Einstellungen (Token)</string>
@@ -28,14 +28,14 @@
 
     <string name="info_sub_title">OpenSubsonic-Server (eigene Musik-Bibliothek)</string>
     <string name="info_sub_why">Wenn du einen eigenen Musikserver betreibst, zum Beispiel Navidrome, kann die App deine Musik von dort streamen. Der Zugang (Adresse plus Benutzername und Passwort oder ein API-Schlüssel) schaltet diese Bibliothek in der App frei.</string>
-    <string name="info_sub_how">Diese Daten kommen von deinem eigenen Server, nicht von einem Anbieter: Die Adresse ist die Web-Adresse deines Servers, Benutzer und Passwort legst du in dessen Verwaltung an. Manche Server erzeugen dort auch einen API-Schlüssel. Eintragen: Einstellungen, Quellen und Verbindungen, OpenSubsonic.</string>
+    <string name="info_sub_how">Diese Daten kommen von deinem eigenen Server, nicht von einem Anbieter: Die Adresse ist die Web-Adresse deines Servers, Benutzer und Passwort legst du in dessen Verwaltung an. Manche Server erzeugen dort auch einen API-Schlüssel. Eintragen: Einstellungen, Konten und Schlüssel, Anmeldungen, OpenSubsonic.</string>
     <string name="info_sub_cost">Die App-Funktion kostet nichts. Ein eigener Server kann Kosten für Hardware oder Hosting haben, das hängt von dir ab.</string>
     <string name="info_sub_link">Navidrome (Beispiel-Server)</string>
     <string name="info_sub_link2">Über OpenSubsonic</string>
 
     <string name="info_bk_title">Backup-Passwort</string>
     <string name="info_bk_why">Mit dem Passwort verschlüsselt die App deine automatischen Sicherungen (Bibliothek, Playlists, Einstellungen). Nur damit lässt sich eine Sicherung später wiederherstellen, auch auf einem neuen Gerät.</string>
-    <string name="info_bk_how">Das ist kein Konto bei einem Dienst: Du denkst dir selbst ein Passwort aus und trägst es unter Einstellungen, Daten und Profile ein. Schreib es dir an einen sicheren Ort. Geht es verloren, kann niemand die Sicherung öffnen, auch wir nicht.</string>
+    <string name="info_bk_how">Das ist kein Konto bei einem Dienst: Du denkst dir selbst ein Passwort aus und trägst es unter Einstellungen, Konten und Schlüssel, Backup-Passwort ein. Schreib es dir an einen sicheren Ort. Geht es verloren, kann niemand die Sicherung öffnen, auch wir nicht.</string>
     <string name="info_bk_cost">Kostenlos, es gibt keine Anmeldung und keinen Server.</string>
 
     <string name="lbw_start">Anmeldeassistent starten</string>
