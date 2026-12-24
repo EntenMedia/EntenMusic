@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,6 +50,8 @@ private class InfoEntry(
     val how: Int,
     val cost: Int,
     val links: List<InfoLink>,
+    /** Whether the app can lead through getting this key. */
+    val assistant: Boolean = false,
 )
 
 private val ENTRIES = listOf(
@@ -63,6 +66,7 @@ private val ENTRIES = listOf(
             InfoLink(R.string.info_lb_link2, "https://listenbrainz.org/settings/"),
             InfoLink(R.string.info_lb_link3, "https://musicbrainz.org/register"),
         ),
+        assistant = true,
     ),
     InfoEntry(
         R.string.info_dc_title, R.string.info_dc_why, R.string.info_dc_how, R.string.info_dc_cost,
@@ -110,6 +114,14 @@ private fun InfoItem(entry: InfoEntry) {
         Part(R.string.info_label_why, entry.why)
         Part(R.string.info_label_how, entry.how)
         Part(R.string.info_label_cost, entry.cost)
+        if (entry.assistant) {
+            Button(
+                onClick = { de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.LB_ASSISTANT) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.lbw_start))
+            }
+        }
         entry.links.forEach { link ->
             OutlinedButton(onClick = { links.openUri(link.url) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(link.label))

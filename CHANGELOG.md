@@ -1,6 +1,7 @@
 # Changelog
 
 ## 24.12.2026
+- ListenBrainz-Anmeldeassistent im Info-Bereich: Konto anlegen, anmelden, Token wird automatisch uebernommen und geprueft.
 - Rueckblick: die Genres kommen ohne ListenBrainz-Genres aus den MusicBrainz-Tags der in der App meistgehoerten Kuenstler.
 - Rueckblick: ListenBrainz-Abfragen senden jetzt immer den Token (Fehler 401 bei Hits und Genres); Kuenstler wie "A, B" werden ueber den ersten Namen gefunden.
 - Player: Tipp auf den Kuenstlernamen oeffnet die Kuenstlerseite.

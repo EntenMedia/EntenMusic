@@ -389,6 +389,7 @@ class MainActivity : ComponentActivity() {
                         onOpenDebugLog = { stack.push(Screen.DEBUGLOG) }, // DEBUGLOG-TEMP
                     )
 
+                    Screen.LB_ASSISTANT -> de.entenmusic.account.ListenBrainzAssistantScreen(onBack = back)
                     Screen.IMPORT -> ImportScreen(onBack = back)
                     Screen.FAVORITES -> FavoritesScreen(onBack = back)
                     Screen.HISTORY -> de.entenmusic.library.HistoryScreen(onBack = back)

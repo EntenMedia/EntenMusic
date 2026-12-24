@@ -37,4 +37,14 @@
     <string name="info_bk_why">Mit dem Passwort verschlüsselt die App deine automatischen Sicherungen (Bibliothek, Playlists, Einstellungen). Nur damit lässt sich eine Sicherung später wiederherstellen, auch auf einem neuen Gerät.</string>
     <string name="info_bk_how">Das ist kein Konto bei einem Dienst: Du denkst dir selbst ein Passwort aus und trägst es unter Einstellungen, Daten und Profile ein. Schreib es dir an einen sicheren Ort. Geht es verloren, kann niemand die Sicherung öffnen, auch wir nicht.</string>
     <string name="info_bk_cost">Kostenlos, es gibt keine Anmeldung und keinen Server.</string>
+
+    <string name="lbw_start">Anmeldeassistent starten</string>
+    <string name="lbw_title">ListenBrainz-Assistent</string>
+    <string name="lbw_step_register">1. Konto anlegen</string>
+    <string name="lbw_step_login">2. Anmelden</string>
+    <string name="lbw_step_token">3. Token holen</string>
+    <string name="lbw_hint_register">Lege hier dein MusicBrainz-Konto an und bestätige danach den Link in der E-Mail. Hast du schon ein Konto, tippe auf \"2. Anmelden\".</string>
+    <string name="lbw_hint_login">Melde dich mit deinem MusicBrainz-Konto bei ListenBrainz an. Danach tippst du auf \"3. Token holen\".</string>
+    <string name="lbw_hint_token">Die App liest den Token von dieser Seite selbst aus. Das dauert einen Moment. Kommt eine Anmeldeseite, melde dich zuerst an.</string>
+    <string name="lbw_done">Token übernommen und gespeichert.</string>
 </resources>
