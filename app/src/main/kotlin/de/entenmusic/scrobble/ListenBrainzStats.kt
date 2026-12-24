@@ -234,40 +234,44 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
     }
 
     /**
-     * The genres heard most. ListenBrainz gives them per hour of the day and for all time, not for one
-     * period, so every recap shows the same list.
+     * The genres heard most. ListenBrainz gives them per hour of the day and for all time, and only for
+     * listens that carry ids. Without them they come from the tags MusicBrainz knows for the
+     * [artists] (name and plays) the app counted itself, or else for those of ListenBrainz.
      */
-    suspend fun genres(count: Int = GENRES): List<GenreShare> {
+    suspend fun genres(artists: List<Pair<String, Int>>, count: Int = GENRES): List<GenreShare> {
         val name = user()
         val answer = try { getElement("stats/user/$name/genre-activity", null) } catch (e: ListenBrainzException) { null }
         val items = (answer as? JsonArray) ?: (answer as? JsonObject)?.get("result") as? JsonArray
-        if (items == null || items.isEmpty()) return genresFromArtists(name, count)
-        val rows = items.mapNotNull { item ->
-            val o = item.jsonObject
+        val rows = items.orEmpty().mapNotNull { item ->
+            val o = item as? JsonObject ?: return@mapNotNull null
             val genre = o["genre"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val listens = o["listen_count"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
             genre to listens
         }
-        return genresOf(rows, count).ifEmpty { genresFromArtists(name, count) }
+        DebugLog.i("Recap", "genres: ${rows.size} from ListenBrainz, ${artists.size} local artists") // DEBUGLOG-TEMP
+        return genresOf(rows, count).ifEmpty { genresFromArtists(artists.ifEmpty { topArtistsOf(name) }, count) }
     }
 
-    /**
-     * Genres for listeners whose listens carry no ids, which ListenBrainz needs for its own genres:
-     * the tags MusicBrainz knows for the most heard artists, weighted by how often each was heard.
-     */
-    private suspend fun genresFromArtists(name: String, count: Int): List<GenreShare> {
-        val top = get("stats/user/$name/artists?range=${ListenRange.ALL.value}&count=$TAG_ARTISTS", null)
-            ?.get("payload")?.jsonObject?.get("artists")?.jsonArray ?: return emptyList()
+    private suspend fun topArtistsOf(name: String): List<Pair<String, Int>> =
+        get("stats/user/$name/artists?range=${ListenRange.ALL.value}&count=$TAG_ARTISTS", null)
+            ?.get("payload")?.jsonObject?.get("artists")?.jsonArray.orEmpty().mapNotNull { item ->
+                val o = item.jsonObject
+                val artist = o["artist_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                artist to (o["listen_count"]?.jsonPrimitive?.intOrNull ?: 1)
+            }
+
+    /** The MusicBrainz tags of the [artists], each weighted by how often the artist was heard. */
+    private suspend fun genresFromArtists(artists: List<Pair<String, Int>>, count: Int): List<GenreShare> {
         val rows = ArrayList<Pair<String, Int>>()
-        for (item in top) {
-            val o = item.jsonObject
-            val artist = o["artist_name"]?.jsonPrimitive?.contentOrNull ?: continue
-            val listens = o["listen_count"]?.jsonPrimitive?.intOrNull ?: continue
-            val tags = musicBrainzArtist(artist)?.second.orEmpty()
+        for ((artist, listens) in artists.take(TAG_ARTISTS)) {
+            // "A, B" is no artist of its own, the first one is asked then
+            val first = artist.split(",", " & ").first().trim()
+            val found = musicBrainzArtist(artist) ?: first.takeIf { it != artist }?.let { musicBrainzArtist(it) }
+            val tags = found?.second.orEmpty()
             val total = tags.sumOf { it.second }.coerceAtLeast(1)
             tags.take(TAGS_PER_ARTIST).forEach { (tag, votes) -> rows += tag to (listens * votes / total).coerceAtLeast(1) }
         }
-        DebugLog.i("Recap", "genres from artists: ${rows.size} tags of ${top.size} artists") // DEBUGLOG-TEMP
+        DebugLog.i("Recap", "genres from artists: ${rows.size} tags of ${artists.size} artists") // DEBUGLOG-TEMP
         return genresOf(rows, count)
     }
 
@@ -316,11 +320,18 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
      * What a recap of [range] gets from ListenBrainz. Never fails: without a token, without a
      * connection or with nothing to say it is empty, and the recap shows nothing of it.
      */
-    suspend fun recapExtras(range: ListenRange): RecapExtras {
+    suspend fun recapExtras(range: ListenRange, artists: List<Pair<String, Int>> = emptyList()): RecapExtras {
         val similar = try { similarListeners() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
         val hits = try { hitsOfTopArtists(range) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
         val eras = try { eras(range) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-        val genres = try { genres() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        val genres = try {
+            genres(artists)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DebugLog.e("Recap", "genres failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
+            emptyList()
+        }
         return RecapExtras(similar, hits, eras, genres)
     }
 

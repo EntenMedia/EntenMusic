@@ -148,6 +148,7 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
                 AutoPeriod.MONTH -> ListenRange.MONTH
                 AutoPeriod.YEAR -> ListenRange.YEAR
             },
+            recap.topArtists.map { it.name to it.plays },
         ).takeUnless { it.isEmpty }
     }
     val slides = remember(recap, extras) { slidesOf(recap, extras) }
