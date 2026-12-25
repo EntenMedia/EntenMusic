@@ -88,7 +88,7 @@ private val ENTRIES = listOf(
         listOf(
             InfoLink(R.string.info_sp_link, "https://exportify.net/"),
             InfoLink(R.string.info_sp_link2, "https://www.tunemymusic.com/transfer/spotify-to-file"),
-            InfoLink(R.string.info_sp_link3, "https://soundiiz.com/"),
+            InfoLink(R.string.info_sp_link3, "https://www.chosic.com/spotify-playlist-exporter/"),
         ),
         howLabel = R.string.info_sp_how_label,
         csvImport = true,
