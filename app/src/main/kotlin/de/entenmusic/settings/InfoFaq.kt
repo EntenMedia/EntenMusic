@@ -54,6 +54,8 @@ private class InfoEntry(
     val assistant: Boolean = false,
     /** The heading over the steps, for topics that are no key. */
     val howLabel: Int = R.string.info_label_how,
+    /** Whether a button leads to the import of a CSV file. */
+    val csvImport: Boolean = false,
 )
 
 private val ENTRIES = listOf(
@@ -89,6 +91,7 @@ private val ENTRIES = listOf(
             InfoLink(R.string.info_sp_link3, "https://soundiiz.com/"),
         ),
         howLabel = R.string.info_sp_how_label,
+        csvImport = true,
     ),
     InfoEntry(R.string.info_bk_title, R.string.info_bk_why, R.string.info_bk_how, R.string.info_bk_cost, emptyList()),
 )
@@ -137,6 +140,15 @@ private fun InfoItem(entry: InfoEntry) {
         entry.links.forEach { link ->
             OutlinedButton(onClick = { links.openUri(link.url) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(link.label))
+            }
+        }
+        // After the links: first the file is made, then it is brought in
+        if (entry.csvImport) {
+            Button(
+                onClick = { de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.IMPORT) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.info_sp_import))
             }
         }
     }
