@@ -52,6 +52,8 @@ private class InfoEntry(
     val links: List<InfoLink>,
     /** Whether the app can lead through getting this key. */
     val assistant: Boolean = false,
+    /** The heading over the steps, for topics that are no key. */
+    val howLabel: Int = R.string.info_label_how,
 )
 
 private val ENTRIES = listOf(
@@ -78,6 +80,15 @@ private val ENTRIES = listOf(
             InfoLink(R.string.info_sub_link, "https://www.navidrome.org/"),
             InfoLink(R.string.info_sub_link2, "https://opensubsonic.netlify.app/"),
         ),
+    ),
+    InfoEntry(
+        R.string.info_sp_title, R.string.info_sp_why, R.string.info_sp_how, R.string.info_sp_cost,
+        listOf(
+            InfoLink(R.string.info_sp_link, "https://exportify.net/"),
+            InfoLink(R.string.info_sp_link2, "https://www.tunemymusic.com/transfer/spotify-to-file"),
+            InfoLink(R.string.info_sp_link3, "https://soundiiz.com/"),
+        ),
+        howLabel = R.string.info_sp_how_label,
     ),
     InfoEntry(R.string.info_bk_title, R.string.info_bk_why, R.string.info_bk_how, R.string.info_bk_cost, emptyList()),
 )
@@ -113,7 +124,7 @@ private fun InfoItem(entry: InfoEntry) {
     if (!open) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Part(R.string.info_label_why, entry.why)
-        Part(R.string.info_label_how, entry.how)
+        Part(entry.howLabel, entry.how)
         Part(R.string.info_label_cost, entry.cost)
         if (entry.assistant) {
             Button(
