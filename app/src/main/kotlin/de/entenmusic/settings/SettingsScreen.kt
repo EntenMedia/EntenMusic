@@ -117,7 +117,6 @@ fun SettingsScreen(
     val subsonicUser by secrets.OPEN_SUBSONIC_USERNAME.state.collectAsStateWithLifecycle()
     val subsonicKey by secrets.OPEN_SUBSONIC_API_KEY.state.collectAsStateWithLifecycle()
     val listenBrainz by secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
-    val backupPassword by secrets.BACKUP_PASSWORD.state.collectAsStateWithLifecycle()
     val cloudAi = koinInject<de.entenmusic.ente.CloudAiSettings>()
     val enteKey = cloudAi.apiKey.isNotEmpty()
     val subsonic = subsonicUser.isNotEmpty() || subsonicKey.isNotEmpty()
@@ -130,11 +129,19 @@ fun SettingsScreen(
     val content: @Composable (SettingsArea) -> Unit = { area ->
         when (area) {
             SettingsArea.ACCOUNTS -> {
-                Group(R.string.yt_settings_title, PlayerIcons.Person, signedInStatus(youtube.isNotEmpty()), youtube.isNotEmpty()) {
+                ServiceCard(
+                    R.string.yt_settings_title, stringResource(R.string.settings_card_youtube),
+                    if (youtube.isNotEmpty()) Chip(R.string.settings_chip_signed_in, ChipKind.GOOD)
+                    else Chip(R.string.settings_chip_signed_out, ChipKind.NONE),
+                ) {
                     Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount)
                     YouTubeSettingsBlock()
                 }
-                Group(R.string.settings_section_ente, PlayerIcons.Similar, keyStatus(enteKey), enteKey) {
+                ServiceCard(
+                    R.string.settings_section_ente, stringResource(R.string.settings_card_ente),
+                    if (enteKey) Chip(R.string.settings_chip_connected, ChipKind.GOOD)
+                    else Chip(R.string.settings_chip_key_missing, ChipKind.MISSING),
+                ) {
                     Entry(R.string.keys_gemini_open, PlayerIcons.Similar, onOpenCloudAi)
                     EnteSettingsBlock(onOpenCloudAi)
                     val weekly by me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.state.collectAsStateWithLifecycle()
@@ -142,7 +149,13 @@ fun SettingsScreen(
                         me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.update(it)
                     }
                 }
-                Group(R.string.scrobble_title, PlayerIcons.Cloud, keyStatus(listenBrainz.isNotEmpty()), listenBrainz.isNotEmpty()) {
+                val scrobbling by me.knighthat.kreate3.preferences.Preferences.SCROBBLE_LISTENBRAINZ.state.collectAsStateWithLifecycle()
+                ServiceCard(
+                    R.string.scrobble_title,
+                    stringResource(if (scrobbling) R.string.settings_card_scrobble_on else R.string.settings_card_scrobble_off),
+                    if (listenBrainz.isNotEmpty()) Chip(R.string.settings_chip_connected, ChipKind.GOOD)
+                    else Chip(R.string.settings_chip_none, ChipKind.NONE),
+                ) {
                     OutlinedButton(
                         onClick = { de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.LB_ASSISTANT) },
                         modifier = Modifier.fillMaxWidth(),
@@ -150,12 +163,19 @@ fun SettingsScreen(
                     ListenBrainzKeyBlock()
                     ScrobbleSettingsBlock()
                 }
-                Group(R.string.subsonic_title, PlayerIcons.Cloud, setUpStatus(subsonic), subsonic) {
-                    Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic)
-                }
-                Group(R.string.smarthome_title, PlayerIcons.Home) {
-                    Entry(R.string.smarthome_title, PlayerIcons.Home, onOpenSmartHome)
-                }
+                ServiceCard(
+                    R.string.settings_card_server_title, stringResource(R.string.settings_card_server),
+                    if (subsonic) Chip(R.string.settings_chip_connected, ChipKind.GOOD)
+                    else Chip(R.string.settings_chip_none, ChipKind.NONE),
+                    onClick = onOpenSubsonic,
+                )
+                val smartHome = koinInject<de.entenmusic.smarthome.SmartHomeSettings>()
+                ServiceCard(
+                    R.string.smarthome_title, stringResource(R.string.settings_card_smarthome),
+                    if (smartHome.enabled && smartHome.url.isNotEmpty()) Chip(R.string.settings_chip_connected, ChipKind.GOOD)
+                    else Chip(R.string.settings_chip_none, ChipKind.NONE),
+                    onClick = onOpenSmartHome,
+                )
                 // Discord comes back with a later update
                 if (de.entenmusic.discord.DiscordPresence.AVAILABLE) {
                     Group(R.string.discord_title, PlayerIcons.Cloud) {
@@ -220,7 +240,7 @@ fun SettingsScreen(
                     Entry(R.string.import_title, PlayerIcons.PlaylistAdd, onOpenImport)
                     LibraryExportButton()
                 }
-                Group(R.string.keys_backup, PlayerIcons.Cloud, keyStatus(backupPassword.isNotEmpty()), backupPassword.isNotEmpty()) {
+                Group(R.string.keys_backup, PlayerIcons.Cloud) {
                     Entry(R.string.keys_backup_open, PlayerIcons.Cloud, onOpenBackup)
                 }
             }
@@ -248,7 +268,7 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BackButton(onBack)
                     Text(
-                        stringResource(R.string.settings_title),
+                        stringResource(R.string.settings_heading),
                         modifier = Modifier.padding(start = 12.dp),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.secondary,
@@ -259,7 +279,13 @@ fun SettingsScreen(
                     onValueChange = { search = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text(stringResource(R.string.settings_search)) },
+                    shape = RoundedCornerShape(50),
+                    placeholder = { Text(stringResource(R.string.settings_search)) },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedBorderColor = Color.Transparent,
+                    ),
                 )
             }
             val areas: @Composable () -> Unit = {
@@ -345,7 +371,7 @@ private fun AreaRow(area: SettingsArea, summary: String, selected: Boolean, onCl
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -516,9 +542,13 @@ private fun progressName(style: ProgressStyle) = when (style) {
     ProgressStyle.SEGMENTS -> R.string.player_progress_segments
 }
 
-/** A card that opens with a tap on its title, closed at first. [status] says whether it is set up. */
+private enum class ChipKind { GOOD, MISSING, NONE }
+
+private class Chip(val label: Int, val kind: ChipKind)
+
+/** A submenu of the other areas that opens and closes with a tap on its title, closed at first. */
 @Composable
-private fun Group(title: Int, icon: ImageVector, status: String? = null, ready: Boolean = false, content: @Composable () -> Unit) {
+private fun Group(title: Int, icon: ImageVector, content: @Composable () -> Unit) {
     val query = LocalSettingsQuery.current.trim()
     // A search shows the topics whose name has the words, opened
     if (query.isNotEmpty() && !stringResource(title).contains(query, ignoreCase = true)) return
@@ -542,14 +572,6 @@ private fun Group(title: Int, icon: ImageVector, status: String? = null, ready: 
             Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.width(12.dp))
             Text(stringResource(title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (status != null) {
-                Text(
-                    status,
-                    modifier = Modifier.padding(end = 8.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (ready) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary,
-                )
-            }
             Text(if (open) "▲" else "▼", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) {
@@ -557,6 +579,68 @@ private fun Group(title: Int, icon: ImageVector, status: String? = null, ready: 
             Spacer(Modifier.size(4.dp))
         }
     }
+}
+
+/**
+ * One card: the title, at the right a chip with the state, below it what is inside. A tap runs
+ * [onClick] or, without one, opens and closes [content].
+ */
+@Composable
+private fun ServiceCard(
+    title: Int,
+    subtitle: String? = null,
+    chip: Chip? = null,
+    onClick: (() -> Unit)? = null,
+    content: (@Composable () -> Unit)? = null,
+) {
+    val query = LocalSettingsQuery.current.trim()
+    // A search shows the cards whose name has the words, opened
+    if (query.isNotEmpty() && !stringResource(title).contains(query, ignoreCase = true)) return
+    var openState by rememberSaveable(title) { mutableStateOf(false) }
+    val open = content != null && (openState || query.isNotEmpty())
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { if (onClick != null) onClick() else openState = !open }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (chip != null) StatusChip(chip)
+            }
+            if (subtitle != null) Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (open) Column(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { content?.invoke() }
+    }
+}
+
+@Composable
+private fun StatusChip(chip: Chip) {
+    // The colours of the design: green is ready, amber needs something, grey is unused
+    val (back, front) = when (chip.kind) {
+        ChipKind.GOOD -> Color(0xFF17402A) to Color(0xFF86E0AE)
+        ChipKind.MISSING -> Color(0xFF49330F) to Color(0xFFFFCB6B)
+        ChipKind.NONE -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        stringResource(chip.label),
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(back).padding(horizontal = 12.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = front,
+    )
 }
 
 /** What the AI Ente is set by: how close its recommendations stay, and the online model. */
@@ -671,15 +755,6 @@ private fun Entry(label: Int, icon: ImageVector, onClick: () -> Unit, status: St
         if (status != null) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-@Composable
-private fun keyStatus(set: Boolean): String = stringResource(if (set) R.string.keys_status_set else R.string.keys_status_empty)
-
-@Composable
-private fun setUpStatus(set: Boolean): String = stringResource(if (set) R.string.settings_set_up else R.string.settings_not_set_up)
-
-@Composable
-private fun signedInStatus(signedIn: Boolean): String = stringResource(if (signedIn) R.string.keys_status_signed_in else R.string.keys_status_signed_out)
 
 /** Saves every song of the library, with the user's rating, as a CSV file where the user picks it. */
 @Composable
