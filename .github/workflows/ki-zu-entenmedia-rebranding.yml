@@ -1,0 +1,238 @@
+
+name: EntenMedia Rebranding
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Audit oder sichere Umbenennung"
+        required: true
+        default: audit
+        type: choice
+        options:
+          - audit
+          - apply
+
+permissions:
+  contents: write
+
+concurrency:
+  group: entenmedia-rebranding
+  cancel-in-progress: false
+
+jobs:
+  rebranding:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Markenfundstellen prüfen und UI-Texte ändern
+        env:
+          MODE: ${{ inputs.mode }}
+        shell: bash
+        run: |
+          cat > /tmp/rebrand.py <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          mode = os.environ["MODE"]
+
+          # Nur der alte Produktname. Keine Anbieter- oder Modellnamen.
+          rx = re.compile(
+              r"(?<![A-Za-z0-9])(?:EntenMusic|Enten Music|Enten-Music)(?![A-Za-z0-9])",
+              re.I
+          )
+
+          files = subprocess.check_output(
+              ["git", "ls-files", "-z"]
+          ).split(b"\0")
+
+          findings, changed = [], []
+
+          def eligible(p):
+              parts = [x.lower() for x in p.parts]
+
+              if any(x in {
+                  ".git", "build", "dist", "node_modules",
+                  "vendor", ".gradle"
+              } for x in parts):
+                  return False
+
+              locale = any(x in {
+                  "locales", "locale", "i18n", "translations"
+              } for x in parts)
+
+              android = (
+                  "res" in parts
+                  and p.name == "strings.xml"
+                  and any(
+                      re.fullmatch(r"values(-[a-z0-9-]+)?", x)
+                      for x in parts
+                  )
+              )
+
+              return (
+                  locale and p.suffix.lower() in {".json", ".arb"}
+              ) or android
+
+          def json_values(v):
+              if isinstance(v, dict):
+                  return {k: json_values(x) for k, x in v.items()}
+              if isinstance(v, list):
+                  return [json_values(x) for x in v]
+              if isinstance(v, str):
+                  return rx.sub("EntenMedia", v)
+              return v
+
+          for raw in files:
+              if not raw:
+                  continue
+
+              p = Path(raw.decode("utf-8", "surrogateescape"))
+
+              if not p.is_file():
+                  continue
+
+              try:
+                  original = p.read_text(encoding="utf-8")
+              except (OSError, UnicodeDecodeError):
+                  continue
+
+              hits = list(rx.finditer(original))
+
+              if hits:
+                  lines = sorted({
+                      original.count("\n", 0, m.start()) + 1
+                      for m in hits
+                  })
+                  findings.append((str(p), lines, len(hits)))
+
+              if mode != "apply" or not eligible(p) or not hits:
+                  continue
+
+              updated = original
+
+              try:
+                  if p.suffix.lower() in {".json", ".arb"}:
+                      obj = json.loads(original)
+                      obj = json_values(obj)
+
+                      indent = 2
+                      m = re.search(r"\n([ \t]+)\S", original)
+                      if m:
+                          indent = len(m.group(1))
+
+                      updated = json.dumps(
+                          obj, ensure_ascii=False, indent=indent
+                      )
+
+                      if original.endswith("\n"):
+                          updated += "\n"
+
+                  else:
+                      # Nur sichtbare Textknoten ändern.
+                      # IDs und Attribute bleiben unverändert.
+                      tag = re.compile(
+                          r"(<string\b[^>]*>)(.*?)(</string\s*>)",
+                          re.I | re.S
+                      )
+
+                      updated = tag.sub(
+                          lambda m:
+                              m.group(1)
+                              + rx.sub("EntenMedia", m.group(2))
+                              + m.group(3),
+                          original
+                      )
+
+              except (ValueError, json.JSONDecodeError) as e:
+                  print(f"Übersprungen: {p}: {e}")
+                  continue
+
+              if updated != original:
+                  p.write_text(updated, encoding="utf-8")
+                  changed.append(str(p))
+
+          report = [
+              "# EntenMedia Rebranding – Bericht",
+              "",
+              f"Modus: **{mode}**",
+              "",
+              "Ziel ist ausschließlich der sichtbare alte Produktname EntenMusic.",
+              "Externe Anbieter- und Modellnamen werden nicht ersetzt.",
+              "Automatische Änderungen sind auf JSON/ARB-Übersetzungswerte",
+              "und Android-strings.xml-Textknoten begrenzt.",
+              "",
+              "Unverändert bleiben:",
+              "- Package- und Application-ID",
+              "- Namespace, Imports und Klassen",
+              "- Variablen und interne Schlüssel",
+              "- Dateipfade und API-Routen",
+              "- Datenbank- und Preference-Schlüssel",
+              "- Build-Konfigurationen",
+              "",
+              "## Fundstellen",
+              ""
+          ]
+
+          report += [
+              f"- `{p}` — {n} Treffer, Zeilen: {', '.join(map(str, lines))}"
+              for p, lines, n in findings
+          ] or ["Keine Treffer."]
+
+          report += ["", "## Geänderte Dateien", ""]
+
+          report += [
+              f"- `{p}`" for p in changed
+          ] or ["Keine Dateien geändert."]
+
+          Path("entenmedia-rebranding-report.md").write_text(
+              "\n".join(report) + "\n",
+              encoding="utf-8"
+          )
+
+          print(
+              f"Treffer: {len(findings)} Dateien; "
+              f"geändert: {len(changed)} Dateien."
+          )
+          PY
+
+          python /tmp/rebrand.py
+
+      - name: Änderungen prüfen
+        run: git diff --check
+
+      - name: Bericht speichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: entenmedia-rebranding-report
+          path: entenmedia-rebranding-report.md
+          if-no-files-found: error
+
+      - name: Änderungen auf separatem Branch veröffentlichen
+        if: ${{ inputs.mode == 'apply' }}
+        env:
+          BRANCH: automation/entenmedia-branding-${{ github.run_id }}
+        shell: bash
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Keine Änderungen vorhanden."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          git commit -m "chore: update visible EntenMusic branding to EntenMedia"
+          git push origin "HEAD:refs/heads/$BRANCH"
+
+          echo "Änderungsbranch: $BRANCH"
