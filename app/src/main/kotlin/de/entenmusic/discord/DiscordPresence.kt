@@ -45,6 +45,8 @@ import org.json.JSONObject
  * only to Discord.
  */
 object DiscordPresence {
+    /** Off until the feature works, it comes with a later update. */
+    const val AVAILABLE = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = OkHttpClient()
@@ -106,7 +108,7 @@ object DiscordPresence {
 
     private var testing = false
 
-    private fun enabled() = Preferences.DISCORD_PRESENCE.value && Secrets.DISCORD_TOKEN.value.isNotBlank()
+    private fun enabled() = AVAILABLE && Preferences.DISCORD_PRESENCE.value && Secrets.DISCORD_TOKEN.value.isNotBlank()
 
     private fun connectOrPush() {
         if (socket == null) connect() else if (ready) push()

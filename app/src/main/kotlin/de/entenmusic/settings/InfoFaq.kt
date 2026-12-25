@@ -86,7 +86,8 @@ private val ENTRIES = listOf(
 @Composable
 internal fun InfoFaq() {
     Text(stringResource(R.string.info_intro), style = MaterialTheme.typography.bodyMedium)
-    ENTRIES.forEach { InfoItem(it) }
+    ENTRIES.filter { it.title != R.string.info_dc_title || de.entenmusic.discord.DiscordPresence.AVAILABLE }
+        .forEach { InfoItem(it) }
 }
 
 @Composable

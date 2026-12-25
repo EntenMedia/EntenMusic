@@ -1,6 +1,9 @@
 # Changelog
 
 ## 24.12.2026
+- Einstellungen neu aufgebaut: sechs Bereiche (Tablet zweispaltig), jeder Dienst als eine Karte mit Status; Discord ausgeblendet bis zu einem spaeteren Update.
+- Tablet: Die linke Leiste gibt es nur noch in den Einstellungen (Profile jetzt darin); die Hauptseite hat die Leiste unten. Fernseher unveraendert.
+- Texte: "Ente" statt KI-/Gemini-Bezeichnungen, ausser wo der Hinweis noetig ist (Datenschutz, Schluessel).
 - Smartwatch: Play, Pause, Vor und Zurueck werden auch von nicht als vertrauenswuerdig erkannten Apps (z. B. Mi Fitness) angenommen.
 - Ente: "Neu laden" zeigt andere Empfehlungen statt derselben.
 - Wochenrueckblick: Genres auch dann, wenn die Kuenstler der Woche keine Tags haben (Rueckgriff auf die Favoriten).

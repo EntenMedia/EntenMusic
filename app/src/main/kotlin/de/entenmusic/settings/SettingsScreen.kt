@@ -97,7 +97,6 @@ import de.entenmusic.playback.ProgressStyle
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAccount: () -> Unit,
-    onOpenProfiles: () -> Unit,
     onOpenAlarm: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenImport: () -> Unit,
@@ -109,69 +108,77 @@ fun SettingsScreen(
     onOpenDebugLog: () -> Unit, // DEBUGLOG-TEMP
 ) {
     var search by rememberSaveable { mutableStateOf("") }
-    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQuery provides search) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onBack)
-                Text(
-                    stringResource(R.string.settings_title),
-                    modifier = Modifier.padding(start = 12.dp),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            androidx.compose.material3.OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.settings_search)) },
-            )
+    // The area that is open; none on a narrow screen means the list of areas
+    var chosen by rememberSaveable { mutableStateOf<SettingsArea?>(null) }
+    val searching = search.isNotBlank()
 
-            Category(R.string.cat_profile, PlayerIcons.Person) {
-                Group(R.string.settings_section_profile, PlayerIcons.Person) {
-                    Entry(R.string.profiles_title, PlayerIcons.Person, onOpenProfiles)
-                }
-                Group(R.string.settings_section_data, PlayerIcons.Cloud) {
-                    Entry(R.string.backup_title, PlayerIcons.Cloud, onOpenBackup)
-                    Entry(R.string.import_title, PlayerIcons.PlaylistAdd, onOpenImport)
-                    LibraryExportButton()
-                }
-            }
+    val secrets = me.knighthat.kreate3.preferences.Secrets
+    val youtube by secrets.YOUTUBE_COOKIES.state.collectAsStateWithLifecycle()
+    val subsonicUser by secrets.OPEN_SUBSONIC_USERNAME.state.collectAsStateWithLifecycle()
+    val subsonicKey by secrets.OPEN_SUBSONIC_API_KEY.state.collectAsStateWithLifecycle()
+    val listenBrainz by secrets.LISTENBRAINZ_TOKEN.state.collectAsStateWithLifecycle()
+    val backupPassword by secrets.BACKUP_PASSWORD.state.collectAsStateWithLifecycle()
+    val cloudAi = koinInject<de.entenmusic.ente.CloudAiSettings>()
+    val enteKey = cloudAi.apiKey.isNotEmpty()
+    val subsonic = subsonicUser.isNotEmpty() || subsonicKey.isNotEmpty()
 
-            Category(R.string.cat_accounts, PlayerIcons.Person) {
-                val secrets = me.knighthat.kreate3.preferences.Secrets
-                val youtube by secrets.YOUTUBE_COOKIES.state.collectAsStateWithLifecycle()
-                val subsonicUser by secrets.OPEN_SUBSONIC_USERNAME.state.collectAsStateWithLifecycle()
-                val subsonicKey by secrets.OPEN_SUBSONIC_API_KEY.state.collectAsStateWithLifecycle()
-                val backupPassword by secrets.BACKUP_PASSWORD.state.collectAsStateWithLifecycle()
-                Group(R.string.keys_logins, PlayerIcons.Person) {
-                    Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount, signedInStatus(youtube.isNotEmpty()))
-                    Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic, signedInStatus(subsonicUser.isNotEmpty() || subsonicKey.isNotEmpty()))
+    val accountsSummary = listOfNotNull(
+        stringResource(if (youtube.isNotEmpty()) R.string.settings_youtube_on else R.string.settings_youtube_off),
+        stringResource(R.string.settings_ente_key_missing).takeIf { !enteKey },
+    ).joinToString(", ")
+
+    val content: @Composable (SettingsArea) -> Unit = { area ->
+        when (area) {
+            SettingsArea.ACCOUNTS -> {
+                Group(R.string.yt_settings_title, PlayerIcons.Person, signedInStatus(youtube.isNotEmpty()), youtube.isNotEmpty()) {
+                    Entry(R.string.account_title, PlayerIcons.Person, onOpenAccount)
+                    YouTubeSettingsBlock()
                 }
-                Group(R.string.keys_gemini, PlayerIcons.Similar) {
-                    val cloudAi = koinInject<de.entenmusic.ente.CloudAiSettings>()
-                    Entry(R.string.keys_gemini_open, PlayerIcons.Similar, onOpenCloudAi, keyStatus(cloudAi.apiKey.isNotEmpty()))
+                Group(R.string.settings_section_ente, PlayerIcons.Similar, keyStatus(enteKey), enteKey) {
+                    Entry(R.string.keys_gemini_open, PlayerIcons.Similar, onOpenCloudAi)
+                    EnteSettingsBlock(onOpenCloudAi)
+                    val weekly by me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.state.collectAsStateWithLifecycle()
+                    SwitchRow(R.string.ente_weekly, weekly) {
+                        me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.update(it)
+                    }
                 }
-                Group(R.string.keys_listenbrainz, PlayerIcons.Cloud) {
+                Group(R.string.scrobble_title, PlayerIcons.Cloud, keyStatus(listenBrainz.isNotEmpty()), listenBrainz.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.LB_ASSISTANT) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.lbw_start)) }
                     ListenBrainzKeyBlock()
+                    ScrobbleSettingsBlock()
                 }
-                Group(R.string.keys_discord, PlayerIcons.Cloud) {
-                    DiscordKeyBlock()
+                Group(R.string.subsonic_title, PlayerIcons.Cloud, setUpStatus(subsonic), subsonic) {
+                    Entry(R.string.subsonic_title, PlayerIcons.Cloud, onOpenSubsonic)
                 }
-                Group(R.string.keys_backup, PlayerIcons.Cloud) {
-                    Entry(R.string.keys_backup_open, PlayerIcons.Cloud, onOpenBackup, keyStatus(backupPassword.isNotEmpty()))
+                Group(R.string.smarthome_title, PlayerIcons.Home) {
+                    Entry(R.string.smarthome_title, PlayerIcons.Home, onOpenSmartHome)
+                }
+                // Discord comes back with a later update
+                if (de.entenmusic.discord.DiscordPresence.AVAILABLE) {
+                    Group(R.string.discord_title, PlayerIcons.Cloud) {
+                        DiscordKeyBlock()
+                        DiscordSettingsBlock()
+                    }
                 }
             }
 
-            Category(R.string.cat_design, PlayerIcons.Tune) {
+            SettingsArea.PLAYBACK -> {
+                Group(R.string.settings_section_playback, PlayerIcons.Play) {
+                    Entry(R.string.alarm_title, PlayerIcons.Alarm, onOpenAlarm)
+                    KeepQueueRow()
+                    PictureInPictureRow()
+                    BatteryRow()
+                    FadeRow()
+                }
+                Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
+                    LyricsSettingsBlock()
+                }
+            }
+
+            SettingsArea.LOOK -> {
                 Group(R.string.appearance_title, PlayerIcons.Tune) {
                     AppearanceBlock()
                 }
@@ -184,45 +191,7 @@ fun SettingsScreen(
                 }
             }
 
-            Category(R.string.cat_playback, PlayerIcons.Play) {
-                Group(R.string.settings_section_playback, PlayerIcons.Play) {
-                    Entry(R.string.alarm_title, PlayerIcons.Alarm, onOpenAlarm)
-                    KeepQueueRow()
-                    PictureInPictureRow()
-                    BatteryRow()
-                    FadeRow()
-                }
-                Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
-                    LyricsSettingsBlock()
-                }
-                Group(R.string.scrobble_title, PlayerIcons.Cloud) {
-                    ScrobbleSettingsBlock()
-                }
-                Group(R.string.discord_title, PlayerIcons.Cloud) {
-                    DiscordSettingsBlock()
-                }
-            }
-
-            Category(R.string.cat_ai, PlayerIcons.Similar) {
-                Group(R.string.settings_section_ente, PlayerIcons.Similar) {
-                    EnteSettingsBlock(onOpenCloudAi)
-                    val weekly by me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.state.collectAsStateWithLifecycle()
-                    SwitchRow(R.string.ente_weekly, weekly) {
-                        me.knighthat.kreate3.preferences.Preferences.ENTE_WEEKLY.update(it)
-                    }
-                }
-            }
-
-            Category(R.string.cat_sources, PlayerIcons.Cloud) {
-                Group(R.string.yt_settings_title, PlayerIcons.Cloud) {
-                    YouTubeSettingsBlock()
-                }
-                Group(R.string.settings_section_connected, PlayerIcons.Home) {
-                    Entry(R.string.smarthome_title, PlayerIcons.Home, onOpenSmartHome)
-                }
-            }
-
-            Category(R.string.cat_storage, PlayerIcons.Download) {
+            SettingsArea.STORAGE -> {
                 Group(R.string.offline_title, PlayerIcons.Download) {
                     val offline by me.knighthat.kreate3.preferences.Preferences.OFFLINE_MODE.state.collectAsStateWithLifecycle()
                     SwitchRow(R.string.offline_enable, offline) {
@@ -242,15 +211,151 @@ fun SettingsScreen(
                 }
             }
 
-            Category(R.string.cat_app, PlayerIcons.Settings) {
-                Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
-                Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
-                de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
+            SettingsArea.DATA -> {
+                Group(R.string.profiles_title, PlayerIcons.Person) {
+                    de.entenmusic.profile.ProfilesBody()
+                }
+                Group(R.string.settings_section_data, PlayerIcons.Cloud) {
+                    Entry(R.string.backup_title, PlayerIcons.Cloud, onOpenBackup)
+                    Entry(R.string.import_title, PlayerIcons.PlaylistAdd, onOpenImport)
+                    LibraryExportButton()
+                }
+                Group(R.string.keys_backup, PlayerIcons.Cloud, keyStatus(backupPassword.isNotEmpty()), backupPassword.isNotEmpty()) {
+                    Entry(R.string.keys_backup_open, PlayerIcons.Cloud, onOpenBackup)
+                }
+            }
+
+            SettingsArea.HELP -> {
+                if (LocalSettingsQuery.current.isBlank()) {
+                    Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
+                    Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
+                    de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
+                }
                 Group(R.string.info_head, PlayerIcons.Info) { InfoFaq() }
                 Group(R.string.about_title, PlayerIcons.Info) { AboutBlock() }
             }
         }
     }
+
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQuery provides search) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.safeDrawingPadding()) {
+            val wide = maxWidth >= TWO_PANES
+            val shown = chosen ?: SettingsArea.ACCOUNTS.takeIf { wide }
+            androidx.activity.compose.BackHandler(enabled = !wide && chosen != null && !searching) { chosen = null }
+
+            val header: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BackButton(onBack)
+                    Text(
+                        stringResource(R.string.settings_title),
+                        modifier = Modifier.padding(start = 12.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_search)) },
+                )
+            }
+            val areas: @Composable () -> Unit = {
+                SettingsArea.entries.forEach { area ->
+                    AreaRow(
+                        area,
+                        summary = if (area == SettingsArea.ACCOUNTS) accountsSummary else stringResource(area.summary),
+                        selected = wide && area == shown,
+                        onClick = { chosen = area; search = "" },
+                    )
+                }
+            }
+            val results: @Composable () -> Unit = { SettingsArea.entries.forEach { content(it) } }
+
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(
+                        Modifier.width(300.dp).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        header()
+                        areas()
+                    }
+                    // A new scroll position for every area
+                    androidx.compose.runtime.key(shown, searching) {
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (searching) results() else shown?.let {
+                                AreaTitle(it)
+                                content(it)
+                            }
+                        }
+                    }
+                }
+            } else {
+                androidx.compose.runtime.key(chosen) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val open = chosen
+                        if (open != null && !searching) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                BackButton({ chosen = null })
+                                Spacer(Modifier.width(12.dp))
+                                AreaTitle(open)
+                            }
+                            content(open)
+                        } else {
+                            header()
+                            if (searching) results() else areas()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+/** The width from which the areas and their content stand side by side. */
+private val TWO_PANES = 700.dp
+
+/** The areas of the settings, in the order of the list. */
+private enum class SettingsArea(val title: Int, val summary: Int) {
+    ACCOUNTS(R.string.settings_area_accounts, R.string.settings_area_accounts),
+    PLAYBACK(R.string.cat_playback, R.string.settings_sum_playback),
+    LOOK(R.string.settings_area_look, R.string.settings_sum_look),
+    STORAGE(R.string.cat_storage, R.string.settings_sum_storage),
+    DATA(R.string.settings_area_data, R.string.settings_sum_data),
+    HELP(R.string.settings_area_help, R.string.settings_sum_help),
+}
+
+@Composable
+private fun AreaTitle(area: SettingsArea) {
+    Text(stringResource(area.title), style = MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+private fun AreaRow(area: SettingsArea, summary: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(area.title), style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -411,71 +516,46 @@ private fun progressName(style: ProgressStyle) = when (style) {
     ProgressStyle.SEGMENTS -> R.string.player_progress_segments
 }
 
-/** A submenu that opens and closes with a tap on its title, closed at first. */
+/** A card that opens with a tap on its title, closed at first. [status] says whether it is set up. */
 @Composable
-private fun Group(title: Int, icon: ImageVector, content: @Composable () -> Unit) {
+private fun Group(title: Int, icon: ImageVector, status: String? = null, ready: Boolean = false, content: @Composable () -> Unit) {
     val query = LocalSettingsQuery.current.trim()
     // A search shows the topics whose name has the words, opened
     if (query.isNotEmpty() && !stringResource(title).contains(query, ignoreCase = true)) return
     var openState by rememberSaveable(title) { mutableStateOf(false) }
     val open = openState || query.isNotEmpty()
-    val setOpen: (Boolean) -> Unit = { openState = it }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { setOpen(!open) }
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .clickable { openState = !open }
+                .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.secondary)
             Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(title),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            Text(if (open) "▲" else "▼", color = MaterialTheme.colorScheme.secondary)
+            Text(stringResource(title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (status != null) {
+                Text(
+                    status,
+                    modifier = Modifier.padding(end = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (ready) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            Text(if (open) "▲" else "▼", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) {
             content()
-            HorizontalDivider()
+            Spacer(Modifier.size(4.dp))
         }
-    }
-}
-
-/** A top-level category of the settings: its own topics are the groups inside, a little indented. */
-@Composable
-private fun Category(title: Int, icon: ImageVector, content: @Composable () -> Unit) {
-    // While searching the headers go, the matching topics stand on their own
-    if (LocalSettingsQuery.current.isNotBlank()) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
-        return
-    }
-    var open by rememberSaveable(title) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { open = !open }
-                .padding(vertical = 14.dp, horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.secondary)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(title),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            Text(if (open) "▲" else "▼", color = MaterialTheme.colorScheme.secondary)
-        }
-        if (open) Column(modifier = Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
     }
 }
 
@@ -594,6 +674,9 @@ private fun Entry(label: Int, icon: ImageVector, onClick: () -> Unit, status: St
 
 @Composable
 private fun keyStatus(set: Boolean): String = stringResource(if (set) R.string.keys_status_set else R.string.keys_status_empty)
+
+@Composable
+private fun setUpStatus(set: Boolean): String = stringResource(if (set) R.string.settings_set_up else R.string.settings_not_set_up)
 
 @Composable
 private fun signedInStatus(signedIn: Boolean): String = stringResource(if (signedIn) R.string.keys_status_signed_in else R.string.keys_status_signed_out)

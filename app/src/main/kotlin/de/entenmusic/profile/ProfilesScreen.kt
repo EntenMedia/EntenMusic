@@ -17,23 +17,16 @@
  */
 package de.entenmusic.profile
 
-import de.entenmusic.ui.BackButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,86 +52,60 @@ private sealed interface Dialog {
     data class Delete(val item: ProfileItem) : Dialog
 }
 
-/** The profiles of the app and the theme of the active one. */
+/** The profiles of the app and the theme of the active one, shown inside the settings. */
 @Composable
-fun ProfilesScreen(onBack: () -> Unit, viewModel: ProfilesViewModel = koinViewModel()) {
+fun ProfilesBody(viewModel: ProfilesViewModel = koinViewModel()) {
     val themes = koinInject<ThemeSettings>()
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val theme by themes.choice.collectAsStateWithLifecycle(ThemeChoice.DEFAULT)
     var dialog by remember { mutableStateOf<Dialog?>(null) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        LazyColumn(
-            modifier = Modifier
-                .safeDrawingPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BackButton(onBack)
-                    Text(
-                        stringResource(R.string.profiles_title),
-                        modifier = Modifier.padding(start = 12.dp),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.profiles_help), style = MaterialTheme.typography.bodySmall)
+        error?.let {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(it, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = viewModel::errorShown) { Text(stringResource(R.string.action_ok)) }
             }
-            item { Text(stringResource(R.string.profiles_help), style = MaterialTheme.typography.bodySmall) }
-            error?.let {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(it, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = viewModel::errorShown) { Text(stringResource(R.string.action_ok)) }
-                    }
-                }
+        }
+        Text(
+            stringResource(R.string.theme_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        de.entenmusic.ui.ThemePicker()
+        Text(stringResource(R.string.theme_note), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.profiles_list),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            OutlinedButton(onClick = { dialog = Dialog.Create }) {
+                Text(stringResource(R.string.profiles_create))
             }
-
-            item {
-                Text(
-                    stringResource(R.string.theme_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-            item { de.entenmusic.ui.ThemePicker() }
-            item { Text(stringResource(R.string.theme_note), style = MaterialTheme.typography.bodySmall) }
-
-            item {
+        }
+        profiles.forEach { item ->
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.profiles_list),
+                        item.name + if (item.active) " " + stringResource(R.string.profiles_active) else "",
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = if (item.active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onBackground,
                     )
-                    OutlinedButton(onClick = { dialog = Dialog.Create }) {
-                        Text(stringResource(R.string.profiles_create))
+                    if (!item.active) TextButton(onClick = { viewModel.switchTo(item) }) {
+                        Text(stringResource(R.string.profiles_switch))
+                    }
+                    TextButton(onClick = { dialog = Dialog.Rename(item) }) {
+                        Text(stringResource(R.string.profiles_rename))
+                    }
+                    if (!item.isDefault && !item.active) TextButton(onClick = { dialog = Dialog.Delete(item) }) {
+                        Text(stringResource(R.string.profiles_delete))
                     }
                 }
-            }
-            items(profiles, key = { it.id }) { item ->
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            item.name + if (item.active) " " + stringResource(R.string.profiles_active) else "",
-                            modifier = Modifier.weight(1f),
-                            color = if (item.active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onBackground,
-                        )
-                        if (!item.active) TextButton(onClick = { viewModel.switchTo(item) }) {
-                            Text(stringResource(R.string.profiles_switch))
-                        }
-                        TextButton(onClick = { dialog = Dialog.Rename(item) }) {
-                            Text(stringResource(R.string.profiles_rename))
-                        }
-                        if (!item.isDefault && !item.active) TextButton(onClick = { dialog = Dialog.Delete(item) }) {
-                            Text(stringResource(R.string.profiles_delete))
-                        }
-                    }
-                    HorizontalDivider()
-                }
+                HorizontalDivider()
             }
         }
     }

@@ -191,7 +191,6 @@ fun StatusScreen(
     val serverOn by me.knighthat.kreate3.preferences.Preferences.OPEN_SUBSONIC_ENABLED.state.collectAsStateWithLifecycle()
 
     val tv = remember { isTelevision(context) }
-    val wide = rememberIsWide()
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
     val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
     val fullNav = listOf(
@@ -209,8 +208,8 @@ fun StatusScreen(
         NavItem(R.string.charts_title, PlayerIcons.Charts, onOpenCharts, false),
         NavItem(R.string.settings_title, PlayerIcons.Settings, onOpenSettings, false),
     )
-    // With the bar at the bottom the phone keeps only what the bar does not reach; the wide layout keeps all
-    val nav = if (classicNav || wide) fullNav else fullNav.filter {
+    // With the bar at the bottom the phone keeps only what the bar does not reach; the television keeps all
+    val nav = if (classicNav || tv) fullNav else fullNav.filter {
         it.label in setOf(R.string.recognize_title, R.string.radio_title, R.string.charts_title, R.string.settings_title)
     }
     val body: @Composable ColumnScope.() -> Unit = {
@@ -365,8 +364,8 @@ fun StatusScreen(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (wide) {
-            // Seen from the couch or on a tablet: the sections as a column on the left, which the remote's up and
+        if (tv) {
+            // Seen from the couch: the sections as a column on the left, which the remote's up and
             // down reaches one after the other, search and player on the right
             Row(
                 modifier = Modifier

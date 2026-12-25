@@ -62,7 +62,6 @@ import androidx.compose.ui.Modifier
 import de.entenmusic.charts.ChartsScreen
 import de.entenmusic.alarm.AlarmScreen
 import de.entenmusic.backup.BackupScreen
-import de.entenmusic.profile.ProfilesScreen
 import de.entenmusic.ente.EnteScreen
 import de.entenmusic.update.UpdateScreen
 import de.entenmusic.importing.ImportScreen
@@ -318,9 +317,11 @@ class MainActivity : ComponentActivity() {
                 val showBar = playerState.hasMedia && screen != Screen.HOME && screen != Screen.PLAYER &&
                     screen != Screen.SIGN_IN
                 val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
-                val wideNav = de.entenmusic.ui.rememberIsWide()
+                // Only a television keeps the sections in a column on the home screen
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val tvNav = remember(context) { de.entenmusic.ui.isTelevision(context) }
                 androidx.compose.runtime.LaunchedEffect(Unit) { ScreenRequests.flow.collect { stack.push(it) } }
-                val showTabs = !classicNav && !wideNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
+                val showTabs = !classicNav && !tvNav && (screen == Screen.HOME || screen == Screen.LIBRARY_HUB ||
                     screen == Screen.ENTE || screen == Screen.LIBRARY_SEARCH || screen == Screen.PLAYLISTS ||
                     screen == Screen.SETTINGS || screen == Screen.RADIO || screen == Screen.CHARTS)
                 Box(Modifier.fillMaxSize()) {
@@ -366,7 +367,6 @@ class MainActivity : ComponentActivity() {
                     Screen.SMARTHOME -> SmartHomeScreen(onBack = back)
                     Screen.SUBSONIC -> OpenSubsonicScreen(onBack = back)
                     Screen.ALARM -> AlarmScreen(onBack = back)
-                    Screen.PROFILES -> ProfilesScreen(onBack = back)
                     Screen.BACKUP -> BackupScreen(onBack = back)
                     Screen.UPDATE -> UpdateScreen(onBack = back)
                     Screen.ENTE -> EnteScreen(onBack = back)
@@ -377,7 +377,6 @@ class MainActivity : ComponentActivity() {
                     Screen.SETTINGS -> SettingsScreen(
                         onBack = back,
                         onOpenAccount = { stack.push(Screen.ACCOUNT) },
-                        onOpenProfiles = { stack.push(Screen.PROFILES) },
                         onOpenAlarm = { stack.push(Screen.ALARM) },
                         onOpenBackup = { stack.push(Screen.BACKUP) },
                         onOpenImport = { stack.push(Screen.IMPORT) },
