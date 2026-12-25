@@ -1,0 +1,172 @@
+
+name: EntenMedia Branding
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rebranding:
+    name: Sichere Umbenennung
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sichtbare KI-Bezeichnungen umbenennen
+        shell: bash
+        run: |
+          cat > /tmp/branding.py <<'PY'
+          import html
+          import re
+          from pathlib import Path
+
+          changes = {
+              "app/src/main/res/values/strings.xml": {
+                  "settings_section_ente":
+                      "EntenMedia (Assistent)",
+                  "cloudai_title":
+                      "EntenMedia online",
+                  "cloudai_explain":
+                      "EntenMedia ist der KI-Assistent dieser App und arbeitet online mit Googles Gemini. Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google. Dafür benötigst du deinen eigenen Schlüssel, den du kostenlos in Google AI Studio erstellen kannst. Ob und wie viel kostenlos möglich ist, bestimmt Google. Es wird Datenvolumen verbraucht. EntenMedia online ist standardmäßig ausgeschaltet. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.",
+                  "cloudai_key":
+                      "EntenMedia-KI-Schlüssel",
+              },
+              "app/src/main/res/values/strings_info.xml": {
+                  "info_gemini_title":
+                      "EntenMedia-KI-Schlüssel (Google Gemini)",
+                  "info_gemini_why":
+                      "EntenMedia ist der KI-Assistent der App. Für seine Online-Antworten verwendet er Google Gemini und benötigt dafür deinen eigenen API-Schlüssel. Er ermöglicht Playlists und Empfehlungen aus deinem Hörverhalten, Fragen an EntenMedia und zusätzliche Auswertungen im Rückblick. Ohne Schlüssel läuft die App normal weiter, nur die Online-Funktionen des Assistenten sind nicht verfügbar.",
+              },
+          }
+
+          changed_files = []
+          missing = []
+
+          for filename, replacements in changes.items():
+              path = Path(filename)
+
+              if not path.exists():
+                  missing.append(filename)
+                  continue
+
+              original = path.read_text(encoding="utf-8")
+              updated = original
+
+              for key, new_value in replacements.items():
+                  pattern = re.compile(
+                      r'(<string\b(?=[^>]*\bname="' +
+                      re.escape(key) +
+                      r'")[^>]*>)(.*?)(</string\s*>)',
+                      re.DOTALL
+                  )
+
+                  def replace_value(match):
+                      old_value = html.unescape(match.group(2))
+                      escaped = html.escape(
+                          new_value, quote=False
+                      )
+                      return (
+                          match.group(1) +
+                          escaped +
+                          match.group(3)
+                      )
+
+                  updated, count = pattern.subn(
+                      replace_value, updated, count=1
+                  )
+
+                  if count == 0:
+                      print(f"Nicht gefunden: {filename} / {key}")
+
+              if updated != original:
+                  path.write_text(updated, encoding="utf-8")
+                  changed_files.append(filename)
+
+          report = [
+              "# EntenMedia Branding – Änderungsbericht",
+              "",
+              "## Geänderte Dateien",
+              ""
+          ]
+
+          report.extend(
+              f"- `{name}`" for name in changed_files
+          )
+
+          if not changed_files:
+              report.append("Keine Änderungen erforderlich.")
+
+          report += [
+              "",
+              "## Bewusst unverändert",
+              "",
+              "- Gemini- und Google-API-Anbindungen",
+              "- API-Endpunkte und SDKs",
+              "- Modell-IDs und Modellkonfiguration",
+              "- Imports, Klassen und Variablen",
+              "- Schlüsselverarbeitung und technische Anbieterangaben",
+              "- Historische Changelog-Einträge",
+              "",
+              "Die Umbenennung betrifft ausschließlich ausdrücklich",
+              "freigegebene sichtbare UI-Texte.",
+              ""
+          ]
+
+          if missing:
+              report += [
+                  "## Nicht gefundene Dateien",
+                  "",
+                  *[f"- `{name}`" for name in missing]
+              ]
+
+          Path("entenmedia-branding-report.md").write_text(
+              "\n".join(report),
+              encoding="utf-8"
+          )
+
+          print(f"Geänderte Dateien: {len(changed_files)}")
+          for name in changed_files:
+              print(f"Änderung: {name}")
+          PY
+
+          python /tmp/branding.py
+
+      - name: Änderungen auflisten
+        run: |
+          git diff --check
+          git diff --stat
+          git diff
+
+      - name: Pull Request erstellen
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/entenmedia-branding
+          delete-branch: true
+          commit-message: "chore: apply EntenMedia branding"
+          title: "EntenMedia: sichtbare KI-Bezeichnungen umbenennen"
+          body: |
+            Dieser Pull Request enthält die sichere Umbenennung
+            ausgewählter sichtbarer KI-Bezeichnungen zu EntenMedia.
+
+            Technische Anbieterangaben bleiben erhalten, damit
+            die tatsächliche Google-Gemini-Anbindung korrekt
+            beschrieben wird und funktionsfähig bleibt.
+
+            Geändert werden ausschließlich ausdrücklich
+            freigegebene UI-Ressourcen.
+
+          add-paths: |
+            app/src/main/res/values/strings.xml
+            app/src/main/res/values/strings_info.xml
+            entenmedia-branding-report.md
