@@ -1,5 +1,9 @@
 # Changelog
 
+## 25.12.2026
+- Akku: Die Lautstaerke fuer die Wellenform wird nur noch gemessen, wenn der Fortschritt als Balken oder Welle angezeigt wird.
+- Einstellungen: Zurueck aus einer Unterseite zeigt wieder den zuletzt geoeffneten Bereich.
+
 ## 24.12.2026
 - Einstellungen neu aufgebaut: sechs Bereiche (Tablet zweispaltig), jeder Dienst als eine Karte mit Status; Discord ausgeblendet bis zu einem spaeteren Update.
 - Tablet: Die linke Leiste gibt es nur noch in den Einstellungen (Profile jetzt darin); die Hauptseite hat die Leiste unten. Fernseher unveraendert.

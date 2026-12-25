@@ -175,6 +175,7 @@ class PlaybackService : MediaLibraryService() {
     private val analyzer by lazy { WaveformAnalyzer(downloads.cache, cacheDir) }
     private val recorder: PlayRecorder by inject()
     private val audioSettings: AudioSettings by inject()
+    private val playerStyle: PlayerStyleSettings by inject()
     private val smartHome: SmartHomeWebhook by inject()
     private val effects = AudioEffectsController()
     private val userSongs: me.knighthat.kreate3.database.repository.UserSongRepository by inject()
@@ -350,8 +351,14 @@ class PlaybackService : MediaLibraryService() {
     private inner class LevelRecorder(private val player: Player) : Player.Listener {
         private var job: Job? = null
 
+        /** Only two of the progress styles draw the loudness, for the others nothing is measured. */
+        private fun wanted() =
+            playerStyle.style.value.progress.let { it == ProgressStyle.BARS || it == ProgressStyle.WAVE }
+
         // A song that is downloaded as a whole gets its waveform before it is heard
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = analyzer.analyze(mediaItem?.mediaId)
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (wanted()) analyzer.analyze(mediaItem?.mediaId)
+        }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             job?.cancel()
@@ -363,7 +370,7 @@ class PlaybackService : MediaLibraryService() {
                 while (true) {
                     // Nobody sees the waveform with the screen off: then it only looks again every few
                     // seconds instead of waking the processor ten times a second
-                    if (!power.isInteractive) {
+                    if (!power.isInteractive || !wanted()) {
                         delay(SCREEN_OFF_CHECK_MS)
                         LevelTap.take()
                         continue

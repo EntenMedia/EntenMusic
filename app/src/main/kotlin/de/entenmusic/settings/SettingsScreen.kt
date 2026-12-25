@@ -109,7 +109,9 @@ fun SettingsScreen(
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     // The area that is open; none on a narrow screen means the list of areas
-    var chosen by rememberSaveable { mutableStateOf<SettingsArea?>(null) }
+    // Kept outside the screen: coming back from a page of an area shows that area again
+    var chosen by remember { mutableStateOf(lastArea) }
+    androidx.compose.runtime.SideEffect { lastArea = chosen }
     val searching = search.isNotBlank()
 
     val secrets = me.knighthat.kreate3.preferences.Secrets
@@ -266,7 +268,10 @@ fun SettingsScreen(
 
             val header: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BackButton(onBack)
+                    BackButton({
+                        lastArea = null
+                        onBack()
+                    })
                     Text(
                         stringResource(R.string.settings_heading),
                         modifier = Modifier.padding(start = 12.dp),
@@ -350,6 +355,9 @@ fun SettingsScreen(
 
 /** The width from which the areas and their content stand side by side. */
 private val TWO_PANES = 700.dp
+
+/** The area that was open last, forgotten when the settings are left with their back button. */
+private var lastArea: SettingsArea? = null
 
 /** The areas of the settings, in the order of the list. */
 private enum class SettingsArea(val title: Int, val summary: Int) {
