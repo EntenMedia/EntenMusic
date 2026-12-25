@@ -119,20 +119,17 @@ object DiscordPresence {
         val request = Request.Builder().url("wss://gateway.discord.gg/?v=10&encoding=json").build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                de.entenmusic.debuglog.DebugLog.i("Discord", "gateway open") // DEBUGLOG-TEMP
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
                     handle(webSocket, JSONObject(text))
                 } catch (e: Exception) {
-                    de.entenmusic.debuglog.DebugLog.w("Discord", "message failed: $e") // DEBUGLOG-TEMP
                     _status.value = "Fehler: ${e.message}"
                 }
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                de.entenmusic.debuglog.DebugLog.i("Discord", "closing $code $reason") // DEBUGLOG-TEMP
                 webSocket.close(code, null)
             }
 
@@ -147,7 +144,6 @@ object DiscordPresence {
     @Synchronized
     private fun handle(webSocket: WebSocket, message: JSONObject) {
         if (webSocket !== socket) return
-        de.entenmusic.debuglog.DebugLog.i("Discord", "op=${message.optInt("op")} t=${message.optString("t")}") // DEBUGLOG-TEMP
         if (!message.isNull("s")) sequence = message.getInt("s")
         when (message.getInt("op")) {
             // Hello: the interval to send a heartbeat in, then the sign-in

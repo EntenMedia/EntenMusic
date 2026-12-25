@@ -20,7 +20,6 @@ package de.entenmusic.importing
 import de.entenmusic.ai.TrackMatcher
 import de.entenmusic.ai.WantedTrack
 import de.entenmusic.ai.toTrack
-import de.entenmusic.debuglog.DebugLog
 import de.entenmusic.library.SongStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -60,7 +59,6 @@ class TrackResolver(
         val seen = LinkedHashMap<String, RemoteSong>()
         for (query in wantedQueries(wanted)) {
             val found = searchSongs(query)
-            DebugLog.d("Resolve", "\"$query\": ${found.size} hits ${found.take(3).map { it.song.name }}") // DEBUGLOG-TEMP
             found.forEach { seen.putIfAbsent(it.song.id, it) }
             val byId = found.associateBy { it.song.id }
             val best = TrackMatcher.best(wanted, found.mapNotNull { it.toTrack() }) ?: continue
@@ -71,8 +69,6 @@ class TrackResolver(
         // Nothing matched exactly: the looser try over everything the searches brought
         val loose = TrackMatcher.bestLoose(wanted, seen.values.mapNotNull { it.toTrack() })
         val song = loose?.let { seen[it.id] }
-        DebugLog.i("Resolve", "${wanted.title} / ${wanted.artists}: ${if (song != null) "loose match ${song.song.name}" else "not found, ${seen.size} candidates"}") // DEBUGLOG-TEMP
-        if (song == null) DebugLog.i("Resolve", "  candidates: " + seen.values.take(6).joinToString { c -> "${c.song.name} / ${c.artists.map { it.name }} / ${c.song.duration?.inWholeSeconds}s" } + " wanted ${wanted.durationSeconds}s") // DEBUGLOG-TEMP
         if (song != null) store.store(song)
         return song
     }
@@ -100,7 +96,7 @@ class TrackResolver(
 
     /**
      * Songs of a search asked as a visitor: a signed-in session gets rows whose artists are not
-     * linked (seen in the debug log), and then nothing matches by artist. The session is the
+     * linked (seen on the device), and then nothing matches by artist. The session is the
      * fallback for when the visitor's answer is empty.
      */
     private suspend fun anonymousSongs(query: String): List<RemoteSong> {

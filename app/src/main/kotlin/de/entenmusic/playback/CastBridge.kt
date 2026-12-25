@@ -30,7 +30,6 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.common.images.WebImage
-import de.entenmusic.debuglog.DebugLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,9 +80,7 @@ internal class CastBridge(
         override fun onSessionEnded(session: CastSession, error: Int) = detach()
         override fun onSessionSuspended(session: CastSession, reason: Int) = detach()
         override fun onSessionStarting(session: CastSession) = Unit
-        override fun onSessionStartFailed(session: CastSession, error: Int) {
-            DebugLog.w("Cast", "session start failed: $error") // DEBUGLOG-TEMP
-        }
+        override fun onSessionStartFailed(session: CastSession, error: Int) = Unit
         override fun onSessionResuming(session: CastSession, sessionId: String) = Unit
         override fun onSessionResumeFailed(session: CastSession, error: Int) = detach()
     }
@@ -96,9 +93,7 @@ internal class CastBridge(
                     cast.sessionManager.addSessionManagerListener(sessionListener, CastSession::class.java)
                     cast.sessionManager.currentCastSession?.let(::attach)
                 }
-                .addOnFailureListener { DebugLog.w("Cast", "unavailable: ${it.message}") } // DEBUGLOG-TEMP
         } catch (e: Exception) {
-            DebugLog.w("Cast", "unavailable: ${e.message}") // DEBUGLOG-TEMP
         }
     }
 
@@ -141,7 +136,6 @@ internal class CastBridge(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.w("Cast", "no stream for $id: ${e.message}") // DEBUGLOG-TEMP
                 return@launch
             }
             val meta = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
@@ -164,7 +158,6 @@ internal class CastBridge(
             session?.remoteMediaClient?.load(
                 MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(play).setCurrentTime(position).build(),
             )
-            DebugLog.i("Cast", "load $id ${stream.mimeType} at $position") // DEBUGLOG-TEMP
         }
     }
 }

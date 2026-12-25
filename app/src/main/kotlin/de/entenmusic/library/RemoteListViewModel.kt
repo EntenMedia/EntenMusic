@@ -102,7 +102,6 @@ class RemoteListViewModel(
                 throw e
             } catch (e: Exception) {
                 // Falls back to the songs alone
-                de.entenmusic.debuglog.DebugLog.w("Album", "storing the album failed: $e") // DEBUGLOG-TEMP
             }
         }
         songs.forEach {
@@ -111,7 +110,6 @@ class RemoteListViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                de.entenmusic.debuglog.DebugLog.w("Album", "storing ${it.song.id} failed: $e") // DEBUGLOG-TEMP
             }
         }
     }

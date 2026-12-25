@@ -17,7 +17,6 @@
  */
 package de.entenmusic.playback
 
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
@@ -285,12 +284,6 @@ class PlayerConnection(private val context: Context) {
     private fun publish(player: Player) {
         val metadata = player.mediaMetadata
         val state = player.playbackState
-        DebugLog.change( // DEBUGLOG-TEMP
-            "controller", // DEBUGLOG-TEMP
-            "item=${player.currentMediaItem?.mediaId} state=$state playWhenReady=${player.playWhenReady} " + // DEBUGLOG-TEMP
-                "error=${player.playerError?.errorCodeName}", // DEBUGLOG-TEMP
-            "PlayerConnection", // DEBUGLOG-TEMP
-        ) // DEBUGLOG-TEMP
         _state.value = PlayerState(
             hasMedia = player.currentMediaItem != null,
             mediaId = player.currentMediaItem?.mediaId,

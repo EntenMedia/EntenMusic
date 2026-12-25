@@ -17,7 +17,6 @@
  */
 package de.entenmusic.account
 
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebStorage
@@ -128,7 +127,6 @@ internal fun YouTubeSignInContent(
             emptyList()
         }
         // An account with a single channel has nothing to choose
-        DebugLog.i("SignIn", "channels found=${found.size}") // DEBUGLOG-TEMP
         if (found.size > 1) channels = found else finish(null)
     }
 
@@ -178,7 +176,6 @@ internal fun YouTubeSignInContent(
                                     // else (an ad, a redirect elsewhere, another scheme) is not opened
                                     if (!SignInPages.allows(request.url.scheme, request.url.host)) {
                                         // Only scheme and host, never the rest of the address
-                                        DebugLog.i("SignIn", "blocked ${request.url.scheme}://${request.url.host}") // DEBUGLOG-TEMP
                                         return true
                                     }
                                     val path = request.url.path.orEmpty()
@@ -197,15 +194,9 @@ internal fun YouTubeSignInContent(
 
                                     val cookies =
                                         CookieManager.getInstance().getCookie(YOUTUBE_MUSIC)
-                                    // Only the names of the cookies are logged, never a value
-                                    DebugLog.i( // DEBUGLOG-TEMP
-                                        "SignIn", // DEBUGLOG-TEMP
-                                        "page finished host=$host path=${url.toUri().path} cookieNames=" + // DEBUGLOG-TEMP
-                                            cookies?.split(';')?.map { it.substringBefore('=').trim() }, // DEBUGLOG-TEMP
-                                    ) // DEBUGLOG-TEMP
+                                    // Without a cookie nobody is signed in
                                     if (cookies == null) return
-                                    val kept = signIn(cookies) // DEBUGLOG-TEMP
-                                    DebugLog.i("SignIn", "session kept=$kept") // DEBUGLOG-TEMP
+                                    val kept = signIn(cookies)
                                     if (kept) signedIn = true
                                 }
                             }

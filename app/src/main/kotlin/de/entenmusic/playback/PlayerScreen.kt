@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -321,7 +320,6 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.e("Player", "artist failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
                 android.widget.Toast.makeText(context, artistNotFound, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
@@ -584,16 +582,12 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
                                     if (songId != null) {
                                         similar = SimilarState.Loading
                                         scope.launch {
-                                            val started = System.nanoTime() // DEBUGLOG-TEMP
                                             similar = try {
                                                 val seed = Track(songId, state.title.orEmpty(), listOfNotNull(state.artist))
-                                                SimilarState.Found(candidates.similarTo(seed, SIMILAR_COUNT)).also {
-                                                    DebugLog.i("Similar", "$songId: ${it.songs.size} songs in ${(System.nanoTime() - started) / 1_000_000} ms") // DEBUGLOG-TEMP
-                                                }
+                                                SimilarState.Found(candidates.similarTo(seed, SIMILAR_COUNT))
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (e: Exception) {
-                                                DebugLog.e("Similar", "$songId failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
                                                 SimilarState.Failed(e.message)
                                             }
                                         }

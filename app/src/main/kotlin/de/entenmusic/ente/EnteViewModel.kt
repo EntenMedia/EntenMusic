@@ -244,7 +244,6 @@ class EnteViewModel(
                 val best = found.groupBy { it.track.id }.values.map { same -> same.maxBy { it.relevance } }
                 found.clear()
                 found.addAll(best)
-                de.entenmusic.debuglog.DebugLog.i("Ente", "wish: ${asked.size} searches, ${found.map { it.track.id }.distinct().size} songs") // DEBUGLOG-TEMP
                 val history = history()
                 val ranked = withContext(Dispatchers.Default) {
                     Recommender().recommend(
@@ -326,9 +325,7 @@ class EnteViewModel(
         viewModelScope.launch {
             val song = playable(first) ?: return@launch
             player.play(listOf(song), 0)
-            var queued = 0 // DEBUGLOG-TEMP
-            tracks.drop(index + 1).forEach { track -> playable(track)?.let { player.addToQueue(it); queued++ } }
-            de.entenmusic.debuglog.DebugLog.i("Ente", "playFrom: ${tracks.size - index - 1} follow-ups, $queued queued") // DEBUGLOG-TEMP
+            tracks.drop(index + 1).forEach { track -> playable(track)?.let { player.addToQueue(it) } }
         }
     }
 

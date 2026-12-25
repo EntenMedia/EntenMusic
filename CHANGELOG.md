@@ -1,6 +1,7 @@
 # Changelog
 
 ## 25.12.2026
+- Debug-Log vollstaendig entfernt.
 - Akku: Die Lautstaerke fuer die Wellenform wird nur noch gemessen, wenn der Fortschritt als Balken oder Welle angezeigt wird.
 - Einstellungen: Zurueck aus einer Unterseite zeigt wieder den zuletzt geoeffneten Bereich.
 

@@ -105,7 +105,6 @@ fun SettingsScreen(
     onOpenSmartHome: () -> Unit,
     onOpenSubsonic: () -> Unit,
     onOpenUpdate: () -> Unit,
-    onOpenDebugLog: () -> Unit, // DEBUGLOG-TEMP
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     // The area that is open; none on a narrow screen means the list of areas
@@ -250,8 +249,6 @@ fun SettingsScreen(
             SettingsArea.HELP -> {
                 if (LocalSettingsQuery.current.isBlank()) {
                     Entry(R.string.update_title, PlayerIcons.Download, onOpenUpdate)
-                    Entry(R.string.debuglog_title, PlayerIcons.Info, onOpenDebugLog) // DEBUGLOG-TEMP
-                    de.entenmusic.debuglog.DebugLogDownloadButton() // DEBUGLOG-TEMP
                 }
                 Group(R.string.info_head, PlayerIcons.Info) { InfoFaq() }
                 Group(R.string.about_title, PlayerIcons.Info) { AboutBlock() }

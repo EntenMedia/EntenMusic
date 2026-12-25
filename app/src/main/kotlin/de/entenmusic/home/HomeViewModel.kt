@@ -17,7 +17,6 @@
  */
 package de.entenmusic.home
 
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -118,12 +117,9 @@ class HomeViewModel(
         // the "loading" ends at the latest after SHOW_LIMIT_MS whatever hangs
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val started = System.currentTimeMillis()
-            fun took() = (System.currentTimeMillis() - started).toString() + " ms"
             val watchdog = launch {
                 kotlinx.coroutines.delay(SHOW_LIMIT_MS)
                 if (_state.value.loading) {
-                    de.entenmusic.debuglog.DebugLog.i("Home", "loading ended by the time limit") // DEBUGLOG-TEMP
                     _state.value = _state.value.copy(loading = false)
                 }
             }
@@ -132,20 +128,19 @@ class HomeViewModel(
                     val jobs = listOf(
                         // The two short pages go first: the many searches of the season would hold them back
                         launch {
-                            val row = limited("newAlbums") { newAlbums() }
+                            val row = limited { newAlbums() }
                             if (row != null) _state.value = _state.value.copy(newAlbums = row)
                         },
                         launch {
-                            val row = limited("trending") { trending() }
+                            val row = limited { trending() }
                             if (row != null) _state.value = _state.value.copy(trending = clean(row))
                         },
                         launch {
-                            val row = limited("seasonal") { seasonal() }
+                            val row = limited { seasonal() }
                             if (row != null) _state.value = _state.value.copy(seasonal = row)
                         },
                         launch {
-                            val list = limited("home") { rows() }
-                            de.entenmusic.debuglog.DebugLog.i("Home", "home rows: ${list?.size} after ${took()}") // DEBUGLOG-TEMP
+                            val list = limited { rows() }
                             if (list != null) _state.value = _state.value.copy(rows = list.map { clean(it) })
                         },
                     )
@@ -178,16 +173,11 @@ class HomeViewModel(
     }
 
     /** [block] or `null` when it fails or takes longer than [SOURCE_LIMIT_MS]. */
-    private suspend fun <T> limited(name: String, block: suspend () -> T): T? = try {
+    private suspend fun <T> limited(block: suspend () -> T): T? = try {
         kotlinx.coroutines.withTimeoutOrNull(SOURCE_LIMIT_MS) { block() }
-            ?: run {
-                de.entenmusic.debuglog.DebugLog.i("Home", "$name: no answer in time") // DEBUGLOG-TEMP
-                null
-            }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        de.entenmusic.debuglog.DebugLog.i("Home", "$name failed: ${e.javaClass.simpleName} ${e.message}") // DEBUGLOG-TEMP
         null
     }
 
@@ -267,16 +257,13 @@ class HomeViewModel(
             }
         }
         genreJob = viewModelScope.launch {
-            val started = System.nanoTime() // DEBUGLOG-TEMP
             val cards = try {
                 familiarPlaylists(genre)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.e("Genre", "${genre.label} failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
                 emptyList()
             }
-            DebugLog.i("Genre", "${genre.label} query='${genre.query}': ${cards.size} playlists in ${(System.nanoTime() - started) / 1_000_000} ms") // DEBUGLOG-TEMP
             _state.value = _state.value.copy(genreRow = HomeRow(genre.label, cards))
         }
     }
@@ -377,7 +364,6 @@ class HomeViewModel(
     /** The new albums of the week for the country, from YouTube Music's page of new releases. */
     private suspend fun newAlbums(): HomeRow? = try {
         val items = youTube.newReleases().flatMap { it.items }
-        de.entenmusic.debuglog.DebugLog.i("Home", "new releases items: " + items.groupingBy { it::class.simpleName }.eachCount()) // DEBUGLOG-TEMP
         // Albums first; when the page shows its releases as something else, those are shown as they are
         val cards = (items.filterIsInstance<YouTubeItem.AlbumItem>().ifEmpty { items.filter { it !is YouTubeItem.ArtistItem } })
             .mapNotNull { it.toCard() }
@@ -387,14 +373,12 @@ class HomeViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        de.entenmusic.debuglog.DebugLog.i("Home", "newAlbums failed: ${e.javaClass.simpleName} ${e.message}") // DEBUGLOG-TEMP
         null
     }
 
     /** The songs of the moment for the country: the song rows of the charts page, in the order YouTube gives them. */
     private suspend fun trending(): HomeRow? = try {
         val items = youTube.charts().flatMap { it.items }
-        de.entenmusic.debuglog.DebugLog.i("Home", "charts items: " + items.groupingBy { it::class.simpleName }.eachCount()) // DEBUGLOG-TEMP
         val songs = items.filterIsInstance<YouTubeItem.SongItem>().mapNotNull { it.toCard() }.distinctBy { it.key }.take(MAX_NEW)
         if (songs.isNotEmpty()) HomeRow("Angesagte Songs", songs)
         else {
@@ -418,7 +402,6 @@ class HomeViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        de.entenmusic.debuglog.DebugLog.i("Home", "trending failed: ${e.javaClass.simpleName} ${e.message}") // DEBUGLOG-TEMP
         null
     }
 

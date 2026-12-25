@@ -1,5 +1,5 @@
 # Build, checks and tests on every push to main and on pull requests.
-# Signed test APK (with the debug log) as pre-release "test-latest". Warnings and errors of the Kotlin compiler and of lint are
+# Signed test APK as pre-release "test-latest". Warnings and errors of the Kotlin compiler and of lint are
 # collected in the job summary, so a failed or noisy build can be read without opening the log.
 name: CI
 
@@ -125,6 +125,6 @@ jobs:
           gh release create test-latest EntenMusic-test.apk \
             --prerelease --target "$GITHUB_SHA" \
             --title "EntenMusic Testbuild (signiert)" \
-            --notes "Signierte APK von main, Stand $GITHUB_SHA. Zum Testen, mit Debug-Log, aktualisiert die installierte App ohne Neuinstallation."
+            --notes "Signierte APK von main, Stand $GITHUB_SHA. Zum Testen, aktualisiert die installierte App ohne Neuinstallation."
           # A release left as a draft has no fixed link, so it is published on purpose
           gh release edit test-latest --draft=false --prerelease

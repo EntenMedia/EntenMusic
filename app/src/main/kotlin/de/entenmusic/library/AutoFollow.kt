@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.knighthat.kreate3.provider.youtube.YouTubeProvider
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 
 /**
  * Keeps the player from running dry: when a YouTube song plays and no song follows it in the
@@ -72,7 +71,6 @@ class AutoFollow(
                             .filter { it.song.id != mediaId && it.song.id !in disliked }
                             .take(MAX_ADDED)
                         songs.forEach { runCatching { store.store(it) } }
-                        DebugLog.i("AutoFollow", "$mediaId: ${songs.size} songs queued") // DEBUGLOG-TEMP
                         songs.forEach {
                             player.addToQueue(
                                 PlayableSong(

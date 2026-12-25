@@ -17,7 +17,6 @@
  */
 package de.entenmusic.playback
 
-import de.entenmusic.debuglog.DebugPlayerListener // DEBUGLOG-TEMP
 import de.entenmusic.alarm.AlarmSettings
 import de.entenmusic.audio.SongFade
 import kotlinx.coroutines.flow.drop
@@ -70,7 +69,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import android.widget.Toast
 import co.touchlab.kermit.Logger
 import de.entenmusic.radio.RadioIds
@@ -240,7 +238,6 @@ class PlaybackService : MediaLibraryService() {
         exo = player
         player.addListener(ErrorHandler(player))
         player.addListener(TrackEndSleepWatcher())
-        player.addListener(DebugPlayerListener()) // DEBUGLOG-TEMP
         player.addListener(PlayCounter())
         player.addListener(RepeatWatcher())
         player.addListener(SoundWatcher())
@@ -298,10 +295,6 @@ class PlaybackService : MediaLibraryService() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
                 val fresh = addedDevices.filter { known.add(it.id) && it.isSink && it.isHeadset() }
                 if (fresh.isEmpty()) return
-                DebugLog.i( // DEBUGLOG-TEMP
-                    "AudioRoute", // DEBUGLOG-TEMP
-                    "headset added: " + fresh.joinToString { "type=${it.type} ${it.productName} channels=${it.channelCounts.toList()}" }, // DEBUGLOG-TEMP
-                ) // DEBUGLOG-TEMP
                 rebuildAudioOutput()
             }
 
@@ -1110,7 +1103,6 @@ class PlaybackService : MediaLibraryService() {
             // Not every app on the device may read the library. An unknown one, such as the app of a
             // smartwatch, may only do what a media button does anyway: play, pause and skip
             val trusted = TrustedControllers.allows(controller.packageName, controller.isTrusted, packageName)
-            DebugLog.i("Session", "controller ${controller.packageName} trusted=$trusted") // DEBUGLOG-TEMP
             if (!trusted) {
                 return MediaSession.ConnectionResult.accept(
                     androidx.media3.session.SessionCommands.EMPTY,

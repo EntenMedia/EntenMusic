@@ -18,7 +18,6 @@
 
 package de.entenmusic.scrobble
 
-import de.entenmusic.debuglog.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -195,12 +194,10 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
                     // "A, B" from YouTube is no artist of its own, the first one is asked then
                     ?: artist.split(",", " & ").first().trim().takeIf { it != artist }?.let { musicBrainzArtist(it)?.first }
                 if (mbid == null) {
-                    DebugLog.w("Recap", "hits: no id for '$artist'") // DEBUGLOG-TEMP
                     continue
                 }
                 val recordings = getElement("popularity/top-recordings-for-artist/$mbid", null) as? JsonArray
                 if (recordings == null) {
-                    DebugLog.w("Recap", "hits: no recordings for '$artist' ($mbid)") // DEBUGLOG-TEMP
                     continue
                 }
                 val hits = recordings.mapNotNull { r ->
@@ -212,10 +209,8 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.e("Recap", "hits failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
             }
         }
-        DebugLog.i("Recap", "hits: ${result.size} of ${top.size} artists") // DEBUGLOG-TEMP
         return result
     }
 
@@ -248,7 +243,6 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
             val listens = o["listen_count"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
             genre to listens
         }
-        DebugLog.i("Recap", "genres: ${rows.size} from ListenBrainz, ${artists.size} local artists") // DEBUGLOG-TEMP
         return genresOf(rows, count)
             .ifEmpty { genresFromArtists(artists, count) }
             // A short span may hold only artists without tags, then the all-time favorites stand in
@@ -274,7 +268,6 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
             val total = tags.sumOf { it.second }.coerceAtLeast(1)
             tags.take(TAGS_PER_ARTIST).forEach { (tag, votes) -> rows += tag to (listens * votes / total).coerceAtLeast(1) }
         }
-        DebugLog.i("Recap", "genres from artists: ${rows.size} tags of ${artists.size} artists") // DEBUGLOG-TEMP
         return genresOf(rows, count)
     }
 
@@ -333,7 +326,6 @@ class ListenBrainzStats(private val client: OkHttpClient, private val json: Json
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            DebugLog.e("Recap", "genres failed: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
             emptyList()
         }
         return RecapExtras(similar, hits, eras, genres)

@@ -60,7 +60,6 @@ class SongListSaver(
             } catch (e: Exception) {
                 // One file that doesn't go in must not keep the others out
                 if (firstError == null) firstError = e.message ?: e.javaClass.simpleName
-                de.entenmusic.debuglog.DebugLog.w("Device", "adopt failed for ${file.title}: $e") // DEBUGLOG-TEMP
             }
         }
         return AdoptResult(stored, firstError)

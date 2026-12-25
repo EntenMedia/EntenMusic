@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import me.knighthat.kreate3.database.repository.HistoryRepository
 import me.knighthat.kreate3.database.repository.UserSongRepository
 import kotlin.time.Duration.Companion.milliseconds
@@ -96,7 +95,6 @@ class PlayRecorder(
                         openSong = current.songId
                         openWritten = current.millis
                         wrote(openId!!, current.songId, openBase + current.millis)
-                        DebugLog.i("History", "live ${current.songId} ${current.millis} ms") // DEBUGLOG-TEMP
                     } else if (current.millis - openWritten >= LIVE_UPDATE_MILLIS) {
                         history.updatePlay(openId!!, (openBase + current.millis).milliseconds)
                         openWritten = current.millis
@@ -140,12 +138,10 @@ class PlayRecorder(
                         userSongs.update(finished.songId) { it }
                         wrote(history.recordPlay(finished.songId, finished.millis.milliseconds), finished.songId, finished.millis)
                     }
-                    DebugLog.i("History", "recorded ${finished.songId} ${finished.millis} ms") // DEBUGLOG-TEMP
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Logger.w(e, "PlayRecorder") { "Play of ${finished.songId} not recorded" }
-                    DebugLog.e("History", "NOT recorded ${finished.songId}: ${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
                 }
             }
         }

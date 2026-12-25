@@ -677,17 +677,6 @@
     <string name="home_ente_loading">Der Entenassistent stellt deine Empfehlungen zusammen …</string>
     <string name="home_ente_empty_history">Sobald du Musik gehört hast, empfiehlt dir der Entenassistent hier Songs nach deinem Geschmack.</string>
     <string name="home_ente_none">Der Entenassistent hat gerade keine Songs gefunden, zum Beispiel weil YouTube Music nicht geantwortet hat.</string>
-    <!-- DEBUGLOG-TEMP -->
-    <string name="debuglog_download">Debug-Log herunterladen (temporär)</string>
-    <string name="debuglog_download_done">Debug-Log gespeichert.</string>
-    <string name="debuglog_download_failed">Das Debug-Log konnte nicht gespeichert werden.</string>
-    <string name="debuglog_title">Debug-Log (temporär)</string>
-    <string name="debuglog_hint">Das Log liegt nur auf diesem Gerät. „Teilen“ oder „Kopieren“ gibt die letzten ca. 100 KB weiter, damit die App damit verbessert werden kann. Cookies und Kennwörter werden nicht geschrieben.</string>
-    <string name="debuglog_refresh">Aktualisieren</string>
-    <string name="debuglog_share">Teilen</string>
-    <string name="debuglog_copy">Kopieren</string>
-    <string name="debuglog_clear">Löschen</string>
-    <string name="debuglog_empty">Noch nichts geloggt.</string>
     <string name="home_kept_best_of">Best of</string>
     <string name="home_kept_own">Mein Rückblick</string>
     <string name="home_kept_alternatives">Alternativen</string>

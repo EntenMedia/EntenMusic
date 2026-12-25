@@ -23,8 +23,6 @@ import de.entenmusic.playback.PictureInPicture
 import de.entenmusic.playback.PipPlayer
 import de.entenmusic.library.RemoteKind
 import de.entenmusic.library.YouTubePlaylistsScreen
-import de.entenmusic.debuglog.DebugLogScreen // DEBUGLOG-TEMP
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import android.Manifest
 import android.os.Build
 import android.app.SearchManager
@@ -301,7 +299,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                LaunchedEffect(screen) { DebugLog.i("Screen", screen.name) } // DEBUGLOG-TEMP
                 // Starting a song shows the player with its cover, as the user asked for
                 LaunchedEffect(Unit) {
                     player.playStarted.collect {
@@ -372,7 +369,6 @@ class MainActivity : ComponentActivity() {
                     Screen.ENTE -> EnteScreen(onBack = back)
                     Screen.CLOUDAI -> CloudAiScreen(onBack = back)
                     Screen.HOMEORDER -> HomeOrderScreen(onBack = back)
-                    Screen.DEBUGLOG -> DebugLogScreen(onBack = back) // DEBUGLOG-TEMP
 
                     Screen.SETTINGS -> SettingsScreen(
                         onBack = back,
@@ -385,7 +381,6 @@ class MainActivity : ComponentActivity() {
                         onOpenSmartHome = { stack.push(Screen.SMARTHOME) },
                         onOpenSubsonic = { stack.push(Screen.SUBSONIC) },
                         onOpenUpdate = { stack.push(Screen.UPDATE) },
-                        onOpenDebugLog = { stack.push(Screen.DEBUGLOG) }, // DEBUGLOG-TEMP
                     )
 
                     Screen.LB_ASSISTANT -> de.entenmusic.account.ListenBrainzAssistantScreen(onBack = back)

@@ -272,15 +272,9 @@ Nicht gemacht, weil es Messungen auf einem Gerät braucht: Baseline-Profil für 
 Aufteilung des APK nach Prozessor-Architektur (würde mehrere APKs erzeugen und den Updater und die
 CI-Veröffentlichung ändern).
 
-## Temporäres Debug-Log
+## Debug-Log
 
-Zum Auswerten auf dem Testgerät schreibt die App ein Log in ihren eigenen Speicher: Start und
-Geräteangaben, Bildschirmwechsel, Player-Zustand mit Position und Länge, Audioformat, Player-Fehler
-mit Ursachenkette, gewählter Stream (Client, Format, Dauer der Auswahl), Anmeldeschritte (nur
-Cookie-Namen), Radio- und Genre-Abfragen, Downloads, ähnliche Songs, langsame Frames und Abstürze.
-Einsicht, Teilen und Löschen unter Einstellungen → „Debug-Log (temporär)“. Es muss vor dem Release
-entfernt werden, die Anleitung steht in `docs/DEBUGLOG_ENTFERNEN.md`; ein Release-Build bricht ab,
-solange das Log im Quelltext steht.
+Am 25.12.2026 vollständig entfernt. Ältere Einträge unten, die es erwähnen, sind Verlauf.
 
 ## Offene Annahmen
 
@@ -300,7 +294,7 @@ Genre-Kacheln mit vollen Reihen, Best-of-Listen, YouTube-Listen öffnen zuerst d
 Grenzen: Export schreibt die Datei, wie YouTube sie lieferte (Container nicht gespeichert, daher ohne Endung). Sortierung nach Titel/Interpret ist eine Ansicht,
 keine dauerhafte Änderung. Radio-Logos, Song-Radio und Best-of hängen an echten Servern und sind dort ungeprüft.
 Offen: Überblendung, Updater (braucht öffentliche Releases), Smart-Home, Lyrics-Dienste, Baseline-Profil, ABI-Split,
-Abhängigkeits-Updates und Signierung (vom Nutzer verschoben). Vor jedem Release: Debug-Log entfernen (docs/DEBUGLOG_ENTFERNEN.md).
+Abhängigkeits-Updates und Signierung (vom Nutzer verschoben).
 
 ## Stand 6. Dezember 2026, Abend (Test-APK, nicht auf dem Gerät geprüft)
 

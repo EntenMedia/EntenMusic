@@ -19,7 +19,6 @@ package de.entenmusic.scrobble
 
 import android.content.Context
 import androidx.core.content.edit
-import de.entenmusic.debuglog.DebugLog // DEBUGLOG-TEMP
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +141,6 @@ class ListenBrainzScrobbler(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.w("Scrobble", "${e.javaClass.simpleName}: ${e.message}") // DEBUGLOG-TEMP
                 lastResult("Fehler beim Senden: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
             }
         }
@@ -199,12 +197,10 @@ class ListenBrainzScrobbler(
                         // The token is wrong or the listens are refused: sending them again would not help
                         response.code in 400..499 && response.code != 429 -> {
                             val detail = response.body.string().orEmpty().take(200)
-                            DebugLog.w("Scrobble", "refused ${response.code} $detail") // DEBUGLOG-TEMP
                             lastResult("Zuletzt abgelehnt: ${response.code} $detail")
                             save(emptyList())
                         }
                         else -> {
-                            DebugLog.w("Scrobble", "will retry, ${response.code}") // DEBUGLOG-TEMP
                             lastResult("Zuletzt: Server meldet ${response.code}, es wird erneut versucht.")
                         }
                     }
@@ -212,7 +208,6 @@ class ListenBrainzScrobbler(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DebugLog.w("Scrobble", "waiting: ${e.javaClass.simpleName}") // DEBUGLOG-TEMP
                 lastResult("Zuletzt nicht erreichbar: ${e.message ?: e.javaClass.simpleName}")
             }
         }
