@@ -1,5 +1,7 @@
 # Changelog
 
+## Version 1.0 (in Vorbereitung)
+
 ## 25.12.2026
 - Ente: veraltete Hinweise auf ein Sprachmodell auf dem Gerät entfernt
 - Einstellungen, "Daten und Sicherung": eigene Karte "Profil" zum Ändern deines Namens

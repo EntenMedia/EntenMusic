@@ -1,10 +1,10 @@
 # EntenMusic
 
-Android-Musik-App mit YouTube- und YouTube-Music-Anbindung auf Basis des Kreate-Moduls.
-Geplant für Smartphone, Tablet, Android TV, Google TV und Android Auto.
+Android-Musik-App mit YouTube- und YouTube-Music-Anbindung auf Basis der Kreate-Module.
 
-**Stand: Gerüst, Kreate-Module, AI-Ente-Regelmotor (Stufe 1) und YouTube-Anmeldung bauen und
-testen in GitHub Actions grün, aber nichts davon lief bisher auf einem Gerät.** Siehe `docs/FEATURE_STATUS.md` für den ehrlichen Stand jeder Funktion.
+Die APK gibt es unter [Releases](https://github.com/EntenMedia/EntenMusic/releases). Was die App kann,
+steht in `docs/RELEASE_NOTES.md`. Entwickelt und auf einem Android-Tablet getestet; Android TV und
+Android Auto sind nicht auf Geräten getestet.
 
 ## Bauen
 
@@ -23,6 +23,6 @@ die vier Secrets stehen im Kopf der Datei.
 - `docs/ARCHITECTURE.md`: Module und Entscheidungen
 - `docs/KREATE_INTEGRATION.md`: was aus Kreate kam, was nicht, offene Punkte
 - `docs/FEATURE_STATUS.md`: Funktionsstand
-- `docs/AI_ARCHITECTURE.md`: KI (Gemini), Modelle, KI-Modus, Schlüssel
+- `docs/AI_ARCHITECTURE.md`: Ente mit Gemini: Modelle, Einstellungen, Schlüssel
 - `CHANGELOG.md`: Änderungen
 - `NOTICE.md`: Herkunft und Lizenz (GPL-3.0-or-later)

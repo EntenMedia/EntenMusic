@@ -1,4 +1,4 @@
-# Signed release APK. Runs for tags like v0.1.0 and by hand. The keystore and its passwords come
+# Signed release APK. Runs for tags like v1.0 and by hand. The keystore and its passwords come
 # from GitHub Secrets and exist only on the runner for the duration of the job.
 #
 # Secrets (Settings > Secrets and variables > Actions):
@@ -81,4 +81,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "EntenMusic $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "EntenMusic ${GITHUB_REF_NAME#v}" --notes-file docs/RELEASE_NOTES.md
