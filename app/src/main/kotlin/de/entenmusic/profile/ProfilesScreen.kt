@@ -141,6 +141,30 @@ fun ProfilesBody(viewModel: ProfilesViewModel = koinViewModel()) {
     }
 }
 
+/** The name of the person using the app, the name of the profile in use, changed in place. */
+@Composable
+fun OwnNameBody(viewModel: ProfilesViewModel = koinViewModel()) {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    val active = profiles.firstOrNull { it.active } ?: return
+    var name by rememberSaveable(active.id, active.name) { mutableStateOf(active.name) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(R.string.profile_own_name)) },
+        )
+        Button(
+            enabled = name.isNotBlank() && name.trim() != active.name,
+            onClick = { viewModel.rename(active, name) },
+        ) { Text(stringResource(R.string.profile_own_save)) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
 @Composable
 private fun NameDialog(title: String, initial: String, onCancel: () -> Unit, onDone: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }

@@ -341,6 +341,9 @@
     <string name="backup_too_large">Die Datei ist größer als 256 MB und wird nicht gelesen.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
     <string name="profiles_title">Profile und Theme</string>
+    <string name="profile_own_title">Profil</string>
+    <string name="profile_own_name">Dein Name</string>
+    <string name="profile_own_save">Namen speichern</string>
     <string name="profiles_help">Jedes Profil hat seine eigene Bibliothek, Playlists, Verlauf, Einstellungen und Ente-Einstellung. Beim Wechseln siehst du die Daten des anderen Profils.</string>
     <string name="profiles_list">Profile</string>
     <string name="profiles_create">Neues Profil</string>
@@ -964,7 +967,7 @@
     <string name="settings_sum_playback">Überblenden, Songtexte</string>
     <string name="settings_sum_look">Design, Player, Startseite</string>
     <string name="settings_sum_storage">Downloads, Cache</string>
-    <string name="settings_sum_data">Profile, automatisches Backup</string>
+    <string name="settings_sum_data">Dein Name, Profile, automatisches Backup</string>
     <string name="settings_sum_help">Anleitungen, Über EntenMusic</string>
     <string name="settings_youtube_on">YouTube angemeldet</string>
     <string name="settings_youtube_off">YouTube nicht angemeldet</string>

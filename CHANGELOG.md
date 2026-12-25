@@ -1,6 +1,8 @@
 # Changelog
 
 ## 25.12.2026
+- Einstellungen, "Daten und Sicherung": eigene Karte "Profil" zum Ändern deines Namens
+- Fix: Nach Unterseiten (z. B. Backup) öffnet sich in den Einstellungen wieder derselbe Bereich
 - Info: neuer Punkt Spotify (Playlists als CSV exportieren) mit Links zu Exportify, Chosic und TuneMyMusic.
 - Debug-Log vollstaendig entfernt.
 - Akku: Die Lautstaerke fuer die Wellenform wird nur noch gemessen, wenn der Fortschritt als Balken oder Welle angezeigt wird.
