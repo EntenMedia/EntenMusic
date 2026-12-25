@@ -119,7 +119,7 @@
     <string name="cloudai_explain">Ente ist ein KI-Assistent und arbeitet online mit Googles Gemini. Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel (kostenlos erzeugbar in Google AI Studio, ob und wie viel gratis möglich ist, bestimmt Google). Es verbraucht Datenvolumen. Standardmäßig ist Ente online aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.</string>
     <string name="cloudai_enabled">Ente online verwenden</string>
     <string name="cloudai_wifi_only">Nur im WLAN, nicht im Mobilfunk</string>
-    <string name="cloudai_key">Gemini-API-Schlüssel (GEMINI_API_KEY)</string>
+    <string name="cloudai_key">Gemini-API-Schlüssel</string>
     <string name="cloudai_mode_title">Modus</string>
     <string name="cloudai_key_hint">Den Schlüssel erzeugst du kostenlos in Google AI Studio (aistudio.google.com).</string>
     <string name="cloudai_test">Verbindung testen</string>
@@ -260,7 +260,7 @@
     <string name="import_manual_close">Schließen</string>
     <string name="ente_title">Ente</string>
     <string name="ente_avatar_description">Die Ente: gelbe Quietscheente mit Brille, Kopfhörern und Fliege</string>
-    <string name="ente_stage_note">Stufe 1: Die Ente arbeitet nach festen Regeln auf deinem eigenen Hörverlauf. Ein Sprachmodell ist noch nicht dabei.</string>
+    <string name="ente_stage_note">Ente schlägt dir Songs aus deinem eigenen Hörverlauf vor.</string>
     <string name="ente_level_title">Ähnlichkeit der Empfehlungen</string>
     <string name="ente_level_very_similar">Sehr ähnlich</string>
     <string name="ente_level_same_artist">Gleicher Künstler</string>
@@ -392,7 +392,7 @@
     <string name="alarm_refused">Android erlaubt der App keine genauen Alarme, der Wecker ist nicht gesetzt. Erlaube sie in den Systemeinstellungen unter Apps, EntenMusic, Wecker und Erinnerungen.</string>
     <string name="alarm_limits">Die Musik kommt über den Medienkanal: ist die Medienlautstärke aus oder das Handy lautlos, hörst du sie nicht. Ohne Internet oder bei einer Playlist, die nicht abspielt, wechselt die App auf den Wecker-Ton. Ein ausgeschaltetes Handy weckt nicht.</string>
     <string name="ente_ask_title">Frag die Ente</string>
-    <string name="ente_ask_note">Dieses Handy hat ein eigenes Sprachmodell. Es läuft auf dem Gerät und versteht deinen Wunsch in eigenen Worten. Welche Songs herauskommen, entscheiden weiter die Regeln der Ente, die Antwort formuliert das Modell.</string>
+    <string name="ente_ask_note">Schreib in eigenen Worten, was du hören möchtest. Ente sucht dazu passende Songs und antwortet dir.</string>
     <string name="ente_ask_hint">Was möchtest du hören?</string>
     <string name="ente_ask_button">Fragen</string>
     <string name="ente_model_setup">Zum Fragen schaltest du unter Einstellungen › Konten und Dienste › Ente die Online-Antworten ein und trägst deinen Schlüssel ein.</string>

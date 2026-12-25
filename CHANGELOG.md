@@ -1,6 +1,7 @@
 # Changelog
 
 ## 25.12.2026
+- Ente: veraltete Hinweise auf ein Sprachmodell auf dem Gerät entfernt
 - Einstellungen, "Daten und Sicherung": eigene Karte "Profil" zum Ändern deines Namens
 - Fix: Nach Unterseiten (z. B. Backup) öffnet sich in den Einstellungen wieder derselbe Bereich
 - Info: neuer Punkt Spotify (Playlists als CSV exportieren) mit Links zu Exportify, Chosic und TuneMyMusic.
