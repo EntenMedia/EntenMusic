@@ -6,8 +6,8 @@
     <string name="info_label_how">So bekommst du ihn</string>
     <string name="info_label_cost">Kosten</string>
 
-    <string name="info_gemini_title">Schlüssel für Ente (Google Gemini)</string>
-    <string name="info_gemini_why">Ente ist der KI-Assistent der App. Sie arbeitet mit Googles Gemini und braucht dafür deinen eigenen API-Schlüssel. Er schaltet frei: Playlists und Empfehlungen aus deinem Hörverhalten, Fragen an Ente und Extras im Rückblick. Ohne Schlüssel läuft die App normal weiter, nur Ente schweigt.</string>
+    <string name="info_gemini_title">EntenMedia-KI-Schlüssel (Google Gemini)</string>
+    <string name="info_gemini_why">EntenMedia ist der KI-Assistent der App. Für seine Online-Antworten verwendet er Google Gemini und benötigt dafür deinen eigenen API-Schlüssel. Er ermöglicht Playlists und Empfehlungen aus deinem Hörverhalten, Fragen an EntenMedia und zusätzliche Auswertungen im Rückblick. Ohne Schlüssel läuft die App normal weiter, nur die Online-Funktionen des Assistenten sind nicht verfügbar.</string>
     <string name="info_gemini_how">1. Unten auf \"Google AI Studio öffnen\" tippen.\n2. Mit deinem Google-Konto anmelden und die Nutzungsbedingungen bestätigen.\n3. \"API-Schlüssel erstellen\" wählen (ein Projekt anlegen oder ein vorhandenes nehmen).\n4. Den langen Schlüssel kopieren.\n5. In EntenMusic: Einstellungen, Konten und Dienste, Ente, Schlüssel einfügen und speichern.</string>
     <string name="info_gemini_cost">Google bietet für Gemini einen kostenlosen Tarif an, ohne Kreditkarte. Er hat Grenzen pro Minute und pro Tag; wird eine erreicht, antwortet Ente erst später wieder. Kosten entstehen nur, wenn du bei Google selbst einen bezahlten Tarif einschaltest. Google kann die Grenzen ändern. Im kostenlosen Tarif darf Google die Eingaben laut seinen Bedingungen zur Verbesserung seiner Produkte nutzen; Ente sendet nur, was sie für ihre Antwort braucht.</string>
     <string name="info_gemini_link">Google AI Studio öffnen</string>
