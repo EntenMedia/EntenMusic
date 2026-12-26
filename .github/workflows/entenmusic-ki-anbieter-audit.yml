@@ -1,0 +1,92 @@
+
+name: EntenMusic KI-Anbieter Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Read-only branding audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify repository and branch
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REPOSITORY" != "EntenMedia/EntenMusic" ]]; then
+            echo "ABBRUCH: Falsches Repository."
+            exit 1
+          fi
+
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "ABBRUCH: Der Audit darf nur von main gestartet werden."
+            exit 1
+          fi
+
+      - name: Checkout repository (read only)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Search AI provider names
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PATTERN='Google[[:space:]]+AI[[:space:]]+Studio|Anthropic|ChatGPT|OpenAI|Claude|Gemini|Copilot|Google[[:space:]]+AI'
+
+          set +e
+          git grep -n -I -i -E "$PATTERN" -- . > audit-results.txt
+          RESULT=$?
+          set -e
+
+          if [[ "$RESULT" -gt 1 ]]; then
+            echo "ABBRUCH: Die Suche ist fehlgeschlagen."
+            exit "$RESULT"
+          fi
+
+          {
+            echo "# EntenMusic – KI-Anbieter-Audit"
+            echo ""
+            echo "Modus: **Nur Lesen. Keine Änderungen.**"
+            echo ""
+            echo "Untersuchte Begriffe:"
+            echo "- Google AI Studio"
+            echo "- Anthropic"
+            echo "- ChatGPT"
+            echo "- OpenAI"
+            echo "- Claude"
+            echo "- Gemini"
+            echo "- Copilot"
+            echo "- Google AI"
+            echo ""
+            if [[ "$RESULT" -eq 0 ]]; then
+              echo "## Gefundene Treffer"
+              echo ""
+              echo '```text'
+              cat audit-results.txt
+              echo '```'
+            else
+              echo "## Ergebnis"
+              echo "Keine Treffer gefunden."
+            fi
+            echo ""
+            echo "## Sicherheit"
+            echo "Es wurden keine Repository-Dateien verändert."
+            echo "Es wurden keine Dateien ersetzt oder gelöscht."
+            echo "Es wurden keine Commits oder Branches erstellt."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$RESULT" -eq 0 ]]; then
+            echo "Audit abgeschlossen. Treffer stehen im Workflow-Bericht."
+            cat audit-results.txt
+          else
+            echo "Audit abgeschlossen. Keine Treffer."
+          fi
