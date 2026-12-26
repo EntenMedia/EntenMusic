@@ -6,11 +6,11 @@
     <string name="info_label_how">So bekommst du ihn</string>
     <string name="info_label_cost">Kosten</string>
 
-    <string name="info_gemini_title">Schlüssel für Ente (Google Gemini)</string>
-    <string name="info_gemini_why">Ente ist der KI-Assistent der App. Sie arbeitet mit Googles Gemini und braucht dafür deinen eigenen API-Schlüssel. Er schaltet frei: Playlists und Empfehlungen aus deinem Hörverhalten, Fragen an Ente und Extras im Rückblick. Ohne Schlüssel läuft die App normal weiter, nur Ente schweigt.</string>
+    <string name="info_gemini_title">EntenMedia-KI-Schlüssel (Google Gemini)</string>
+    <string name="info_gemini_why">Ente ist der KI-Assistent von EntenMedia. Der Online-Dienst basiert technisch auf Google Gemini und benötigt dafür deinen eigenen API-Schlüssel. Er schaltet frei: Playlists und Empfehlungen aus deinem Hörverhalten, Fragen an Ente und Extras im Rückblick. Ohne Schlüssel läuft die App normal weiter, nur Ente schweigt.</string>
     <string name="info_gemini_how">1. Unten auf \"Google AI Studio öffnen\" tippen.\n2. Mit deinem Google-Konto anmelden und die Nutzungsbedingungen bestätigen.\n3. \"API-Schlüssel erstellen\" wählen (ein Projekt anlegen oder ein vorhandenes nehmen).\n4. Den langen Schlüssel kopieren.\n5. In EntenMusic: Einstellungen, Konten und Dienste, Ente, Schlüssel einfügen und speichern.</string>
     <string name="info_gemini_cost">Google bietet für Gemini einen kostenlosen Tarif an, ohne Kreditkarte. Er hat Grenzen pro Minute und pro Tag; wird eine erreicht, antwortet Ente erst später wieder. Kosten entstehen nur, wenn du bei Google selbst einen bezahlten Tarif einschaltest. Google kann die Grenzen ändern. Im kostenlosen Tarif darf Google die Eingaben laut seinen Bedingungen zur Verbesserung seiner Produkte nutzen; Ente sendet nur, was sie für ihre Antwort braucht.</string>
-    <string name="info_gemini_link">Google AI Studio öffnen</string>
+    <string name="info_gemini_link">Google AI Studio für EntenMedia-KI-Schlüssel öffnen</string>
 
     <string name="info_lb_title">ListenBrainz-Token (Scrobbeln und Rückblick)</string>
     <string name="info_lb_why">ListenBrainz ist ein freier Dienst, der festhält, was du hörst. MusicBrainz ist die offene Musik-Datenbank derselben gemeinnützigen Stiftung (MetaBrainz): Sie kennt Künstler, Alben und Songs. Ein MusicBrainz-Konto dient als gemeinsame Anmeldung für beide Dienste, deshalb brauchst du es auch für ListenBrainz. Der Token schaltet frei: Hörverlauf dorthin senden (Scrobbeln), im Rückblick die Hits und Genres deiner Künstler und deine Statistik auf listenbrainz.org. Ohne Token zählt die App deinen Verlauf weiter lokal.</string>

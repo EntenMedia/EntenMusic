@@ -116,10 +116,10 @@
     <string name="settings_section_data">Daten</string>
     <string name="settings_section_connected">Ente und Smart Home</string>
     <string name="cloudai_title">Ente online</string>
-    <string name="cloudai_explain">Ente ist ein KI-Assistent und arbeitet online mit Googles Gemini. Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel (kostenlos erzeugbar in Google AI Studio, ob und wie viel gratis möglich ist, bestimmt Google). Es verbraucht Datenvolumen. Standardmäßig ist Ente online aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.</string>
+    <string name="cloudai_explain">Ente ist der KI-Assistent von EntenMedia und arbeitet online mit dem EntenMedia-KI-Dienst (technisch Google Gemini). Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel aus Google AI Studio. Ob und wie viel gratis möglich ist, bestimmt Google. Es verbraucht Datenvolumen. Standardmäßig ist Ente online aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.</string>
     <string name="cloudai_enabled">Ente online verwenden</string>
     <string name="cloudai_wifi_only">Nur im WLAN, nicht im Mobilfunk</string>
-    <string name="cloudai_key">Gemini-API-Schlüssel</string>
+    <string name="cloudai_key">EntenMedia-KI-Schlüssel (Gemini-API)</string>
     <string name="cloudai_mode_title">Modus</string>
     <string name="cloudai_key_hint">Den Schlüssel erzeugst du kostenlos in Google AI Studio (aistudio.google.com).</string>
     <string name="cloudai_test">Verbindung testen</string>
