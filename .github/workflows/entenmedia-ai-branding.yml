@@ -1,0 +1,106 @@
+
+name: EntenMedia AI Branding
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: entenmedia-ai-branding-main
+  cancel-in-progress: false
+
+jobs:
+  update-visible-ai-branding:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Update visible AI branding only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          changes = {
+              Path("app/src/main/res/values/strings.xml"): {
+                  "Ente ist ein KI-Assistent und arbeitet online mit Googles Gemini. Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel (kostenlos erzeugbar in Google AI Studio, ob und wie viel gratis möglich ist, bestimmt Google). Es verbraucht Datenvolumen. Standardmäßig ist Ente online aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.": "Ente ist der KI-Assistent von EntenMedia und arbeitet online mit dem EntenMedia-KI-Dienst (technisch Google Gemini). Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel aus Google AI Studio. Ob und wie viel gratis möglich ist, bestimmt Google. Es verbraucht Datenvolumen. Standardmäßig ist Ente online aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.",
+                  '<string name="cloudai_key">Gemini-API-Schlüssel</string>': '<string name="cloudai_key">EntenMedia-KI-Schlüssel (Gemini-API)</string>',
+              },
+              Path("app/src/main/res/values/strings_info.xml"): {
+                  '<string name="info_gemini_title">Schlüssel für Ente (Google Gemini)</string>': '<string name="info_gemini_title">EntenMedia-KI-Schlüssel (Google Gemini)</string>',
+                  "Ente ist der KI-Assistent der App. Sie arbeitet mit Googles Gemini und braucht dafür deinen eigenen API-Schlüssel.": "Ente ist der KI-Assistent von EntenMedia. Der Online-Dienst basiert technisch auf Google Gemini und benötigt dafür deinen eigenen API-Schlüssel.",
+                  '<string name="info_gemini_link">Google AI Studio öffnen</string>': '<string name="info_gemini_link">Google AI Studio für EntenMedia-KI-Schlüssel öffnen</string>',
+              },
+          }
+
+          pending = {}
+          for path, replacements in changes.items():
+              if not path.is_file():
+                  raise SystemExit(f"Abbruch: Datei fehlt: {path}")
+              original = path.read_text(encoding="utf-8")
+              updated = original
+              for old, new in replacements.items():
+                  old_count = updated.count(old)
+                  new_count = updated.count(new)
+                  if old_count == 1 and new_count == 0:
+                      updated = updated.replace(old, new)
+                  elif old_count == 0 and new_count == 1:
+                      pass
+                  else:
+                      raise SystemExit(
+                          f"Abbruch: {path}: erwartete genau eine alte oder neue Fundstelle; "
+                          f"alt={old_count}, neu={new_count}."
+                      )
+              pending[path] = updated
+
+          for path, updated in pending.items():
+              path.write_text(updated, encoding="utf-8")
+          print("Sichtbare KI-Bezeichnungen geprüft und aktualisiert.")
+          PY
+
+      - name: Validate XML and restrict changed files
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for name in (
+              "app/src/main/res/values/strings.xml",
+              "app/src/main/res/values/strings_info.xml",
+          ):
+              ET.parse(Path(name))
+          PY
+          git diff --check
+          python3 - <<'PY'
+          import subprocess
+          allowed = {
+              "app/src/main/res/values/strings.xml",
+              "app/src/main/res/values/strings_info.xml",
+          }
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only"], text=True
+          ).splitlines())
+          unexpected = changed - allowed
+          if unexpected:
+              raise SystemExit("Abbruch: Unerwartete Dateien geändert: " + ", ".join(sorted(unexpected)))
+          print("Änderungsumfang geprüft:", ", ".join(sorted(changed)) if changed else "keine Änderungen")
+          PY
+
+      - name: Commit directly to main
+        shell: bash
+        run: |
+          if git diff --quiet; then
+            echo "Keine Änderung erforderlich; main ist bereits aktuell."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- app/src/main/res/values/strings.xml app/src/main/res/values/strings_info.xml
+          git commit -m "Brand visible AI assistant as EntenMedia"
+          git push origin HEAD:main
