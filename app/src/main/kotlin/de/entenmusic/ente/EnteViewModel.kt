@@ -280,6 +280,7 @@ class EnteViewModel(
     fun recommendAgain() {
         // The same history gives the same ranking, so what was shown is left out to get other songs
         shown += _state.value.recommendations.map { it.id }
+        _state.value.homeMix?.let { mix -> shown += mix.tracks.map { it.id } }
         viewModelScope.launch { recommend() }
     }
 
@@ -405,8 +406,13 @@ class EnteViewModel(
                 }
             }
             // The home screen's mix: mostly new songs by what is played, see HomeMix
-            val mix = withContext(Dispatchers.Default) {
-                HomeMix(candidates).build(history, now(), rejectedIds = rejected.toSet())
+            var mix = withContext(Dispatchers.Default) {
+                HomeMix(candidates).build(history, now(), rejectedIds = rejected + shown)
+            }
+            if (shown.isNotEmpty() && mix.tracks.size < HomeMix.DEFAULT_COUNT / 2) {
+                mix = withContext(Dispatchers.Default) {
+                    HomeMix(candidates).build(history, now(), rejectedIds = rejected.toSet())
+                }
             }
             val bestOf = withContext(Dispatchers.Default) { bestOfLists(history) }
             _state.value = _state.value.copy(

@@ -1,6 +1,10 @@
 # Changelog
 
-## Version 1.0 (in Vorbereitung)
+## Version 1.0.1
+- Fix: Neu berechnete Empfehlungen erscheinen auch auf der Hauptseite
+- Fix: Überblendung bleibt gleich laut; der alte Song läuft weiter, während der nächste lädt, mit Verstärker und Equalizer
+
+## Version 1.0
 
 ## 25.12.2026
 - Ente: veraltete Hinweise auf ein Sprachmodell auf dem Gerät entfernt

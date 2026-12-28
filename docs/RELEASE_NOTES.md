@@ -1,4 +1,8 @@
-Die erste öffentliche Version von EntenMusic für Android.
+**Neu in 1.0.1**
+- Neu berechnete Empfehlungen erscheinen auch auf der Hauptseite
+- Überblendung bleibt gleich laut
+
+EntenMusic für Android.
 
 **Das kann die App**
 - Musik über YouTube und YouTube Music, mit Anmeldung
