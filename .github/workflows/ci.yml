@@ -19,7 +19,7 @@ permissions:
 # One build per ref at a time, a running build is never cancelled by a newer push
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
