@@ -985,4 +985,8 @@
     <string name="settings_chip_connected">Verbunden</string>
     <string name="settings_chip_key_missing">Schlüssel fehlt</string>
     <string name="settings_chip_none">Nicht eingerichtet</string>
+    <string name="playlist_yt_save">Playlist auf YouTube Music speichern</string>
+    <string name="playlist_yt_update">Auf YouTube Music aktualisieren</string>
+    <string name="playlist_yt_saving">Speichere auf YouTube Music …</string>
+    <string name="playlist_yt_dialog_hint">Sichtbarkeit wählen, falls „%1$s“ neu angelegt wird. Existiert eine Playlist mit demselben Namen auf YouTube Music bereits, wird nur diese aktualisiert.</string>
 </resources>

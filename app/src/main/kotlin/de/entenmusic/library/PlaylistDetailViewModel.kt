@@ -39,6 +39,12 @@ import me.knighthat.kreate3.database.model.Song
 import me.knighthat.kreate3.database.model.UserPlaylist
 import me.knighthat.kreate3.database.repository.PlaylistRepository
 import me.knighthat.kreate3.database.repository.SongRepository
+import me.knighthat.kreate3.model.Origin
+import me.knighthat.kreate3.provider.youtube.PlaylistPrivacy
+import me.knighthat.kreate3.provider.youtube.YouTubeException
+import me.knighthat.kreate3.provider.youtube.YouTubePlaylistEntry
+import me.knighthat.kreate3.provider.youtube.YouTubePlaylistPage
+import me.knighthat.kreate3.provider.youtube.YouTubeProvider
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
@@ -72,6 +78,7 @@ class PlaylistDetailViewModel(
     private val suggester: PlaylistSuggester,
     private val candidates: YouTubeCandidateSource,
     private val listening: ListeningSource,
+    private val youTube: YouTubeProvider,
 ) : ViewModel() {
 
     val playlist: StateFlow<UserPlaylist?> = playlists.find(playlistId)
@@ -91,6 +98,9 @@ class PlaylistDetailViewModel(
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _ytSaving = MutableStateFlow(false)
+    val ytSaving: StateFlow<Boolean> = _ytSaving.asStateFlow()
 
     private val rejected = HashSet<String>()
 
@@ -156,6 +166,210 @@ class PlaylistDetailViewModel(
 
     fun remove(songId: String) {
         viewModelScope.launch { guarded { playlists.removeSong(playlistId, songId) } }
+    }
+
+    /**
+     * Saves this playlist to the signed-in YouTube Music account, or updates the existing YouTube
+     * Music playlist instead of creating a duplicate (matched by saved [UserPlaylist.remoteId] or
+     * by playlist name).
+     */
+    fun saveToYouTube(privacy: PlaylistPrivacy = PlaylistPrivacy.PRIVATE, songIdsInOrder: List<String>? = null) {
+        if (_ytSaving.value) return
+        val current = playlist.value ?: return
+        val currentEntries = entries.value
+        val orderedEntries = if (songIdsInOrder == null) {
+            currentEntries
+        } else {
+            val byId = currentEntries.associateBy { it.song.id }
+            songIdsInOrder.mapNotNull { byId[it] }
+        }
+        val youtubeIds = orderedEntries
+            .filter { it.song.origin == Origin.YOUTUBE && it.song.id.isNotBlank() }
+            .map { it.song.id }
+            .distinct()
+        val skippedLocal = orderedEntries.count { it.song.origin != Origin.YOUTUBE }
+        val localName = current.name.trim().ifEmpty { "EntenMusic" }
+
+        if (youtubeIds.isEmpty()) {
+            _message.value = "Keine YouTube-Music-Songs in dieser Playlist zum Speichern."
+            return
+        }
+
+        _ytSaving.value = true
+        viewModelScope.launch {
+            try {
+                if (!youTube.isSignedIn()) {
+                    _message.value = "Bitte melde dich zuerst unter Einstellungen › Konten bei YouTube Music an."
+                    return@launch
+                }
+
+                val existing = findEditableRemotePlaylist(current.remoteId, localName)
+                if (existing != null) {
+                    val (remoteId, remotePage, remoteEntries) = existing
+                    val plan = planPlaylistSync(
+                        localSongIds = youtubeIds,
+                        remotePlaces = remoteEntries.map { RemotePlaylistPlace(it.song.id, it.setVideoId) },
+                    )
+                    val renamed = remotePage.playlist.name.trim() != localName
+                    if (renamed) {
+                        youTube.updatePlaylist(remoteId, name = localName)
+                    }
+                    var removed = 0
+                    if (plan.toRemove.isNotEmpty()) {
+                        for (chunk in plan.toRemove.chunked(REMOVE_BATCH)) {
+                            youTube.removeFromPlaylist(remoteId, chunk)
+                            removed += chunk.size
+                        }
+                    }
+                    var added = 0
+                    var failed = 0
+                    for (songId in plan.toAdd) {
+                        try {
+                            if (youTube.addToPlaylist(remoteId, songId)) added++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: YouTubeException) {
+                            if (e.signedOut) throw e
+                            failed++
+                        } catch (_: Exception) {
+                            failed++
+                        }
+                    }
+                    linkRemotePlaylist(current, remoteId)
+                    _message.value = formatUploadMessage(
+                        name = localName,
+                        created = false,
+                        added = added,
+                        removed = removed,
+                        renamed = renamed,
+                        skippedLocal = skippedLocal,
+                        failed = failed,
+                    )
+                } else {
+                    val firstBatch = youtubeIds.take(CREATE_BATCH)
+                    val createdId = youTube.createPlaylist(
+                        title = localName,
+                        description = "",
+                        privacy = privacy,
+                        songIds = firstBatch,
+                    ) ?: run {
+                        _message.value = "Bitte melde dich zuerst unter Einstellungen › Konten bei YouTube Music an."
+                        return@launch
+                    }
+                    var added = firstBatch.size
+                    var failed = 0
+                    for (songId in youtubeIds.drop(CREATE_BATCH)) {
+                        try {
+                            if (youTube.addToPlaylist(createdId, songId)) added++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: YouTubeException) {
+                            if (e.signedOut) throw e
+                            failed++
+                        } catch (_: Exception) {
+                            failed++
+                        }
+                    }
+                    linkRemotePlaylist(current, createdId)
+                    _message.value = formatUploadMessage(
+                        name = localName,
+                        created = true,
+                        added = added,
+                        removed = 0,
+                        renamed = false,
+                        skippedLocal = skippedLocal,
+                        failed = failed,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: YouTubeException) {
+                _message.value = if (e.signedOut) {
+                    "YouTube-Sitzung abgelaufen. Bitte melde dich erneut an."
+                } else {
+                    "Speichern auf YouTube Music fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
+                }
+            } catch (e: Exception) {
+                _message.value = "Speichern auf YouTube Music fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _ytSaving.value = false
+            }
+        }
+    }
+
+    private suspend fun findEditableRemotePlaylist(
+        linkedRemoteId: String?,
+        localName: String,
+    ): Triple<String, YouTubePlaylistPage, List<YouTubePlaylistEntry>>? {
+        if (!linkedRemoteId.isNullOrBlank()) {
+            val linked = loadRemotePlaylist(linkedRemoteId)
+            if (linked != null && linked.first.editable) {
+                return Triple(linkedRemoteId, linked.first, linked.second)
+            }
+        }
+        val library = youTube.libraryPlaylists().orEmpty()
+        val wanted = localName.trim()
+        val candidates = library.mapNotNull { pl ->
+            val id = pl.remoteId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            if (pl.name.trim().equals(wanted, ignoreCase = true)) id else null
+        }.distinct()
+        for (candidateId in candidates) {
+            if (candidateId == linkedRemoteId) continue
+            val loaded = loadRemotePlaylist(candidateId)
+            if (loaded != null && loaded.first.editable) {
+                return Triple(candidateId, loaded.first, loaded.second)
+            }
+        }
+        return null
+    }
+
+    private suspend fun loadRemotePlaylist(
+        remoteId: String,
+    ): Pair<YouTubePlaylistPage, List<YouTubePlaylistEntry>>? {
+        val page = youTube.playlistPage(remoteId) ?: return null
+        val allEntries = page.entries.toMutableList()
+        var continuation = page.continuation
+        var pages = 1
+        while (continuation != null && pages < MAX_REMOTE_PAGES) {
+            val next = youTube.playlistEntries(continuation)
+            allEntries += next.items
+            continuation = next.continuation
+            pages++
+        }
+        return page to allEntries
+    }
+
+    private suspend fun linkRemotePlaylist(current: UserPlaylist, remoteId: String) {
+        if (current.remoteId == remoteId) return
+        val taken = playlists.list().any { it.id != current.id && it.remoteId == remoteId }
+        if (!taken) {
+            runCatching { playlists.save(current.copy(remoteId = remoteId)) }
+        }
+    }
+
+    private fun formatUploadMessage(
+        name: String,
+        created: Boolean,
+        added: Int,
+        removed: Int,
+        renamed: Boolean,
+        skippedLocal: Int,
+        failed: Int,
+    ): String {
+        val main = when {
+            created -> "„$name“ auf YouTube Music gespeichert ($added Songs)."
+            added == 0 && removed == 0 && !renamed -> "„$name“ auf YouTube Music ist bereits aktuell."
+            else -> buildList {
+                if (added > 0) add("+$added hinzu")
+                if (removed > 0) add("-$removed entfernt")
+                if (renamed) add("Name aktualisiert")
+            }.joinToString(", ").let { "„$name“ auf YouTube Music aktualisiert ($it)." }
+        }
+        val notes = buildList {
+            if (skippedLocal > 0) add("$skippedLocal lokale Songs übersprungen")
+            if (failed > 0) add("$failed fehlgeschlagen")
+        }
+        return if (notes.isEmpty()) main else "$main (${notes.joinToString(", ")})"
     }
 
     /** Asks for 8 suggestions, from the user's own listening and the playlist. */
@@ -249,5 +463,8 @@ class PlaylistDetailViewModel(
     private companion object {
         const val STOP_DELAY_MS = 5_000L
         const val HISTORY_DAYS = 365
+        const val CREATE_BATCH = 50
+        const val REMOVE_BATCH = 50
+        const val MAX_REMOTE_PAGES = 50
     }
 }

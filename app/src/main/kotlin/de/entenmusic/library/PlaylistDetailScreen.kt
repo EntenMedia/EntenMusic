@@ -106,8 +106,10 @@ fun PlaylistDetailScreen(
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val ytSaving by viewModel.ytSaving.collectAsStateWithLifecycle()
     val downloads = koinInject<SongDownloads>()
     val downloadState by downloads.state.collectAsStateWithLifecycle()
+    var ytDialogOpen by remember { mutableStateOf(false) }
 
     // The order shown is the order played. Dragging only works in the own order, the other two sort
     var sortName by rememberSaveable { mutableStateOf("MANUAL") }
@@ -312,6 +314,32 @@ fun PlaylistDetailScreen(
                             Icon(PlayerIcons.Share, stringResource(R.string.playlist_share))
                         }
                     }
+                }
+            }
+            item {
+                val linked = !playlist?.remoteId.isNullOrBlank()
+                OutlinedButton(
+                    enabled = entries.isNotEmpty() && !ytSaving,
+                    onClick = {
+                        if (linked) {
+                            viewModel.saveToYouTube(songIdsInOrder = shown.map { it.song.id })
+                        } else {
+                            ytDialogOpen = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(PlayerIcons.Cloud, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(
+                            when {
+                                ytSaving -> R.string.playlist_yt_saving
+                                linked -> R.string.playlist_yt_update
+                                else -> R.string.playlist_yt_save
+                            }
+                        )
+                    )
                 }
             }
             item {
@@ -602,6 +630,54 @@ fun PlaylistDetailScreen(
 
     menuSong?.let { song ->
         SongMenuSheet(song, onDismiss = { menuSong = null }, onRemoveFromPlaylist = { viewModel.remove(song.id) })
+    }
+    if (ytDialogOpen) playlist?.let { current ->
+        var privacy by remember { mutableStateOf(me.knighthat.kreate3.provider.youtube.PlaylistPrivacy.PRIVATE) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { ytDialogOpen = false },
+            title = { Text(stringResource(R.string.playlist_yt_save)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.playlist_yt_dialog_hint, current.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        me.knighthat.kreate3.provider.youtube.PlaylistPrivacy.entries.forEach { option ->
+                            FilterChip(
+                                selected = privacy == option,
+                                onClick = { privacy = option },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (option) {
+                                                me.knighthat.kreate3.provider.youtube.PlaylistPrivacy.PUBLIC -> R.string.remote_privacy_public
+                                                me.knighthat.kreate3.provider.youtube.PlaylistPrivacy.UNLISTED -> R.string.remote_privacy_unlisted
+                                                me.knighthat.kreate3.provider.youtube.PlaylistPrivacy.PRIVATE -> R.string.remote_privacy_private
+                                            }
+                                        )
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    ytDialogOpen = false
+                    viewModel.saveToYouTube(privacy = privacy, songIdsInOrder = shown.map { it.song.id })
+                }) { Text(stringResource(R.string.action_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { ytDialogOpen = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
     if (renaming) playlist?.let { current ->
         NamePlaylistDialog(

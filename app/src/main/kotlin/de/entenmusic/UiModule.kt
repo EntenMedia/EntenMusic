@@ -166,6 +166,6 @@ val uiModule = module {
     // Created at the start, it has to watch the player from the first song on
     single(createdAtStart = true) { AutoFollow(get(), get(), get(), get(), get()) }
     viewModel { (playlistId: Long) ->
-        PlaylistDetailViewModel(playlistId, get(), get(), get(), get(), get(), get())
+        PlaylistDetailViewModel(playlistId, get(), get(), get(), get(), get(), get(), get())
     }
 }
