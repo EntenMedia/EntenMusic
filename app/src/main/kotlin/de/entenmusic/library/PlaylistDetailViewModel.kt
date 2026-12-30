@@ -208,7 +208,7 @@ class PlaylistDetailViewModel(
                     val (remoteId, remotePage, remoteEntries) = existing
                     val plan = planPlaylistSync(
                         localSongIds = youtubeIds,
-                        remotePlaces = remoteEntries.map { RemotePlaylistPlace(it.song.id, it.setVideoId) },
+                        remotePlaces = remoteEntries.map { RemotePlaylistPlace(it.song.song.id, it.setVideoId) },
                     )
                     val renamed = remotePage.playlist.name.trim() != localName
                     if (renamed) {
