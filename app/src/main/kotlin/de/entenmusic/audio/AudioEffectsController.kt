@@ -30,6 +30,7 @@ class AudioEffectsController {
 
     private var equalizer: Equalizer? = null
     private var enhancer: LoudnessEnhancer? = null
+    private var attachedSessionId: Int = 0
 
     /** `false` when the device refused the equalizer (or there is no audio session yet). */
     val equalizerAvailable: Boolean
@@ -37,11 +38,13 @@ class AudioEffectsController {
 
     /** Moves the effects to [sessionId], `0` and below mean there is none. */
     fun attach(sessionId: Int) {
+        if (sessionId > 0 && sessionId == attachedSessionId) return
         release()
         if (sessionId <= 0) return
 
         equalizer = create("Equalizer") { Equalizer(0, sessionId) }
         enhancer = create("LoudnessEnhancer") { LoudnessEnhancer(sessionId) }
+        attachedSessionId = sessionId
     }
 
     fun applyEqualizer(enabled: Boolean, preset: EqPreset) {
@@ -73,6 +76,7 @@ class AudioEffectsController {
         enhancer?.release()
         equalizer = null
         enhancer = null
+        attachedSessionId = 0
     }
 
     private fun <T> create(name: String, factory: () -> T): T? =

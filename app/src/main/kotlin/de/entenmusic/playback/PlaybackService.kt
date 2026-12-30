@@ -66,9 +66,11 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.SettableFuture
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.widget.Toast
 import co.touchlab.kermit.Logger
@@ -226,6 +228,9 @@ class PlaybackService : MediaLibraryService() {
 
         /** How long a new headset gets before the audio output is built again for it. */
         private const val ROUTE_SETTLE_MS = 700L
+
+        /** Window in which removing and re-adding the same headset is treated as re-enumeration. */
+        private const val RECONNECT_GRACE_MS = 10_000L
     }
     private lateinit var picker: StreamPicker
     private var queuePersistence: QueuePersistence? = null
@@ -260,7 +265,20 @@ class PlaybackService : MediaLibraryService() {
             // The next song is asked for in the new quality, the one playing keeps its stream
             .onEach { picker.forgetAll() }
             .launchIn(mainScope)
-        audioSettings.state.onEach { applySound(); restartFade() }.launchIn(mainScope)
+        audioSettings.state
+            .distinctUntilChanged { old, new ->
+                old.equalizerEnabled == new.equalizerEnabled &&
+                    old.preset == new.preset &&
+                    old.loudnessLeveling == new.loudnessLeveling &&
+                    old.boostPercent == new.boostPercent
+            }
+            .onEach { applySound() }
+            .launchIn(mainScope)
+        audioSettings.state
+            .map { it.fadeSeconds }
+            .distinctUntilChanged()
+            .onEach { restartFade() }
+            .launchIn(mainScope)
         session = MediaLibrarySession.Builder(this, player, SessionCallback()).build()
         watchReactionButtons(player)
         val settings = PlayerSettings(this)
@@ -289,27 +307,46 @@ class PlaybackService : MediaLibraryService() {
         val audio = getSystemService(AudioManager::class.java) ?: return
         // The equalizer remembered for the kind of output follows the output
         audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
-        audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) =
-                audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
-
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) =
-                audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
-        }, null)
-        val known = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapTo(HashSet()) { it.id }
+        val knownHeadsets = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { it.isSink && it.isHeadset() }
+            .associateTo(HashMap()) { it.id to it.deviceKey() }
+        val removedAt = HashMap<String, Long>()
         val callback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-                val fresh = addedDevices.filter { known.add(it.id) && it.isSink && it.isHeadset() }
-                if (fresh.isEmpty()) return
-                rebuildAudioOutput()
+                audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
+                val now = SystemClock.elapsedRealtime()
+                var shouldRebuild = false
+                addedDevices.forEach { device ->
+                    if (!device.isSink || !device.isHeadset() || knownHeadsets.containsKey(device.id)) return@forEach
+                    val key = device.deviceKey()
+                    val sameActive = knownHeadsets.containsValue(key)
+                    val recent = removedAt.remove(key)?.let { now - it < RECONNECT_GRACE_MS } == true
+                    knownHeadsets[device.id] = key
+                    if (!sameActive && !recent) shouldRebuild = true
+                }
+                if (shouldRebuild && isScreenOn()) rebuildAudioOutput()
             }
 
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-                removedDevices.forEach { known.remove(it.id) }
+                val now = SystemClock.elapsedRealtime()
+                removedDevices.forEach { device ->
+                    knownHeadsets.remove(device.id)?.let { key ->
+                        if (!knownHeadsets.containsValue(key)) removedAt[key] = now
+                    }
+                }
+                audioSettings.outputChanged(de.entenmusic.audio.OutputKind.current(audio))
             }
         }
         audio.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         deviceCallback = callback
+    }
+
+    private fun isScreenOn(): Boolean =
+        getSystemService(PowerManager::class.java)?.isInteractive ?: true
+
+    private fun AudioDeviceInfo.deviceKey(): String {
+        val deviceAddress = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) address else ""
+        return "$type|$productName|$deviceAddress"
     }
 
     private fun AudioDeviceInfo.isHeadset(): Boolean = when (type) {
@@ -329,8 +366,12 @@ class PlaybackService : MediaLibraryService() {
         rebuildJob?.cancel()
         rebuildJob = mainScope.launch {
             delay(ROUTE_SETTLE_MS) // the system needs a moment to set the new device up
-            val player = session?.player ?: return@launch
-            if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) return@launch
+            // Never interrupt active Bluetooth/headset playback when the screen is off or paused
+            if (!isScreenOn()) return@launch
+            val player = exo ?: return@launch
+            if (!player.playWhenReady || player.mediaItemCount == 0 ||
+                player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
+            ) return@launch
             val index = player.currentMediaItemIndex
             val position = player.currentPosition
             val playWhenReady = player.playWhenReady

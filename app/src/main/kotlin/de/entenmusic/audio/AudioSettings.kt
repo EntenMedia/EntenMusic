@@ -100,13 +100,18 @@ class AudioSettings(context: Context) {
         _state.value = _state.value.copy(profiles = _state.value.profiles - kind)
     }
 
+    private var outputKnown = false
+
     /** The output changed: the preset remembered for it, if there is one, is switched on. */
     fun outputChanged(kind: OutputKind) {
+        if (outputKnown && _state.value.output == kind) return
+        outputKnown = true
         val remembered = _state.value.profiles[kind]
         _state.value = _state.value.copy(output = kind)
         if (remembered != null) {
-            setPreset(remembered)
-            setEqualizerEnabled(remembered != EqPreset.FLAT)
+            if (_state.value.preset != remembered) setPreset(remembered)
+            val wantEq = remembered != EqPreset.FLAT
+            if (_state.value.equalizerEnabled != wantEq) setEqualizerEnabled(wantEq)
         }
     }
 
