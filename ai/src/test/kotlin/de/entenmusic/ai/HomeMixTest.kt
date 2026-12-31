@@ -118,4 +118,18 @@ class HomeMixTest {
         // The rap song was played twice: it is a seed, but never one of the known songs
         assertFalse(result.tracks.any { it.id == "rap1" })
     }
+
+    @Test
+    fun `a favorited song counts as familiar and seeds the mix`() = runBlocking {
+        val fav = track("rock-fav", artist = "FavBand")
+        val result = HomeMix(KindSource()).build(
+            history = emptyList(),
+            nowMillis = now,
+            count = 10,
+            favoriteTracks = listOf(fav),
+        )
+        assertTrue(result.basedOnHistory)
+        assertTrue(result.tracks.any { it.id == "rock-fav" })
+        assertTrue(result.tracks.any { it.id.startsWith("rock-rock-fav-") })
+    }
 }

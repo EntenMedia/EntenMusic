@@ -191,4 +191,60 @@ class RecommenderTest {
     fun `at least one song must be asked for`() {
         recommender.recommend(empty, SimilarityLevel.BALANCED, emptyList(), 0)
     }
+
+    @Test
+    fun `a song offered multiple times receives a consensus bonus`() {
+        val once = track("once", artist = "A")
+        val twice = track("twice", artist = "B")
+        val result = recommender.recommend(
+            empty,
+            SimilarityLevel.BALANCED,
+            listOf(Candidate(once, 0.9), Candidate(twice, 0.85), Candidate(twice, 0.7)),
+            count = 2,
+        )
+        assertEquals(listOf("twice", "once"), result.tracks.map { it.id })
+    }
+
+    @Test
+    fun `max per artist also counts secondary artists`() {
+        val t1 = Track("1", "One", listOf("Lead1", "Shared"))
+        val t2 = Track("2", "Two", listOf("Lead2", "Shared"))
+        val t3 = Track("3", "Three", listOf("Lead3", "Shared"))
+        val other = Track("4", "Four", listOf("Other"))
+        val result = recommender.recommend(
+            empty,
+            SimilarityLevel.BALANCED,
+            candidates(t1, t2, t3, other),
+            count = 4,
+            maxPerArtist = 2,
+        )
+        assertEquals(listOf("1", "2", "4"), result.tracks.map { it.id })
+    }
+
+    @Test
+    fun `excluded tracks in the profile are never recommended`() {
+        val profile = TasteProfile.from(emptyList(), now, excludedIds = setOf("bad"))
+        val result = recommender.recommend(
+            profile,
+            SimilarityLevel.BALANCED,
+            candidates(track("bad"), track("good")),
+            count = 2,
+        )
+        assertEquals(listOf("good"), result.tracks.map { it.id })
+    }
+
+    @Test
+    fun `higher relevance weight favors better matching wish results over affinity`() {
+        val known = Track("k", "K song", listOf("Known"))
+        val bestMatch = Track("u", "U song", listOf("Unknown"))
+        val result = recommender.recommend(
+            knowing("Known"),
+            SimilarityLevel.VERY_SIMILAR,
+            listOf(Candidate(bestMatch, 1.0), Candidate(known, 0.8)),
+            count = 2,
+            relevanceWeight = 0.85,
+            affinityWeight = 0.15,
+        )
+        assertEquals(listOf("u", "k"), result.tracks.map { it.id })
+    }
 }

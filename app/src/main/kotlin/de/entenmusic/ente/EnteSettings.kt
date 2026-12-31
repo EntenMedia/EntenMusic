@@ -43,5 +43,24 @@ class EnteSettings(context: Context, private val activeUser: ActiveUser) {
         store.edit { putString(keyOf(activeUser.id.value), level.name) }
     }
 
+    /** Recommendation IDs the active account turned down ("Nicht dieser"). */
+    suspend fun rejectedIds(): Set<String> = withContext(Dispatchers.IO) {
+        store.getStringSet(rejectedKeyOf(activeUser.id.value), emptySet()).orEmpty().toSet()
+    }
+
+    /** Remembers a turned-down recommendation ID for the active account. */
+    fun addRejected(songId: String) {
+        val key = rejectedKeyOf(activeUser.id.value)
+        val updated = store.getStringSet(key, emptySet()).orEmpty().toSet() + songId
+        store.edit { putStringSet(key, updated) }
+    }
+
+    /** Clears all turned-down recommendation IDs for the active account. */
+    fun clearRejected() {
+        store.edit { remove(rejectedKeyOf(activeUser.id.value)) }
+    }
+
     private fun keyOf(userId: String?) = "similarity_${userId ?: "none"}"
+
+    private fun rejectedKeyOf(userId: String?) = "rejected_${userId ?: "none"}"
 }

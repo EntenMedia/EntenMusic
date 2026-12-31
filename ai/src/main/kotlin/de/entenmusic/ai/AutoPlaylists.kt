@@ -103,9 +103,19 @@ class AutoPlaylistBuilder(
         history: List<Listen>,
         nowMillis: Long,
         level: SimilarityLevel = SimilarityLevel.BALANCED,
+        favoriteTracks: List<Track> = emptyList(),
+        likedSongIds: Set<String> = emptySet(),
+        rejectedIds: Set<String> = emptySet(),
     ): Pair<AutoPlaylist, Recommendation> {
-        val seeds = own(period, listens).tracks.take(SEEDS)
-        val profile = TasteProfile.from(history, nowMillis)
+        val rankedSpan = own(period, listens.filter { it.track.id !in rejectedIds }).tracks
+        val seeds = pickDiverseSeeds(rankedSpan, SEEDS, MAX_SEEDS_PER_ARTIST)
+        val profile = TasteProfile.from(
+            listens = history,
+            nowMillis = nowMillis,
+            favoriteTracks = favoriteTracks,
+            likedSongIds = likedSongIds,
+            excludedIds = rejectedIds,
+        )
 
         val candidates = ArrayList<Candidate>()
         var failed = 0
@@ -125,6 +135,7 @@ class AutoPlaylistBuilder(
             candidates = candidates,
             count = period.preferredTracks,
             exclude = history.map { it.track },
+            rejectedIds = rejectedIds,
             seeds = seeds,
             allowHeard = false,
             failedSources = failed,
@@ -134,6 +145,7 @@ class AutoPlaylistBuilder(
 
     private companion object {
         const val SEEDS = 10
+        const val MAX_SEEDS_PER_ARTIST = 2
         const val PER_SEED = 30
     }
 }

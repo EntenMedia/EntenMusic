@@ -96,4 +96,31 @@ class DiscovererTest {
         )
         assertEquals(listOf("n2"), result.tracks.map { it.id })
     }
+
+    @Test
+    fun `one artist does not take all seed slots`() = runBlocking {
+        val dominant = (1..5).map { track("d$it", artist = "Dominant") }
+        val other = track("o1", artist = "Other")
+        val history = dominant.flatMap { listOf(listen(it, now - DAY), listen(it, now - 2 * DAY)) } +
+            listOf(listen(other, now - DAY))
+        val source = FakeSource(similar = mapOf("o1" to listOf(track("from-other", artist = "NewOther"))))
+
+        val result = Discoverer(source).discover(history, now, SimilarityLevel.BALANCED, count = 5)
+        assertTrue(result.tracks.any { it.id == "from-other" })
+    }
+
+    @Test
+    fun `favorites seed recommendations even without listening history`() = runBlocking {
+        val fav = track("fav", artist = "FavBand")
+        val source = FakeSource(similar = mapOf("fav" to listOf(track("rec", artist = "NewBand"))))
+
+        val result = Discoverer(source).discover(
+            history = emptyList(),
+            nowMillis = now,
+            level = SimilarityLevel.BALANCED,
+            favoriteTracks = listOf(fav),
+        )
+        assertTrue(result.basedOnHistory)
+        assertEquals(listOf("rec"), result.tracks.map { it.id })
+    }
 }

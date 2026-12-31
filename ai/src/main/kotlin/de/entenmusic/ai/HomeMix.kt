@@ -61,20 +61,39 @@ class HomeMix(private val source: CandidateSource) {
         nowMillis: Long,
         count: Int = DEFAULT_COUNT,
         rejectedIds: Set<String> = emptySet(),
+        favoriteTracks: List<Track> = emptyList(),
+        likedSongIds: Set<String> = emptySet(),
     ): HomeMixResult {
         require(count > 0) { "Ask for at least one song" }
 
-        val profile = TasteProfile.from(history, nowMillis)
+        val profile = TasteProfile.from(
+            listens = history,
+            nowMillis = nowMillis,
+            favoriteTracks = favoriteTracks,
+            likedSongIds = likedSongIds,
+            excludedIds = rejectedIds,
+        )
         if (profile.isEmpty) return HomeMixResult(emptyList(), 0, count, basedOnHistory = false)
 
-        // How often each song was played (a skip is no play) and how much it counts lately
+        val favoriteKeys = favoriteTracks.filter { it.id !in rejectedIds }.mapTo(HashSet()) { it.key }
+
+        // How often each song was played (a short zap is no play) and how much it counts lately
         val plays = HashMap<String, Int>()
         val weights = HashMap<String, Double>()
         val tracks = HashMap<String, Track>()
+        for (fav in favoriteTracks) {
+            if (fav.id in rejectedIds) continue
+            if (tracks.putIfAbsent(fav.key, fav) == null) {
+                weights[fav.key] = TasteProfile.FAVORITE_WEIGHT
+            }
+        }
         for (listen in history) {
-            val weight = TasteProfile.weightOf(listen, nowMillis, TasteProfile.DEFAULT_HALF_LIFE_DAYS)
-            if (weight <= 0.0) continue
+            if (listen.track.id in rejectedIds) continue
+            val base = TasteProfile.weightOf(listen, nowMillis, TasteProfile.DEFAULT_HALF_LIFE_DAYS)
+            if (base <= 0.0) continue
             val key = listen.track.key
+            val liked = listen.track.id in likedSongIds || key in favoriteKeys
+            val weight = if (liked) base * TasteProfile.LIKED_PLAY_MULTIPLIER else base
             plays[key] = (plays[key] ?: 0) + 1
             weights[key] = (weights[key] ?: 0.0) + weight
             tracks.putIfAbsent(key, listen.track)
@@ -82,7 +101,11 @@ class HomeMix(private val source: CandidateSource) {
 
         val byWeight = weights.entries
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-        val seeds = byWeight.take(SEEDS).map { Seed(tracks.getValue(it.key), it.value) }
+        val seeds = pickDiverseSeeds(
+            ordered = byWeight.map { tracks.getValue(it.key) },
+            limit = SEEDS,
+            maxPerArtist = MAX_SEEDS_PER_ARTIST,
+        ).map { Seed(it, weights[it.key] ?: 0.0) }
         val seedKeys = seeds.mapTo(HashSet()) { it.track.key }
 
         val picks = ArrayList<Pick>()
@@ -103,14 +126,14 @@ class HomeMix(private val source: CandidateSource) {
         val novel = LinkedHashMap<String, Pick>()
         for (pick in picks.sortedByDescending { it.score }) {
             val key = pick.track.key
-            if (pick.track.id in rejectedIds || key in seedKeys) continue
+            if (pick.track.id in rejectedIds || key in seedKeys || key in favoriteKeys) continue
             if ((plays[key] ?: 0) > RARE_MAX_PLAYS) continue
             novel.putIfAbsent(key, pick)
         }
 
-        // Known well: the songs of the user's own most played
+        // Known well: the user's favorites and songs played often
         val familiar = byWeight
-            .filter { (plays[it.key] ?: 0) > RARE_MAX_PLAYS }
+            .filter { (plays[it.key] ?: 0) > RARE_MAX_PLAYS || it.key in favoriteKeys }
             .map { tracks.getValue(it.key) }
             .filter { it.id !in rejectedIds }
 
@@ -118,12 +141,14 @@ class HomeMix(private val source: CandidateSource) {
         val novelTarget = count - familiarTarget
 
         val perArtist = HashMap<String, Int>()
-        fun fits(track: Track): Boolean =
-            (perArtist[track.artistKeys.firstOrNull() ?: track.id] ?: 0) < MAX_PER_ARTIST
+        fun fits(track: Track): Boolean {
+            val artists = track.artistKeys.distinct().ifEmpty { listOf(track.id) }
+            return artists.none { (perArtist[it] ?: 0) >= MAX_PER_ARTIST }
+        }
 
         fun note(track: Track) {
-            val artist = track.artistKeys.firstOrNull() ?: track.id
-            perArtist[artist] = (perArtist[artist] ?: 0) + 1
+            val artists = track.artistKeys.distinct().ifEmpty { listOf(track.id) }
+            for (artist in artists) perArtist[artist] = (perArtist[artist] ?: 0) + 1
         }
 
         val chosenNovel = ArrayList<Track>()
@@ -208,6 +233,7 @@ class HomeMix(private val source: CandidateSource) {
         const val RARE_MAX_PLAYS = 2
 
         private const val SEEDS = 6
+        private const val MAX_SEEDS_PER_ARTIST = 2
         private const val PER_SEED = 25
         private const val MAX_PER_ARTIST = 2
     }

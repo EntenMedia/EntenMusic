@@ -79,4 +79,41 @@ class EntePromptsTest {
         val text = EntePrompts.fallbackReply("Chill", listOf(track("a", "Song A", "Band")))
         assertTrue("1 Songs" in text && "Song A" in text)
     }
+
+    @Test
+    fun queriesAcceptJsonObjectsAndCodeFences() {
+        assertEquals(
+            listOf("ruhiges Klavier", "Lo-Fi \"Chill\""),
+            EntePrompts.queries("```json\n{\"queries\":[\"ruhiges Klavier\",\"Lo-Fi \\\"Chill\\\"\"]}\n```"),
+        )
+        assertEquals(listOf("Jazz", "Soul"), EntePrompts.queries("""["Jazz", "Soul"]"""))
+        assertTrue(EntePrompts.queries("""{"queries":[]}""").isEmpty())
+        assertTrue(EntePrompts.queries("""{"wrong":["Jazz"]}""").isEmpty())
+    }
+
+    @Test
+    fun wishPromptCanAskForJsonAndIncludeTopArtists() {
+        val prompt = EntePrompts.wishPrompt("abends entspannen", topArtists = listOf("Artist A", "Artist B"), json = true)
+        assertTrue("\"queries\"" in prompt)
+        assertTrue("Artist A" in prompt)
+        assertTrue("abends entspannen" in prompt)
+    }
+
+    @Test
+    fun rerankDropsUnknownAndDuplicateIds() {
+        val allowed = setOf("a", "b", "c")
+        val raw = """{"ids":["c","invented","a","c","other"]}"""
+        assertEquals(listOf("c", "a"), EntePrompts.parseRerank(raw, allowed))
+        assertTrue(EntePrompts.parseRerank("kein json", allowed).isEmpty())
+        assertTrue(EntePrompts.parseRerank("""{"ids":["invented"]}""", allowed).isEmpty())
+    }
+
+    @Test
+    fun rerankPromptContainsOnlyCappedSanitizedCandidates() {
+        val candidates = (1..35).map { track("id$it", title = "Song $it\nBreak") }
+        val prompt = EntePrompts.rerankPrompt("Ruhig", candidates, limit = 10)
+        assertTrue("id30 | Song 30" in prompt)
+        assertTrue("id31 |" !in prompt)
+        assertTrue("\nBreak" !in prompt)
+    }
 }

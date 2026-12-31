@@ -27,6 +27,7 @@ import de.entenmusic.ai.HomeMixResult
 import de.entenmusic.ai.Recommender
 import de.entenmusic.ai.EntePrompts
 import de.entenmusic.ai.Candidate
+import de.entenmusic.ai.CandidateSource
 import de.entenmusic.ai.AutoPlaylist
 import de.entenmusic.ai.AiTask
 import de.entenmusic.ai.AutoPlaylistBuilder
@@ -39,6 +40,7 @@ import de.entenmusic.ai.ListeningStats
 import de.entenmusic.ai.SimilarityLevel
 import de.entenmusic.ai.Track
 import de.entenmusic.ai.YouTubeCandidateSource
+import de.entenmusic.library.LikedStore
 import de.entenmusic.library.SongStore
 import de.entenmusic.playback.PlayableSong
 import kotlinx.coroutines.CancellationException
@@ -111,16 +113,31 @@ class EnteViewModel(
     private val store: SongStore,
     private val playlists: PlaylistRepository,
     private val model: EnteLanguageModel,
+    private val likedStore: LikedStore,
     private val context: android.content.Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EnteState())
     val state: StateFlow<EnteState> = _state.asStateFlow()
 
-    private val rejected = HashSet<String>()
-
     /** Recommendations already seen and asked to be replaced. */
     private val shown = HashSet<String>()
+
+    /** Per-run cache so Discoverer and HomeMix reuse similarTo results for shared seeds. */
+    private class CachedCandidateSource(private val delegate: CandidateSource) : CandidateSource {
+        private val similarCache = HashMap<Pair<String, Int>, List<Track>>()
+
+        override suspend fun similarTo(seed: Track, limit: Int): List<Track> {
+            val key = seed.id to limit
+            synchronized(similarCache) { similarCache[key] }?.let { return it }
+            val result = delegate.similarTo(seed, limit)
+            synchronized(similarCache) { similarCache[key] = result }
+            return result
+        }
+
+        override suspend fun byArtist(artistName: String, limit: Int): List<Track> =
+            delegate.byArtist(artistName, limit)
+    }
 
     private companion object {
         const val CACHE_MS = 60_000L
@@ -136,7 +153,12 @@ class EnteViewModel(
         const val WISH_PER_TERM = 30
         const val WISH_RESULTS = 50
         const val WISH_TERMS = 3
-        val WISH_ENDINGS = listOf("", " songs", " best of", " hits", " live", " mix")
+        const val WISH_RELEVANCE_WEIGHT = 0.85
+        const val WISH_AFFINITY_WEIGHT = 0.15
+        const val WISH_TERM_TEMPERATURE = 0.3
+        const val WISH_RERANK_TEMPERATURE = 0.2
+        const val WISH_REPLY_TEMPERATURE = 0.6
+        val WISH_ENDINGS = listOf("", " songs")
     }
 
     init {
@@ -208,10 +230,36 @@ class EnteViewModel(
         _state.value = _state.value.copy(wishWorking = true, wishReply = null, wishTracks = emptyList(), wishModelError = null)
         viewModelScope.launch {
             guarded {
+                val history = history()
+                val favorites = listening.likedTracks()
+                val disliked = listening.dislikedIds()
+                val rejected = settings.rejectedIds()
+                val likedIds = likedStore.ids.value
+                val excludedIds = disliked + rejected
+                val profile = withContext(Dispatchers.Default) {
+                    TasteProfile.from(
+                        listens = history,
+                        nowMillis = now(),
+                        favoriteTracks = favorites,
+                        likedSongIds = likedIds,
+                        excludedIds = excludedIds,
+                    )
+                }
+
                 var modelFailed = false
                 var modelError: AiErrorKind? = null
                 val terms = try {
-                    EntePrompts.queries(withTimeout(MODEL_TIMEOUT_MS) { model.generate(EntePrompts.wishPrompt(wish), AiTask.NATURAL_LANGUAGE_SEARCH) })
+                    EntePrompts.queries(
+                        withTimeout(MODEL_TIMEOUT_MS) {
+                            model.generate(
+                                prompt = EntePrompts.wishPrompt(wish, profile.topArtists(3), json = true),
+                                task = AiTask.NATURAL_LANGUAGE_SEARCH,
+                                json = true,
+                                systemInstruction = EntePrompts.SYSTEM_INSTRUCTION,
+                                temperature = WISH_TERM_TEMPERATURE,
+                            )
+                        }
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -220,10 +268,12 @@ class EnteViewModel(
                     emptyList()
                 }.ifEmpty { listOf(wish) }
 
-                // One search brings 10 to 25 songs. Until there are enough, the terms are asked again
-                // with other endings, the searches run side by side
+                // Focused search terms run side by side; Recommender merges duplicates with a consensus bonus
                 val found = ArrayList<Candidate>()
-                val asked = terms.take(WISH_TERMS).flatMap { term -> WISH_ENDINGS.map { term + it } }
+                val asked = terms.take(WISH_TERMS).flatMap { term ->
+                    if (term.endsWith(" songs", ignoreCase = true)) listOf(term)
+                    else WISH_ENDINGS.map { term + it }
+                }.distinct()
                 val results = kotlinx.coroutines.coroutineScope {
                     asked.map { query ->
                         async {
@@ -240,25 +290,61 @@ class EnteViewModel(
                 results.forEach { tracks ->
                     tracks.forEachIndexed { i, t -> found += Candidate(t, 1.0 - i.toDouble() / WISH_PER_TERM) }
                 }
-                // A song found by several searches counts once, with its best place
-                val best = found.groupBy { it.track.id }.values.map { same -> same.maxBy { it.relevance } }
-                found.clear()
-                found.addAll(best)
-                val history = history()
-                val ranked = withContext(Dispatchers.Default) {
+
+                val ruleRanked = withContext(Dispatchers.Default) {
                     Recommender().recommend(
-                        profile = TasteProfile.from(history, now()),
+                        profile = profile,
                         level = _state.value.level,
                         candidates = found,
                         count = WISH_RESULTS,
+                        rejectedIds = excludedIds,
                         allowHeard = true,
                         // A wish asks for what it names, one artist may fill the list
                         maxPerArtist = WISH_RESULTS,
+                        relevanceWeight = WISH_RELEVANCE_WEIGHT,
+                        affinityWeight = WISH_AFFINITY_WEIGHT,
                     ).tracks
                 }
 
+                val ranked = if (ruleRanked.size > 1 && !modelFailed) {
+                    try {
+                        val top = ruleRanked.take(EntePrompts.MAX_RERANK_CANDIDATES)
+                        val answer = withTimeout(MODEL_TIMEOUT_MS) {
+                            model.generate(
+                                prompt = EntePrompts.rerankPrompt(wish, top, top.size),
+                                task = AiTask.RECOMMENDATION,
+                                json = true,
+                                systemInstruction = EntePrompts.SYSTEM_INSTRUCTION,
+                                temperature = WISH_RERANK_TEMPERATURE,
+                            )
+                        }
+                        val orderedIds = EntePrompts.parseRerank(answer, top.mapTo(HashSet()) { it.id })
+                        if (orderedIds.isEmpty()) ruleRanked else {
+                            val byId = top.associateBy { it.id }
+                            val chosen = orderedIds.mapNotNull { byId[it] }
+                            val seenIds = orderedIds.toSet()
+                            chosen + ruleRanked.filter { it.id !in seenIds }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        modelFailed = true
+                        modelError = (e as? GeminiException)?.kind
+                        ruleRanked
+                    }
+                } else ruleRanked
+
                 val said = if (ranked.isEmpty() || modelFailed) null else try {
-                    EntePrompts.reply(withTimeout(MODEL_TIMEOUT_MS) { model.generate(EntePrompts.replyPrompt(wish, ranked), AiTask.SHORT_SUMMARY) })
+                    EntePrompts.reply(
+                        withTimeout(MODEL_TIMEOUT_MS) {
+                            model.generate(
+                                prompt = EntePrompts.replyPrompt(wish, ranked),
+                                task = AiTask.SHORT_SUMMARY,
+                                systemInstruction = EntePrompts.SYSTEM_INSTRUCTION,
+                                temperature = WISH_REPLY_TEMPERATURE,
+                            )
+                        }
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -286,7 +372,7 @@ class EnteViewModel(
 
     /** Turns a recommendation down for good, it is replaced by the next one on the next ask. */
     fun reject(track: Track) {
-        rejected += track.id
+        settings.addRejected(track.id)
         _state.value = _state.value.copy(
             recommendations = _state.value.recommendations.filter { it.id != track.id },
             homeMix = _state.value.homeMix?.let { mix ->
@@ -348,13 +434,26 @@ class EnteViewModel(
             _state.value = _state.value.copy(working = periodLabel(period, variant))
             guarded {
                 val history = history()
+                val favorites = listening.likedTracks()
+                val disliked = listening.dislikedIds()
+                val rejected = settings.rejectedIds()
+                val likedIds = likedStore.ids.value
                 val builder = AutoPlaylistBuilder(candidates)
                 val span = history.filter { it.atMillis >= now() - period.days.days.inWholeMilliseconds }
                 val list: AutoPlaylist = withContext(Dispatchers.Default) {
                     when (variant) {
                         AutoVariant.OWN -> builder.own(period, span)
                         AutoVariant.ALTERNATIVE ->
-                            builder.alternative(period, span, history, now(), _state.value.level).first
+                            builder.alternative(
+                                period = period,
+                                listens = span,
+                                history = history,
+                                nowMillis = now(),
+                                level = _state.value.level,
+                                favoriteTracks = favorites,
+                                likedSongIds = likedIds,
+                                rejectedIds = disliked + rejected,
+                            ).first
                     }
                 }
                 if (list.tracks.isEmpty()) {
@@ -395,23 +494,56 @@ class EnteViewModel(
         _state.value = _state.value.copy(loading = true)
         guarded {
             val history = history()
+            val favorites = listening.likedTracks()
+            val disliked = listening.dislikedIds()
+            val persistentRejected = settings.rejectedIds()
+            val likedIds = likedStore.ids.value
+            val excludedBase = disliked + persistentRejected
+            val cachedCandidates = CachedCandidateSource(candidates)
+
             var result = withContext(Dispatchers.Default) {
-                Discoverer(candidates).discover(history, now(), _state.value.level, rejectedIds = rejected + shown)
+                Discoverer(cachedCandidates).discover(
+                    history = history,
+                    nowMillis = now(),
+                    level = _state.value.level,
+                    rejectedIds = excludedBase + shown,
+                    favoriteTracks = favorites,
+                    likedSongIds = likedIds,
+                )
             }
             // Once nearly everything was shown, it starts over
             if (shown.isNotEmpty() && result.tracks.size < MIN_FRESH) {
                 shown.clear()
                 result = withContext(Dispatchers.Default) {
-                    Discoverer(candidates).discover(history, now(), _state.value.level, rejectedIds = rejected.toSet())
+                    Discoverer(cachedCandidates).discover(
+                        history = history,
+                        nowMillis = now(),
+                        level = _state.value.level,
+                        rejectedIds = excludedBase,
+                        favoriteTracks = favorites,
+                        likedSongIds = likedIds,
+                    )
                 }
             }
             // The home screen's mix: mostly new songs by what is played, see HomeMix
             var mix = withContext(Dispatchers.Default) {
-                HomeMix(candidates).build(history, now(), rejectedIds = rejected + shown)
+                HomeMix(cachedCandidates).build(
+                    history = history,
+                    nowMillis = now(),
+                    rejectedIds = excludedBase + shown,
+                    favoriteTracks = favorites,
+                    likedSongIds = likedIds,
+                )
             }
             if (shown.isNotEmpty() && mix.tracks.size < HomeMix.DEFAULT_COUNT / 2) {
                 mix = withContext(Dispatchers.Default) {
-                    HomeMix(candidates).build(history, now(), rejectedIds = rejected.toSet())
+                    HomeMix(cachedCandidates).build(
+                        history = history,
+                        nowMillis = now(),
+                        rejectedIds = excludedBase,
+                        favoriteTracks = favorites,
+                        likedSongIds = likedIds,
+                    )
                 }
             }
             val bestOf = withContext(Dispatchers.Default) { bestOfLists(history) }
@@ -421,7 +553,7 @@ class EnteViewModel(
                 recommendations = result.tracks,
                 recommendationShortfall = if (result.basedOnHistory) result.shortfall else 0,
                 recommendationFailures = result.failedSources,
-                hasHistory = history.isNotEmpty(),
+                hasHistory = history.isNotEmpty() || favorites.isNotEmpty(),
             )
         }
         _state.value = _state.value.copy(loading = false)

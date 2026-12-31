@@ -21,7 +21,7 @@ Sie stehen nur in `ai/.../AiModels.kt` (`GeminiModels`). Ändert Google sie, ist
 - `app/.../ente/GeminiService.kt`: **die eine Tür zu Gemini** (`generate(prompt, task)`), Fehlerarten
   (`AiErrorKind`), Anfrage- und Antwortformat. Kein anderer Code nennt ein Modell oder spricht mit Google.
 - `app/.../ente/EnteLanguageModel.kt`: die Schnittstelle, die `EnteViewModel` sieht.
-- `app/.../ente/LibraryPlaylist.kt`: Prompt und Prüfung für Playlists aus den eigenen Songs.
+- `ai/.../EntePrompts.kt`: Prompts, JSON-Auswertung und strenge ID-Prüfung für die Ente.
 - `app/.../ente/CloudAiScreen.kt`, `AiTexts.kt`: Einstellungsseite und Meldungen.
 
 ## KI-Modus
@@ -38,10 +38,10 @@ Einstellungen › **KI-Modus (Gemini)**. Gespeichert (SharedPreferences `cloud_a
 
 | `AiTask` | Modell | Im Code angebunden? |
 |---|---|---|
-| `NATURAL_LANGUAGE_SEARCH` (Wunsch → Suchbegriffe) | flash | **ja**, „Frag die Ente“ |
+| `NATURAL_LANGUAGE_SEARCH` (Wunsch → Suchbegriffe als JSON) | flash | **ja**, „Frag die Ente“ |
+| `RECOMMENDATION` (Reranking echter Wunsch-Kandidaten) | flash | **ja**, „Frag die Ente“ |
 | `SHORT_SUMMARY` (kurze Antwort der Ente) | flash-lite | **ja**, „Frag die Ente“ |
-| `PLAYLIST_GENERATION` | flash | Prompt und Prüfung fertig (`LibraryPlaylist`), **noch keine Oberfläche** |
-| `LISTENING_ANALYSIS`, `RECOMMENDATION` | flash | noch nicht: Analyse und Empfehlungen sind Regelmotor (kein Modell) |
+| `PLAYLIST_GENERATION`, `LISTENING_ANALYSIS` | flash | noch nicht angebunden |
 | `TITLE_OR_DESCRIPTION`, `TAGS_OR_MOODS`, `SEARCH_TERM_NORMALIZATION` | flash-lite | noch nicht angebunden |
 
 Die nicht angebundenen Aufgaben sind in `AiTask` und im Router schon festgelegt, damit eine spätere
@@ -50,9 +50,9 @@ Anbindung nur noch `generate(prompt, AiTask.X)` aufruft.
 ## Keine erfundenen Songs
 
 - Der Regelmotor wählt Songs nur aus Kandidaten einer Quelle; das Modell formuliert nur.
-- Bekommt das Modell eine Songliste (`LibraryPlaylist.prompt`), darf es nur Ids daraus nennen. Der Prompt
-  sagt es, und `LibraryPlaylist.parse` setzt es durch: unbekannte und doppelte Ids werden verworfen,
-  ein Ergebnis ohne einen einzigen echten Song ist ungültig.
+- Bekommt das Modell eine Songliste (`EntePrompts.rerankPrompt`), darf es nur IDs daraus nennen. Der Prompt
+  sagt es, und `EntePrompts.parseRerank` setzt es durch: unbekannte und doppelte IDs werden verworfen,
+  ein Ergebnis ohne eine einzige echte ID fällt auf die Regel-Reihenfolge zurück.
 
 ## Fehler
 

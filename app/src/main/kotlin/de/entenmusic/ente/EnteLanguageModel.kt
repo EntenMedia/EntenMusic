@@ -30,5 +30,11 @@ interface EnteLanguageModel {
     suspend fun status(): ModelStatus
 
     /** The model's answer, null when there is none. [task] picks the model. @throws GeminiException when Gemini refuses */
-    suspend fun generate(prompt: String, task: AiTask, json: Boolean = false): String?
+    suspend fun generate(
+        prompt: String,
+        task: AiTask,
+        json: Boolean = false,
+        systemInstruction: String? = null,
+        temperature: Double? = null,
+    ): String?
 }

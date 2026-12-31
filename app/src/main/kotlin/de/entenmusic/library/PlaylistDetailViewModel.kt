@@ -447,7 +447,14 @@ class PlaylistDetailViewModel(
     private suspend fun profile(): TasteProfile {
         val now = Clock.System.now()
         val listens = listening.listens(now - HISTORY_DAYS.days, now)
-        return TasteProfile.from(listens, now.toEpochMilliseconds())
+        val favorites = listening.likedTracks()
+        val disliked = listening.dislikedIds()
+        return TasteProfile.from(
+            listens = listens,
+            nowMillis = now.toEpochMilliseconds(),
+            favoriteTracks = favorites,
+            excludedIds = disliked,
+        )
     }
 
     private suspend fun guarded(block: suspend () -> Unit) {

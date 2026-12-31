@@ -44,6 +44,8 @@ data class Recommendation(
  */
 class Recommender {
 
+    private class Aggregated(var best: Candidate, var occurrences: Int = 1)
+
     private data class Scored(val track: Track, val score: Double)
 
     private val byScore = compareByDescending<Scored> { it.score }.thenBy { it.track.id }
@@ -54,6 +56,8 @@ class Recommender {
      * @param seeds the songs the candidates were asked for, which [SimilarityLevel.sameArtistOnly]
      * stays with. The top artists of [profile] when empty
      * @param allowHeard see [SimilarityLevel.allowHeard]
+     * @param relevanceWeight how strongly the source's relevance counts
+     * @param affinityWeight how strongly the user's artist affinity counts
      */
     fun recommend(
         profile: TasteProfile,
@@ -66,6 +70,8 @@ class Recommender {
         allowHeard: Boolean = level.allowHeard,
         failedSources: Int = 0,
         maxPerArtist: Int = level.maxPerArtist,
+        relevanceWeight: Double = DEFAULT_RELEVANCE_WEIGHT,
+        affinityWeight: Double = DEFAULT_AFFINITY_WEIGHT,
     ): Recommendation {
         require(count > 0) { "Ask for at least one song" }
 
@@ -75,20 +81,31 @@ class Recommender {
             if (seeds.isNotEmpty()) seeds.flatMapTo(HashSet()) { it.artistKeys }
             else profile.topArtists(3).toSet()
 
-        // The best relevance of a song that several sources offered, once per song
-        val best = LinkedHashMap<String, Candidate>()
+        // Best relevance per song, plus how many times it appeared across seeds or queries
+        val aggregated = LinkedHashMap<String, Aggregated>()
         for (candidate in candidates) {
             val key = candidate.track.key
-            val known = best[key]
-            if (known == null || candidate.relevance > known.relevance) best[key] = candidate
+            val known = aggregated[key]
+            if (known == null) {
+                aggregated[key] = Aggregated(candidate)
+            } else {
+                known.occurrences++
+                if (candidate.relevance > known.best.relevance) known.best = candidate
+            }
         }
 
-        val pool = best.values.filter { c ->
-            c.track.id !in excludedIds &&
-                    c.track.key !in excludedKeys &&
-                    (allowHeard || !profile.knowsTrack(c.track)) &&
-                    (!level.sameArtistOnly || c.track.artistKeys.any { it in seedArtists })
-        }.map { Scored(it.track, 0.6 * it.relevance + 0.4 * profile.affinity(it.track)) }
+        val pool = aggregated.values.filter { entry ->
+            val track = entry.best.track
+            track.id !in excludedIds &&
+                !profile.isExcluded(track) &&
+                track.key !in excludedKeys &&
+                (allowHeard || !profile.knowsTrack(track)) &&
+                (!level.sameArtistOnly || track.artistKeys.any { it in seedArtists })
+        }.map { entry ->
+            val track = entry.best.track
+            val consensus = ((entry.occurrences - 1) * CONSENSUS_BONUS).coerceAtMost(MAX_CONSENSUS_BONUS)
+            Scored(track, relevanceWeight * entry.best.relevance + affinityWeight * profile.affinity(track) + consensus)
+        }
 
         val familiar = pool.filter { profile.knowsArtist(it.track) }.sortedWith(byScore)
         val novel = pool.filter { !profile.knowsArtist(it.track) }.sortedWith(byScore)
@@ -103,12 +120,12 @@ class Recommender {
                 if (chosen.size >= count || taken >= upTo) return
                 if (scored.track.id in chosenIds) continue
 
-                val artist = scored.track.artistKeys.firstOrNull() ?: scored.track.id
-                if ((perArtist[artist] ?: 0) >= maxPerArtist) continue
+                val artists = scored.track.artistKeys.distinct().ifEmpty { listOf(scored.track.id) }
+                if (artists.any { (perArtist[it] ?: 0) >= maxPerArtist }) continue
 
                 chosen += scored
                 chosenIds += scored.track.id
-                perArtist[artist] = (perArtist[artist] ?: 0) + 1
+                for (artist in artists) perArtist[artist] = (perArtist[artist] ?: 0) + 1
                 taken++
             }
         }
@@ -125,5 +142,12 @@ class Recommender {
             basedOnHistory = !profile.isEmpty,
             failedSources = failedSources,
         )
+    }
+
+    companion object {
+        const val DEFAULT_RELEVANCE_WEIGHT = 0.6
+        const val DEFAULT_AFFINITY_WEIGHT = 0.4
+        private const val CONSENSUS_BONUS = 0.08
+        private const val MAX_CONSENSUS_BONUS = 0.24
     }
 }

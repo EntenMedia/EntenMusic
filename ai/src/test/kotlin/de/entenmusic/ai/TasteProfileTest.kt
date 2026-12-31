@@ -55,15 +55,57 @@ class TasteProfileTest {
     }
 
     @Test
-    fun `a partly played song counts for its share`() {
+    fun `listens use softly stepped weighting without punishing single skips`() {
+        val longTrack = Track("long", "Long Song", listOf("Long"), durationSeconds = 240)
+        val shortTrack = Track("short", "Short Song", listOf("Short"), durationSeconds = 60)
         val profile = TasteProfile.from(
             listOf(
+                listen(track("zap", artist = "Zap"), now, playedSeconds = 19),
+                listen(longTrack, now, playedSeconds = 40),
+                listen(Track("late", "Late Skip", listOf("Late"), durationSeconds = 240), now, playedSeconds = 210),
+                listen(shortTrack, now, playedSeconds = 30),
                 listen(track("full", artist = "Full"), now, playedSeconds = 200),
-                listen(track("half", artist = "Half"), now, playedSeconds = 100),
             ),
             now,
         )
-        assertEquals(0.5, profile.affinity(track("x", artist = "Half")), 1e-9)
+        assertEquals(0.0, profile.affinity(track("x", artist = "Zap")), 1e-9)
+        assertEquals(0.6, profile.affinity(track("x", artist = "Long")), 1e-9)
+        assertEquals(1.0, profile.affinity(track("x", artist = "Late")), 1e-9)
+        assertEquals(1.0, profile.affinity(track("x", artist = "Short")), 1e-9)
+        assertEquals(1.0, profile.affinity(track("x", artist = "Full")), 1e-9)
+        assertEquals(4, profile.listenCount)
+    }
+
+    @Test
+    fun `favorited and liked songs boost their artists`() {
+        val fav = track("fav", artist = "FavArtist")
+        val liked = track("liked", artist = "LikedArtist")
+        val plain = track("plain", artist = "PlainArtist")
+        val profile = TasteProfile.from(
+            listens = listOf(listen(liked, now), listen(plain, now)),
+            nowMillis = now,
+            favoriteTracks = listOf(fav),
+            likedSongIds = setOf("liked"),
+        )
+        assertTrue(profile.isFavorite(fav))
+        assertEquals(1.0, profile.affinity(fav), 1e-9)
+        assertTrue(profile.affinity(liked) > profile.affinity(plain))
+    }
+
+    @Test
+    fun `excluded songs never add artist weight and are flagged`() {
+        val disliked = track("bad", artist = "BadArtist")
+        val good = track("good", artist = "GoodArtist")
+        val profile = TasteProfile.from(
+            listens = listOf(listen(disliked, now), listen(good, now)),
+            nowMillis = now,
+            favoriteTracks = listOf(disliked),
+            excludedIds = setOf("bad"),
+        )
+        assertTrue(profile.isExcluded(disliked))
+        assertFalse(profile.isFavorite(disliked))
+        assertEquals(0.0, profile.affinity(disliked), 1e-9)
+        assertEquals(1.0, profile.affinity(good), 1e-9)
     }
 
     @Test

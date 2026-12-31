@@ -38,6 +38,19 @@ class GeminiServiceTest {
     }
 
     @Test
+    fun systemInstructionAndTemperatureAreIncludedWhenGiven() {
+        val body = GeminiService.requestBody(
+            prompt = "Hallo",
+            jsonOutput = true,
+            systemInstruction = "Du bist die Ente.",
+            temperature = 0.3,
+        )
+        assertTrue(body.contains(""""systemInstruction":{"parts":[{"text":"Du bist die Ente."}]}"""))
+        assertTrue(body.contains(""""temperature":0.3"""))
+        assertTrue(body.contains(""""responseMimeType":"application/json""""))
+    }
+
+    @Test
     fun theAnswerIsTheTextOfTheFirstCandidate() {
         val body = """{"candidates":[{"content":{"parts":[{"text":"Hallo "},{"text":"Welt"}],"role":"model"}}]}"""
         assertEquals("Hallo Welt", GeminiService.parseAnswer(body))

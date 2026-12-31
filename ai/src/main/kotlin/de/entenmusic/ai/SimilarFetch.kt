@@ -52,3 +52,37 @@ internal suspend fun CandidateSource.similarToAll(
 }
 
 private const val PARALLEL_REQUESTS = 4
+
+/**
+ * Picks up to [limit] unique songs from [ordered], allowing at most [maxPerArtist] per artist in
+ * the first pass. Songs held back by the artist cap fill remaining slots so small libraries still
+ * get enough seeds.
+ */
+internal fun pickDiverseSeeds(
+    ordered: List<Track>,
+    limit: Int,
+    maxPerArtist: Int,
+): List<Track> {
+    if (limit <= 0 || ordered.isEmpty()) return emptyList()
+    val picked = ArrayList<Track>(limit)
+    val deferred = ArrayList<Track>()
+    val seenKeys = HashSet<String>()
+    val perArtist = HashMap<String, Int>()
+    for (track in ordered) {
+        if (!seenKeys.add(track.key)) continue
+        if (picked.size >= limit) break
+        val artists = track.artistKeys.distinct().ifEmpty { listOf(track.id) }
+        if (artists.any { (perArtist[it] ?: 0) >= maxPerArtist }) {
+            deferred += track
+        } else {
+            picked += track
+            for (artist in artists) perArtist[artist] = (perArtist[artist] ?: 0) + 1
+        }
+    }
+    for (track in deferred) {
+        if (picked.size >= limit) break
+        picked += track
+    }
+    return picked
+}
+

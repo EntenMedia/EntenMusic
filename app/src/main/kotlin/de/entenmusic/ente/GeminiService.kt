@@ -27,7 +27,9 @@ package de.entenmusic.ente
  */
 
 import android.net.ConnectivityManager
+import de.entenmusic.ai.AiMode
 import de.entenmusic.ai.AiTask
+import de.entenmusic.ai.GeminiModels
 import de.entenmusic.ai.getModelForTask
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,8 +65,27 @@ class GeminiService(
         if (settings.enabled && settings.apiKey.isNotBlank() && networkAllowed()) ModelStatus.AVAILABLE
         else ModelStatus.UNAVAILABLE
 
-    override suspend fun generate(prompt: String, task: AiTask, json: Boolean): String? = withContext(Dispatchers.IO) {
-        parseAnswer(send(prompt, getModelForTask(task, settings.mode), json))
+    override suspend fun generate(
+        prompt: String,
+        task: AiTask,
+        json: Boolean,
+        systemInstruction: String?,
+        temperature: Double?,
+    ): String? = withContext(Dispatchers.IO) {
+        val primary = getModelForTask(task, settings.mode)
+        val body = try {
+            send(prompt, primary, json, systemInstruction, temperature)
+        } catch (e: GeminiException) {
+            if (e.kind == AiErrorKind.RATE_LIMIT &&
+                settings.mode == AiMode.AUTO &&
+                primary == GeminiModels.FLASH
+            ) {
+                send(prompt, GeminiModels.FLASH_LITE, json, systemInstruction, temperature)
+            } else {
+                throw e
+            }
+        }
+        parseAnswer(body)
     }
 
     /** null when the key and the model answered, otherwise what went wrong, for the settings' test button. */
@@ -86,12 +107,18 @@ class GeminiService(
         return !settings.wifiOnly || !connectivity.isActiveNetworkMetered
     }
 
-    private fun send(prompt: String, model: String, json: Boolean): String {
+    private fun send(
+        prompt: String,
+        model: String,
+        json: Boolean,
+        systemInstruction: String?,
+        temperature: Double?,
+    ): String {
         if (settings.apiKey.isBlank()) throw GeminiException(AiErrorKind.NO_KEY)
         val request = Request.Builder()
             .url("$ENDPOINT/$model:generateContent")
             .header("x-goog-api-key", settings.apiKey)
-            .post(requestBody(prompt, json).toRequestBody(JSON))
+            .post(requestBody(prompt, json, systemInstruction, temperature).toRequestBody(JSON))
             .build()
         try {
             return http.newCall(request).execute().use { response ->
@@ -112,14 +139,27 @@ class GeminiService(
         private val json = Json { ignoreUnknownKeys = true }
 
         /** [jsonOutput] asks Gemini for a JSON answer only, for the tasks whose answer is parsed. */
-        fun requestBody(prompt: String, jsonOutput: Boolean = false): String = buildJsonObject {
+        fun requestBody(
+            prompt: String,
+            jsonOutput: Boolean = false,
+            systemInstruction: String? = null,
+            temperature: Double? = null,
+        ): String = buildJsonObject {
+            if (!systemInstruction.isNullOrBlank()) {
+                put("systemInstruction", buildJsonObject {
+                    put("parts", buildJsonArray { add(buildJsonObject { put("text", systemInstruction) }) })
+                })
+            }
             put("contents", buildJsonArray {
                 add(buildJsonObject {
                     put("parts", buildJsonArray { add(buildJsonObject { put("text", prompt) }) })
                 })
             })
-            if (jsonOutput) {
-                put("generationConfig", buildJsonObject { put("responseMimeType", "application/json") })
+            if (jsonOutput || temperature != null) {
+                put("generationConfig", buildJsonObject {
+                    if (jsonOutput) put("responseMimeType", "application/json")
+                    if (temperature != null) put("temperature", temperature)
+                })
             }
         }.toString()
 

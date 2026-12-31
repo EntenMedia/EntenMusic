@@ -38,23 +38,54 @@ class Discoverer(
         level: SimilarityLevel,
         count: Int = DEFAULT_COUNT,
         rejectedIds: Set<String> = emptySet(),
+        favoriteTracks: List<Track> = emptyList(),
+        likedSongIds: Set<String> = emptySet(),
     ): Recommendation {
-        val profile = TasteProfile.from(history, nowMillis)
-        val recent = history.filter { it.atMillis >= nowMillis - RECENT_DAYS * DAY_MILLIS }
-        val seeds = AutoPlaylistBuilder(source, recommender)
-            .own(AutoPeriod.MONTH, recent).tracks.take(SEEDS)
-        // Songs of a quiet month still have a favourite: the older history seeds instead
-            .ifEmpty { AutoPlaylistBuilder(source, recommender).own(AutoPeriod.YEAR, history).tracks.take(SEEDS) }
+        val profile = TasteProfile.from(
+            listens = history,
+            nowMillis = nowMillis,
+            favoriteTracks = favoriteTracks,
+            likedSongIds = likedSongIds,
+            excludedIds = rejectedIds,
+        )
+        val filteredHistory = history.filter { it.track.id !in rejectedIds }
+        val filteredFavorites = favoriteTracks.filter { it.id !in rejectedIds }
+        val favoriteKeys = filteredFavorites.mapTo(HashSet()) { it.key }
+        val recent = filteredHistory.filter { it.atMillis >= nowMillis - RECENT_DAYS * DAY_MILLIS }
+
+        fun rankedSeeds(sourceListens: List<Listen>, includeFavorites: Boolean): List<Track> {
+            val weights = HashMap<String, Double>()
+            val tracks = HashMap<String, Track>()
+            if (includeFavorites) {
+                for (fav in filteredFavorites) {
+                    if (tracks.putIfAbsent(fav.key, fav) == null) {
+                        weights[fav.key] = TasteProfile.FAVORITE_WEIGHT
+                    }
+                }
+            }
+            for (listen in sourceListens) {
+                val base = TasteProfile.weightOf(listen, nowMillis, TasteProfile.DEFAULT_HALF_LIFE_DAYS)
+                if (base <= 0.0) continue
+                val liked = listen.track.id in likedSongIds || listen.track.key in favoriteKeys
+                val weight = if (liked) base * TasteProfile.LIKED_PLAY_MULTIPLIER else base
+                val key = listen.track.key
+                weights[key] = (weights[key] ?: 0.0) + weight
+                tracks.putIfAbsent(key, listen.track)
+            }
+            return weights.entries
+                .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+                .map { tracks.getValue(it.key) }
+        }
+
+        val ordered = rankedSeeds(recent, includeFavorites = true)
+            .ifEmpty { rankedSeeds(filteredHistory, includeFavorites = true) }
+        val seeds = pickDiverseSeeds(ordered, SEEDS, MAX_SEEDS_PER_ARTIST)
         if (seeds.isEmpty()) return Recommendation(emptyList(), count, basedOnHistory = false)
 
         val candidates = ArrayList<Candidate>()
         var failed = 0
-        for (seed in seeds) {
-            val tracks = try {
-                source.similarTo(seed, PER_SEED)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
+        for (tracks in source.similarToAll(seeds, PER_SEED)) {
+            if (tracks == null) {
                 failed++
                 continue
             }
@@ -79,6 +110,7 @@ class Discoverer(
         const val DEFAULT_COUNT = 20
         const val RECENT_DAYS = 30
         private const val SEEDS = 5
+        private const val MAX_SEEDS_PER_ARTIST = 2
         private const val PER_SEED = 25
         private const val DAY_MILLIS = 86_400_000L
     }

@@ -48,4 +48,22 @@ class ListeningSource(
             newestFirst = true,
         ).mapNotNull { it.toListen() }
     }
+
+    /** The active user's favorited songs (hearts), mapped to AI tracks. */
+    suspend fun likedTracks(): List<Track> = try {
+        userSongs.listLiked(emptySet()).mapNotNull { it.toTrack() }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** IDs of songs the active user disliked (thumbs down). */
+    suspend fun dislikedIds(): Set<String> = try {
+        userSongs.listDislikedIds()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptySet()
+    }
 }
