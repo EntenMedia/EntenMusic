@@ -348,7 +348,9 @@ internal fun PlayableSong.toMediaItem(): MediaItem =
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artists.joinToString(", "))
-                .setArtworkUri(artwork)
+                .setArtworkUri(
+                    artwork?.let { Uri.parse(de.entenmusic.artwork.BestQualityCover.bestDirectUrl(it.toString())) },
+                )
                 .build()
         )
         .build()

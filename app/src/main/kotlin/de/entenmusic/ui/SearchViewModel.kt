@@ -137,7 +137,7 @@ class SearchViewModel(
                         ),
                         item.song,
                         // The song's own cover, else the picture YouTube has of its video
-                        song.thumbnail?.toString() ?: "https://i.ytimg.com/vi/${song.id}/mqdefault.jpg",
+                        song.thumbnail?.toString() ?: "https://i.ytimg.com/vi/${song.id}/hqdefault.jpg",
                     )
                 },
         )

@@ -75,7 +75,10 @@ class EntenApplication : Application(), SingletonImageLoader.Factory {
             .memoryCache {
                 MemoryCache.Builder().maxSizePercent(context, IMAGE_MEMORY_SHARE).build()
             }
-            .components { add(de.entenmusic.account.ServerCoverFetcher.Factory(subsonic)) }
+            .components {
+                add(de.entenmusic.artwork.BestQualityCoverInterceptor())
+                add(de.entenmusic.account.ServerCoverFetcher.Factory(subsonic))
+            }
             .diskCache {
                 DiskCache.Builder()
                     .directory(context.cacheDir.resolve("image_cache").toOkioPath())

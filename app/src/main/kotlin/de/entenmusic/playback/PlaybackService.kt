@@ -49,6 +49,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -95,10 +96,6 @@ import de.entenmusic.audio.SoftwareEqualizer
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import me.knighthat.kreate3.provider.youtube.YouTubeProvider
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 import org.koin.android.ext.android.inject
 
 internal const val SCHEME = "entenmusic"
@@ -136,13 +133,15 @@ private const val BUFFER_FOR_PLAYBACK_MS = 2_500
 private const val BUFFER_AFTER_REBUFFER_MS = 5_000
 private const val SCREEN_OFF_CHECK_MS = 5_000L
 private const val FADE_TICK_MS = 100L
-private const val CROSSFADE_TICK_MS = 50L
+private const val CROSSFADE_TICK_MS = 25L
 private const val WIDGET_COVER_PX = 200
 private const val RAMP_START = 0.05f
 private const val RAMP_TICK_MS = 500L
-private const val CROSSFADE_PREPARE_MS = 3_000L
+private const val CROSSFADE_PREPARE_MS = 4_000L
 private const val MIN_CROSSFADE_MS = 1_000L
-private const val TAIL_TOLERANCE_MS = 250L
+private const val CROSSFADE_MAX_BACKWARD_DRIFT_MS = 40L
+private const val CROSSFADE_MAX_AHEAD_WAIT_MS = 1_500L
+private const val CROSSFADE_START_TIMEOUT_MS = 250L
 
 /** The session extra that says the song's repeat is the single one. */
 internal const val EXTRA_REPEAT_ONCE = "repeat_once"
@@ -191,6 +190,8 @@ class PlaybackService : MediaLibraryService() {
 
     /** The cut of a loud song, part of the player's volume, the fade of the sleep timer is the other. */
     private var levelVolume = 1f
+    /** The current song's loudness boost in millibels, mirrored onto an isolated crossfade player. */
+    private var levelBoostMb = 0
 
     /** The fade between songs, 1 outside it, see [SongFade]. Part of the player's volume too. */
     private var fadeGain = 1f
@@ -277,7 +278,7 @@ class PlaybackService : MediaLibraryService() {
         audioSettings.state
             .map { it.fadeSeconds }
             .distinctUntilChanged()
-            .onEach { restartFade() }
+            .onEach { restartFade(force = true) }
             .launchIn(mainScope)
         session = MediaLibrarySession.Builder(this, player, SessionCallback()).build()
         watchReactionButtons(player)
@@ -853,6 +854,7 @@ class PlaybackService : MediaLibraryService() {
         else
             LoudnessLeveler.Level.NONE
         levelVolume = level.volume
+        levelBoostMb = level.boostMb
         // While the sleep timer fades the music out it sets the volume itself
         if (!sleepTimer.isActive) player.volume = castMute * alarmGain * levelVolume * fadeGain
         // The user's own boost above the device maximum is done in the sound itself, the system effect
@@ -863,16 +865,45 @@ class PlaybackService : MediaLibraryService() {
 
     /** Sets the fade again whenever the position or the playing state jumps. */
     private inner class FadeWatcher : Player.Listener {
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK && !handoffActive) {
+                val sameItem = oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                    oldPosition.mediaItem?.mediaId == newPosition.mediaItem?.mediaId
+                if (sameItem) {
+                    skipFadeInMediaId = null
+                    stopTail()
+                }
+                restartFade(force = sameItem)
+            }
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && !handoffActive && !crossing) {
+                val currentId = player.currentMediaItem?.mediaId
+                if (currentId != skipFadeInMediaId) skipFadeInMediaId = null
+            }
             if (events.containsAny(
-                    Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
-                    Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
                 )
-            ) restartFade()
+            ) {
+                val force = events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                )
+                restartFade(force = force)
+            }
             // Loading the next song is no pause, the old one goes on meanwhile
             val loading = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING &&
                 player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
-            if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED) &&
+            if (!handoffActive &&
+                events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED) &&
                 !player.isPlaying && !loading
             ) stopTail()
         }
@@ -882,43 +913,77 @@ class PlaybackService : MediaLibraryService() {
     private var tailJob: Job? = null
     private var tail: ExoPlayer? = null
     private var crossing = false
+    private var handoffActive = false
+    private var crossfadingKey: String? = null
+    private var skipFadeInMediaId: String? = null
 
-    private fun stopTail() {
+    private fun releaseTail() {
         tailJob?.cancel()
         tailJob = null
         tail?.release()
         tail = null
+        handoffActive = false
         if (crossing) {
             crossing = false
             setFade(1f)
         }
     }
 
-    /**
-     * Crossfade: shortly before the song ends a second player, made only now, is set to the
-     * place where the fade starts. When it starts the second player plays the end of the old song
-     * and fades it out, while the main player goes on to the next song and fades it in (the fade
-     * in of [SongFade]). Then the second player is released. It has no queue, session or screen.
-     * Without a next song, with repeat-one, the sleep timer at the song's end, Cast or a second
-     * player that isn't ready in time, the song fades out on its own as before.
-     */
-    private fun scheduleCrossfade() {
+    private fun stopTail() {
         crossJob?.cancel()
+        crossJob = null
+        crossfadingKey = null
+        releaseTail()
+    }
+
+    /**
+     * Crossfade: shortly before the song ends a second player on its own audio session is prepared
+     * exactly at the fade start. When both players line up without jumping backwards, the second
+     * player plays the end of the old song and fades it out while the main player switches to the
+     * next song and fades it in with equal power. Without a next song, with repeat-one, the sleep
+     * timer at the song's end, Cast, or if the second player isn't ready in time, the song fades
+     * out on its own without repeating audio.
+     */
+    private fun scheduleCrossfade(force: Boolean = false) {
         val player = session?.player ?: return
         val fadeSetting = audioSettings.state.value.fadeSeconds * 1000L
-        if (fadeSetting <= 0) return
-        crossJob = mainScope.launch {
-            val item = player.currentMediaItem ?: return@launch
-            val duration = player.duration
-            if (!player.isPlaying || duration == C.TIME_UNSET || player.isCurrentMediaItemLive || !player.hasNextMediaItem() ||
-                player.repeatMode == Player.REPEAT_MODE_ONE || castMute == 0f || sleepAtTrackEnd
-            ) return@launch
-            val fade = minOf(fadeSetting, duration / 2)
-            if (fade < MIN_CROSSFADE_MS) return@launch
-            val startAt = duration - fade
+        if (fadeSetting <= 0) {
+            stopTail()
+            return
+        }
+        val item = player.currentMediaItem ?: run {
+            stopTail()
+            return
+        }
+        val duration = player.duration
+        val nextIndex = if (player.hasNextMediaItem()) player.nextMediaItemIndex else C.INDEX_UNSET
+        val nextId = if (nextIndex != C.INDEX_UNSET) player.getMediaItemAt(nextIndex).mediaId else ""
+        val key = "${item.mediaId}|$fadeSetting|$duration|$nextId"
+        if (!force && crossJob?.isActive == true && crossfadingKey == key) return
 
+        crossJob?.cancel()
+        crossJob = null
+        crossfadingKey = null
+        if (!player.isPlaying || duration == C.TIME_UNSET || player.isCurrentMediaItemLive ||
+            nextIndex == C.INDEX_UNSET || player.repeatMode == Player.REPEAT_MODE_ONE ||
+            castMute == 0f || sleepAtTrackEnd
+        ) return
+        val fade = minOf(fadeSetting, duration / 2)
+        if (fade < MIN_CROSSFADE_MS) return
+        val startAt = duration - fade
+        if (player.currentPosition > startAt + CROSSFADE_MAX_BACKWARD_DRIFT_MS) return
+
+        crossfadingKey = key
+        crossJob = mainScope.launch {
             // Wait for the moment to prepare
             while (true) {
+                if (player.currentMediaItem?.mediaId != item.mediaId || !player.playWhenReady ||
+                    !player.hasNextMediaItem() || player.repeatMode == Player.REPEAT_MODE_ONE ||
+                    castMute == 0f || sleepAtTrackEnd
+                ) {
+                    crossfadingKey = null
+                    return@launch
+                }
                 val left = startAt - CROSSFADE_PREPARE_MS - player.currentPosition
                 if (left <= 0) break
                 delay(left.coerceIn(50L, 1000L))
@@ -929,13 +994,16 @@ class PlaybackService : MediaLibraryService() {
             launch(Dispatchers.IO) {
                 if (SongIds.isYouTube(next.mediaId)) runCatching { picker.pick(next.mediaId) }
             }
-            stopTail()
-            // Same equalizer, boost and system effects as the player, or the old song would get quieter
-            val state = audioSettings.state.value
+            releaseTail()
+            // Keep the second player on its own audio session so Bluetooth/HAL doesn't glitch and
+            // changing the main player's loudness enhancer for the next song can't jump the old song
+            val prepState = audioSettings.state.value
             val equalizer = SoftwareEqualizer().apply {
-                set(state.equalizerEnabled && !effects.equalizerAvailable, state.preset)
+                set(prepState.equalizerEnabled, prepState.preset)
             }
-            val boost = de.entenmusic.audio.SoftwareBoost().apply { set(state.boostPercent) }
+            val boost = de.entenmusic.audio.SoftwareBoost().apply {
+                set(SongFade.combinedBoostPercent(prepState.boostPercent, levelBoostMb))
+            }
             val second = ExoPlayer.Builder(this@PlaybackService, soundRenderers(equalizer, boost))
                 .setMediaSourceFactory(newMediaSourceFactory())
                 .setAudioAttributes(
@@ -944,64 +1012,135 @@ class PlaybackService : MediaLibraryService() {
                 )
                 .build()
             tail = second
-            (player as? ExoPlayer)?.let { second.audioSessionId = it.audioSessionId }
+            second.setSeekParameters(SeekParameters.EXACT)
+            second.playWhenReady = false
             second.volume = 0f
             second.playbackParameters = player.playbackParameters
-            second.setMediaItem(item)
+            second.setMediaItem(item, startAt)
             second.prepare()
-            second.seekTo(startAt)
 
             while (true) {
-                val left = startAt - player.currentPosition
-                if (left <= 0) break
-                delay(left.coerceIn(10L, 200L))
+                if (player.currentMediaItem?.mediaId != item.mediaId || !player.playWhenReady ||
+                    player.playbackState == Player.STATE_ENDED || !player.hasNextMediaItem() ||
+                    player.repeatMode == Player.REPEAT_MODE_ONE || castMute == 0f || sleepAtTrackEnd ||
+                    second.playerError != null
+                ) {
+                    second.playerError?.let { Logger.w(it, "Crossfade") { "Tail prepare failed" } }
+                    releaseTail()
+                    crossfadingKey = null
+                    return@launch
+                }
+                val pos = player.currentPosition
+                if (pos >= startAt) {
+                    if (second.playbackState != Player.STATE_READY) {
+                        if (pos - startAt > CROSSFADE_MAX_BACKWARD_DRIFT_MS) {
+                            releaseTail()
+                            crossfadingKey = null
+                            return@launch
+                        }
+                        delay(10L)
+                        continue
+                    }
+                    when (
+                        SongFade.crossfadeHandoff(
+                            playerPosMs = pos,
+                            tailPosMs = second.currentPosition,
+                            maxBackwardDriftMs = CROSSFADE_MAX_BACKWARD_DRIFT_MS,
+                            maxAheadWaitMs = CROSSFADE_MAX_AHEAD_WAIT_MS,
+                        )
+                    ) {
+                        SongFade.Handoff.START -> break
+                        SongFade.Handoff.WAIT -> {
+                            delay(10L)
+                            continue
+                        }
+                        SongFade.Handoff.ABORT -> {
+                            releaseTail()
+                            crossfadingKey = null
+                            return@launch
+                        }
+                    }
+                }
+                val left = startAt - pos
+                delay(left.coerceIn(5L, 100L))
             }
-            if (second.playbackState != Player.STATE_READY) {
-                // Not ready in time: no crossfade, the song fades out as before
-                stopTail()
+
+            // Refresh EQ/boost and capture the old song's final loudness right before handoff
+            val handoffState = audioSettings.state.value
+            val oldLevel = levelVolume
+            equalizer.set(handoffState.equalizerEnabled, handoffState.preset)
+            boost.set(SongFade.combinedBoostPercent(handoffState.boostPercent, levelBoostMb))
+            second.volume = castMute * alarmGain * oldLevel
+            handoffActive = true
+            crossing = true
+            skipFadeInMediaId = next.mediaId
+            second.play()
+
+            val waitStart = SystemClock.elapsedRealtime()
+            while (!second.isPlaying &&
+                second.playerError == null &&
+                second.playbackState != Player.STATE_ENDED &&
+                SystemClock.elapsedRealtime() - waitStart < CROSSFADE_START_TIMEOUT_MS
+            ) {
+                delay(10L)
+            }
+            if (!second.isPlaying || second.playerError != null || second.playbackState == Player.STATE_ENDED ||
+                player.currentMediaItem?.mediaId != item.mediaId || !player.hasNextMediaItem() || !player.playWhenReady
+            ) {
+                second.playerError?.let { Logger.w(it, "Crossfade") { "Tail start failed" } }
+                skipFadeInMediaId = null
+                releaseTail()
+                crossfadingKey = null
                 return@launch
             }
-            // Seeking again makes the second player load anew, so only when it is really off
-            if (abs(second.currentPosition - player.currentPosition) > TAIL_TOLERANCE_MS) {
-                second.seekTo(player.currentPosition)
-            }
-            // The level of the old song, the next one brings its own
-            val oldLevel = levelVolume
-            second.volume = castMute * alarmGain * oldLevel
-            second.play()
-            crossing = true
+
             setFade(0f)
             player.seekToNextMediaItem()
+            handoffActive = false
             tailJob = runCrossfade(player, second, fade, oldLevel)
         }
     }
 
     /**
      * Fades the old song out on the second player and the new one in on the main player, on one
-     * clock and with equal power (cosine and sine), so the loudness stays the same all through.
+     * clock and with equal power (cosine and sine), so the loudness stays steady all through.
      * Then the second player is released.
      */
     private fun runCrossfade(player: Player, second: ExoPlayer, fade: Long, oldLevel: Float): Job = mainScope.launch {
         val asked = SystemClock.elapsedRealtime()
         // While the next song still loads the old one stays at full volume
-        while (!player.isPlaying && SystemClock.elapsedRealtime() - asked < fade / 2) delay(CROSSFADE_TICK_MS)
+        while (!player.isPlaying &&
+            second.playbackState != Player.STATE_ENDED &&
+            second.playerError == null &&
+            SystemClock.elapsedRealtime() - asked < fade / 2
+        ) {
+            delay(CROSSFADE_TICK_MS)
+        }
         val began = SystemClock.elapsedRealtime()
-        val length = (fade - (began - asked)).coerceAtLeast(MIN_CROSSFADE_MS)
-        while (true) {
+        val rawLength = (fade - (began - asked)).coerceAtLeast(MIN_CROSSFADE_MS)
+        val tailRemaining = if (second.duration != C.TIME_UNSET && second.duration > second.currentPosition) {
+            second.duration - second.currentPosition
+        } else {
+            rawLength
+        }
+        val length = minOf(rawLength, tailRemaining).coerceAtLeast(CROSSFADE_TICK_MS)
+        while (second.playbackState != Player.STATE_ENDED && second.playerError == null) {
             val t = (SystemClock.elapsedRealtime() - began).toFloat() / length
             if (t >= 1f) break
-            val angle = t * (PI.toFloat() / 2f)
-            second.volume = castMute * alarmGain * oldLevel * cos(angle)
-            setFade(sin(angle))
+            val (outGain, inGain) = SongFade.equalPowerGains(t)
+            second.volume = castMute * alarmGain * oldLevel * outGain
+            setFade(inGain)
             delay(CROSSFADE_TICK_MS)
         }
         crossing = false
+        crossfadingKey = null
         setFade(1f)
         if (tail === second) {
             second.release()
             tail = null
         }
-        // The fade out at this song's own end is followed again
+        tailJob = null
+        // The fade out at this song's own end is followed again (without fading in a second time)
         restartFade()
     }
 
@@ -1009,8 +1148,8 @@ class PlaybackService : MediaLibraryService() {
      * Follows the fade of the playing song. It waits until the next fade starts and only ticks
      * while one runs, so a song without fades costs nothing.
      */
-    private fun restartFade() {
-        scheduleCrossfade()
+    private fun restartFade(force: Boolean = false) {
+        if (!handoffActive && !crossing) scheduleCrossfade(force)
         fadeJob?.cancel()
         val player = session?.player ?: return
         fadeJob = mainScope.launch {
@@ -1022,7 +1161,10 @@ class PlaybackService : MediaLibraryService() {
                     continue
                 }
                 val duration = player.duration
+                val currentId = player.currentMediaItem?.mediaId
+                val fadeOutOnly = currentId != null && currentId == skipFadeInMediaId
                 val wait = if (!player.isPlaying || duration == C.TIME_UNSET || player.isCurrentMediaItemLive) null
+                else if (fadeOutOnly) SongFade.msUntilFadeOut(player.currentPosition, duration, fadeMs)
                 else SongFade.msUntilFade(player.currentPosition, duration, fadeMs)
                 if (wait == null) {
                     setFade(1f)
@@ -1033,7 +1175,10 @@ class PlaybackService : MediaLibraryService() {
                     delay(wait)
                     continue
                 }
-                setFade(SongFade.gain(player.currentPosition, duration, fadeMs))
+                setFade(
+                    if (fadeOutOnly) SongFade.gainOut(player.currentPosition, duration, fadeMs)
+                    else SongFade.gain(player.currentPosition, duration, fadeMs),
+                )
                 delay(FADE_TICK_MS)
             }
         }

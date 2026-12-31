@@ -143,7 +143,9 @@ internal class CastBridge(
                 putString(MediaMetadata.KEY_ARTIST, item.mediaMetadata.artist?.toString().orEmpty())
                 // The TV can only load a cover from the internet, so a local address never goes
                 // there; a YouTube song then shows the picture YouTube keeps for its video
-                val art = item.mediaMetadata.artworkUri?.takeIf { it.scheme == "https" || it.scheme == "http" }
+                val art = item.mediaMetadata.artworkUri
+                    ?.takeIf { it.scheme == "https" || it.scheme == "http" }
+                    ?.let { android.net.Uri.parse(de.entenmusic.artwork.BestQualityCover.bestDirectUrl(it.toString())) }
                     ?: id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
                         ?.let { android.net.Uri.parse("https://i.ytimg.com/vi/$it/hqdefault.jpg") }
                 art?.let { addImage(WebImage(it)) }

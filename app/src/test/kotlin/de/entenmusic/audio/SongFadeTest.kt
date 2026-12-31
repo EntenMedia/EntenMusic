@@ -66,4 +66,50 @@ class SongFadeTest {
         assertEquals(94_000L, SongFade.msUntilFade(100_000, song, fade))
         assertEquals(0L, SongFade.msUntilFade(195_000, song, fade))
     }
+
+    @Test
+    fun fadeOutOnlyDoesNotDipAfterCrossfade() {
+        assertEquals(1f, SongFade.gainOut(0, song, fade), 0f)
+        assertEquals(1f, SongFade.gainOut(4_500, song, fade), 0f)
+        assertEquals(189_500L, SongFade.msUntilFadeOut(4_500, song, fade))
+        assertEquals(0.5f, SongFade.gainOut(197_000, song, fade), 0.001f)
+        assertEquals(0L, SongFade.msUntilFadeOut(195_000, song, fade))
+        assertNull(SongFade.msUntilFadeOut(4_500, song, 0))
+    }
+
+    @Test
+    fun crossfadeHandoffGuardsAgainstBackwardLoops() {
+        assertEquals(SongFade.Handoff.START, SongFade.crossfadeHandoff(194_000, 194_000))
+        assertEquals(SongFade.Handoff.START, SongFade.crossfadeHandoff(194_040, 194_000))
+        assertEquals(SongFade.Handoff.WAIT, SongFade.crossfadeHandoff(193_900, 194_000))
+        assertEquals(SongFade.Handoff.ABORT, SongFade.crossfadeHandoff(194_041, 194_000))
+        assertEquals(SongFade.Handoff.ABORT, SongFade.crossfadeHandoff(194_750, 194_000))
+        assertEquals(SongFade.Handoff.ABORT, SongFade.crossfadeHandoff(192_000, 194_000))
+    }
+
+    @Test
+    fun equalPowerGainsKeepConstantPower() {
+        val (outStart, inStart) = SongFade.equalPowerGains(0f)
+        assertEquals(1f, outStart, 0.0001f)
+        assertEquals(0f, inStart, 0.0001f)
+
+        val (outMid, inMid) = SongFade.equalPowerGains(0.5f)
+        assertEquals(1f, outMid * outMid + inMid * inMid, 0.0001f)
+
+        val (outQuarter, inQuarter) = SongFade.equalPowerGains(0.25f)
+        assertEquals(1f, outQuarter * outQuarter + inQuarter * inQuarter, 0.0001f)
+
+        val (outEnd, inEnd) = SongFade.equalPowerGains(1f)
+        assertEquals(0f, outEnd, 0.0001f)
+        assertEquals(1f, inEnd, 0.0001f)
+    }
+
+    @Test
+    fun combinedBoostPercentMirrorsMillibelGain() {
+        assertEquals(100, SongFade.combinedBoostPercent(100, 0))
+        assertEquals(150, SongFade.combinedBoostPercent(150, 0))
+        assertEquals(158, SongFade.combinedBoostPercent(100, 400))
+        assertEquals(200, SongFade.combinedBoostPercent(100, 602))
+        assertEquals(100, SongFade.combinedBoostPercent(80, -100))
+    }
 }
