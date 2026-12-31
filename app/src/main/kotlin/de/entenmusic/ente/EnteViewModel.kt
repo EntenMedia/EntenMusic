@@ -39,8 +39,10 @@ import de.entenmusic.ai.ListeningRecap
 import de.entenmusic.ai.ListeningStats
 import de.entenmusic.ai.SimilarityLevel
 import de.entenmusic.ai.Track
+import de.entenmusic.R
 import de.entenmusic.ai.YouTubeCandidateSource
 import de.entenmusic.library.LikedStore
+import de.entenmusic.library.SongListSaver
 import de.entenmusic.library.SongStore
 import de.entenmusic.playback.PlayableSong
 import kotlinx.coroutines.CancellationException
@@ -85,6 +87,10 @@ data class EnteState(
     val wishWithoutModel: Boolean = false,
     /** Why Gemini failed on the last wish, `null` when it did not (or failed in a way with no advice). */
     val wishModelError: AiErrorKind? = null,
+    /** Suggested playlist name derived from the last wish, `null` when generic default should be used. */
+    val wishPlaylistName: String? = null,
+    /** Playlist automatically created when the user explicitly asked for one (name to song count). */
+    val wishSavedPlaylist: Pair<String, Int>? = null,
 )
 
 /** A best-of list of the last [days] days, [tracks] the most played first. */
@@ -114,6 +120,7 @@ class EnteViewModel(
     private val playlists: PlaylistRepository,
     private val model: EnteLanguageModel,
     private val likedStore: LikedStore,
+    private val songSaver: SongListSaver,
     private val context: android.content.Context,
 ) : ViewModel() {
 
@@ -227,7 +234,16 @@ class EnteViewModel(
     fun wish(text: String) {
         val wish = text.trim().take(EntePrompts.MAX_WISH_CHARS)
         if (wish.isEmpty() || _state.value.wishWorking) return
-        _state.value = _state.value.copy(wishWorking = true, wishReply = null, wishTracks = emptyList(), wishModelError = null)
+        val intent = EntePrompts.parseWishIntent(wish)
+        val topic = intent.cleanQuery.ifBlank { wish }
+        _state.value = _state.value.copy(
+            wishWorking = true,
+            wishReply = null,
+            wishTracks = emptyList(),
+            wishModelError = null,
+            wishPlaylistName = null,
+            wishSavedPlaylist = null,
+        )
         viewModelScope.launch {
             guarded {
                 val history = history()
@@ -248,8 +264,8 @@ class EnteViewModel(
 
                 var modelFailed = false
                 var modelError: AiErrorKind? = null
-                val terms = try {
-                    EntePrompts.queries(
+                val plan = try {
+                    EntePrompts.parseWishPlan(
                         withTimeout(MODEL_TIMEOUT_MS) {
                             model.generate(
                                 prompt = EntePrompts.wishPrompt(wish, profile.topArtists(3), json = true),
@@ -265,8 +281,11 @@ class EnteViewModel(
                 } catch (e: Exception) {
                     modelFailed = true
                     modelError = (e as? GeminiException)?.kind
-                    emptyList()
-                }.ifEmpty { listOf(wish) }
+                    EntePrompts.WishPlan(emptyList())
+                }
+                val terms = plan.queries.ifEmpty { listOf(topic) }
+                val suggestedName = plan.playlistName ?: intent.playlistName
+                val wantsPlaylist = intent.wantsPlaylist || plan.createPlaylist
 
                 // Focused search terms run side by side; Recommender merges duplicates with a consensus bonus
                 val found = ArrayList<Candidate>()
@@ -352,11 +371,33 @@ class EnteViewModel(
                     modelError = (e as? GeminiException)?.kind
                     null
                 }
+                val playlistName = suggestedName ?: context.getString(R.string.ente_wish_playlist_name)
+                val savedPlaylist = if (wantsPlaylist && ranked.isNotEmpty()) {
+                    val ids = ranked.mapNotNull { track ->
+                        val remote = candidates.remoteSong(track.id) ?: return@mapNotNull null
+                        val stored = try {
+                            store.store(remote)
+                            true
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (stored) track.id else null
+                    }
+                    if (ids.isNotEmpty()) {
+                        val added = songSaver.save(playlistName, ids)
+                        if (added > 0) playlistName to added else null
+                    } else null
+                } else null
+
                 _state.value = _state.value.copy(
-                    wishReply = said ?: EntePrompts.fallbackReply(wish, ranked),
+                    wishReply = said ?: EntePrompts.fallbackReply(topic, ranked),
                     wishTracks = ranked,
                     wishWithoutModel = modelFailed,
                     wishModelError = modelError,
+                    wishPlaylistName = suggestedName,
+                    wishSavedPlaylist = savedPlaylist,
                 )
             }
             _state.value = _state.value.copy(wishWorking = false)

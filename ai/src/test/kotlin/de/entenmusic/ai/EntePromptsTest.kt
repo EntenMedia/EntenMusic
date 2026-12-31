@@ -116,4 +116,46 @@ class EntePromptsTest {
         assertTrue("id31 |" !in prompt)
         assertTrue("\nBreak" !in prompt)
     }
+
+    @Test
+    fun parseWishIntentRecognizesPlaylistRequestsAndCleansFiller() {
+        val german = EntePrompts.parseWishIntent("erstelle mir eine Playlist mit Sommer Hits")
+        assertTrue(german.wantsPlaylist)
+        assertEquals("Sommer Hits", german.cleanQuery)
+        assertEquals("Sommer Hits", german.playlistName)
+
+        val polite = EntePrompts.parseWishIntent("Kannst du mir bitte eine Wiedergabeliste für den Sommer machen?")
+        assertTrue(polite.wantsPlaylist)
+        assertEquals("den Sommer", polite.cleanQuery)
+        assertEquals("Den Sommer", polite.playlistName)
+
+        val trailing = EntePrompts.parseWishIntent("90er Rock Playlist erstellen bitte!")
+        assertTrue(trailing.wantsPlaylist)
+        assertEquals("90er Rock", trailing.cleanQuery)
+        assertEquals("90er Rock", trailing.playlistName)
+
+        val english = EntePrompts.parseWishIntent("create me a playlist with chill beats")
+        assertTrue(english.wantsPlaylist)
+        assertEquals("chill beats", english.cleanQuery)
+        assertEquals("Chill beats", english.playlistName)
+
+        val searchOnly = EntePrompts.parseWishIntent("suche mir ruhige Klaviermusik bitte")
+        assertTrue(!searchOnly.wantsPlaylist)
+        assertEquals("ruhige Klaviermusik", searchOnly.cleanQuery)
+        assertEquals("Ruhige Klaviermusik", searchOnly.playlistName)
+    }
+
+    @Test
+    fun parseWishPlanReadsQueriesIntentAndTitleFromJson() {
+        val raw = """{"queries":["Sommer Hits","Summer Pop"],"createPlaylist":true,"playlistName":"sommer \"26\""}"""
+        val plan = EntePrompts.parseWishPlan(raw)
+        assertEquals(listOf("Sommer Hits", "Summer Pop"), plan.queries)
+        assertTrue(plan.createPlaylist)
+        assertEquals("Sommer \"26\"", plan.playlistName)
+
+        val simple = EntePrompts.parseWishPlan("""{"queries":["Lo-Fi Beats"]}""")
+        assertEquals(listOf("Lo-Fi Beats"), simple.queries)
+        assertTrue(!simple.createPlaylist)
+        assertNull(simple.playlistName)
+    }
 }

@@ -28,9 +28,49 @@ object EntePrompts {
     const val MAX_RERANK_CANDIDATES = 30
     private const val MAX_QUERIES = 3
     private const val MAX_QUERY_CHARS = 60
+    private const val MAX_PLAYLIST_NAME_CHARS = 60
     private const val MAX_REPLY_CHARS = 400
     private const val REPLY_TRACKS = 3
     private const val CONTEXT_ARTISTS = 3
+
+    private val LEADING_PLAYLIST_PREFIX = Regex(
+        """^(?:(?:kannst|könntest|würdest)\s+du\s+)?(?:(?:bitte|mal|doch)\s+)*(?:erstell(?:e|en)?|mach(?:e|en)?|bau(?:e|en)?|generier(?:e|en)?|leg(?:e|en)?|create|make|build|generate)(?:\s+(?:mir|uns|me|us))?(?:\s+(?:bitte|mal|doch))?(?:\s+(?:eine|ein|ne|einen|die|a|an|the))?\s+(?:playlist|wiedergabeliste)(?:\s+(?:an|mit|für|fuer|zum|zur|voller|über|ueber|von|with|for|of|about))?\s+""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val SIMPLE_PLAYLIST_PREFIX = Regex(
+        """^(?:(?:kannst|könntest|würdest)\s+du\s+)?(?:(?:mir|uns|me|us)\s+)?(?:(?:bitte|mal|doch)\s+)*(?:(?:eine|ein|ne|die|a|an|the)\s+)?(?:playlist|wiedergabeliste)(?:\s+(?:mit|für|fuer|zum|zur|voller|über|ueber|von|with|for|of|about))?\s+""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val TRAILING_PLAYLIST_SUFFIX = Regex(
+        """\s+(?:als\s+)?(?:playlist|wiedergabeliste)(?:\s+(?:erstellen|anlegen|machen|bauen|speichern|generieren))?(?:\s+(?:bitte|danke))?[.!?]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val TRAILING_PLAYLIST_VERB = Regex(
+        """\s+(?:erstellen|anlegen|machen|bauen|speichern|generieren)(?:\s+(?:bitte|danke))?[.!?]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val LEADING_FILLER = Regex(
+        """^(?:(?:ich\s+(?:möchte|moechte|will|hätte|haette|wünsche|wuensche)\s+(?:gerne?|mir)\s+)|(?:spiel(?:e)?|such(?:e)?|zeig(?:e)?)\s+(?:(?:mir|uns)\s+)?(?:bitte\s+)?)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val TRAILING_FILLER = Regex(
+        """[\s.!?,;]+(?:bitte|danke)?[\s.!?,;]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Result of analyzing the user's raw wish text without needing the language model. */
+    data class WishIntent(
+        val wantsPlaylist: Boolean,
+        val cleanQuery: String,
+        val playlistName: String?,
+    )
+
+    /** Structured plan extracted from Gemini's JSON response to [wishPrompt]. */
+    data class WishPlan(
+        val queries: List<String>,
+        val playlistName: String? = null,
+        val createPlaylist: Boolean = false,
+    )
 
     /** System instruction for Gemini calls from the Ente assistant. */
     const val SYSTEM_INSTRUCTION =
@@ -38,8 +78,54 @@ object EntePrompts {
             "Erfinde niemals Songs oder IDs und halte dich exakt an das gewünschte Ausgabeformat."
 
     /**
+     * Parses playlist-creation phrasing and removes conversational filler so fallback searches and
+     * suggested playlist titles stay focused (e.g. "erstelle mir eine Playlist mit Sommer Hits"
+     * becomes query "Sommer Hits", wantsPlaylist = true, playlistName = "Sommer Hits").
+     */
+    fun parseWishIntent(wish: String): WishIntent {
+        val original = clean(wish)
+        if (original.isEmpty()) return WishIntent(false, "", null)
+
+        var text = original
+        var wantsPlaylist = false
+
+        val leadMatch = LEADING_PLAYLIST_PREFIX.find(text)
+        if (leadMatch != null) {
+            wantsPlaylist = true
+            text = text.removeRange(leadMatch.range).trim()
+            text = TRAILING_PLAYLIST_VERB.replace(text, "").trim()
+        } else {
+            val simpleMatch = SIMPLE_PLAYLIST_PREFIX.find(text)
+            if (simpleMatch != null) {
+                wantsPlaylist = true
+                text = text.removeRange(simpleMatch.range).trim()
+                text = TRAILING_PLAYLIST_VERB.replace(text, "").trim()
+            } else {
+                val trailMatch = TRAILING_PLAYLIST_SUFFIX.find(text)
+                if (trailMatch != null) {
+                    wantsPlaylist = true
+                    text = text.removeRange(trailMatch.range).trim()
+                }
+            }
+        }
+
+        if (!wantsPlaylist) {
+            text = LEADING_FILLER.replace(text, "").trim()
+        }
+        val stripped = TRAILING_FILLER.replace(text, "").trim()
+        val topic = stripped.ifEmpty { original }
+        val hasTopic = stripped.isNotEmpty()
+        return WishIntent(
+            wantsPlaylist = wantsPlaylist,
+            cleanQuery = topic,
+            playlistName = if (hasTopic) formatPlaylistName(topic) else null,
+        )
+    }
+
+    /**
      * Asks for 1 to 3 short YouTube Music search terms for [wish].
-     * When [json] is true, asks for `{"queries":[...]}` so structured Gemini output can be parsed reliably.
+     * When [json] is true, asks for `{"queries":[...],"createPlaylist":false,"playlistName":"..."}`
+     * so structured Gemini output also provides intent and a clean playlist title.
      * Up to [CONTEXT_ARTISTS] from [topArtists] give gentle taste context without overriding the wish.
      */
     fun wishPrompt(
@@ -51,12 +137,25 @@ object EntePrompts {
         val hint = if (taste.isEmpty()) "" else
             " Hörgeschmack (nur falls zum Wunsch passend, niemals den Wunsch überstimmen): ${taste.joinToString(", ")}."
         val format = if (json) {
-            "Antworte NUR als JSON im Format {\"queries\":[\"begriff 1\",\"begriff 2\"]} mit 1 bis 3 kurzen Suchbegriffen für YouTube Music."
+            "Antworte NUR als JSON im Format " +
+                "{\"queries\":[\"begriff 1\",\"begriff 2\"],\"createPlaylist\":false,\"playlistName\":\"Kurzer Titel\"} " +
+                "mit 1 bis 3 kurzen Suchbegriffen für YouTube Music. Setze createPlaylist auf true, wenn der Nutzer eine Playlist erstellen lassen möchte."
         } else {
             "Antworte NUR mit 1 bis 3 kurzen Suchbegriffen für YouTube Music, durch Semikolon getrennt. " +
                 "Keine Erklärung, keine Anführungszeichen, keine Nummerierung."
         }
         return "$format$hint\nWunsch: ${clean(wish)}"
+    }
+
+    /** Parses queries plus optional playlist intent and title from Gemini's JSON response. */
+    fun parseWishPlan(modelText: String?): WishPlan {
+        val queries = queries(modelText)
+        val rawName = extractJsonString(modelText, field = "playlistName")
+        return WishPlan(
+            queries = queries,
+            playlistName = rawName?.let(::formatPlaylistName),
+            createPlaylist = extractJsonBoolean(modelText, field = "createPlaylist"),
+        )
     }
 
     /** Asks Gemini to reorder existing candidate songs for [wish] using strictly their real IDs. */
@@ -197,6 +296,39 @@ object EntePrompts {
             }
         }
         return null
+    }
+
+    private fun extractJsonString(modelText: String?, field: String): String? {
+        val text = stripCodeFence(modelText.orEmpty())
+        if (!text.startsWith('{')) return null
+        val match = Regex(""""${Regex.escape(field)}"\s*:\s*"""").find(text) ?: return null
+        return readJsonString(text, match.range.last)?.first
+    }
+
+    private fun extractJsonBoolean(modelText: String?, field: String): Boolean {
+        val text = stripCodeFence(modelText.orEmpty())
+        if (!text.startsWith('{')) return false
+        val match = Regex(""""${Regex.escape(field)}"\s*:\s*(true|false)\b""", RegexOption.IGNORE_CASE).find(text)
+            ?: return false
+        return match.groupValues[1].equals("true", ignoreCase = true)
+    }
+
+    private fun formatPlaylistName(raw: String): String? {
+        var cleaned = clean(raw)
+            .trim('.', '!', '?', ',', ';', ':', '-', '•')
+            .trim()
+        if (cleaned.length >= 2 &&
+            ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+                (cleaned.startsWith('\'') && cleaned.endsWith('\'')) ||
+                (cleaned.startsWith('„') && cleaned.endsWith('“')))
+        ) {
+            cleaned = cleaned.substring(1, cleaned.length - 1).trim()
+        }
+        cleaned = cleaned.take(MAX_PLAYLIST_NAME_CHARS).trim()
+        if (cleaned.length < 2) return null
+        return cleaned.replaceFirstChar { ch ->
+            if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+        }
     }
 
     /** One line, no control characters, short: a song title can hold anything. */

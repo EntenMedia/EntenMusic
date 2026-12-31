@@ -166,9 +166,17 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
                     }
                 }
             }
-                if (state.wishTracks.isNotEmpty()) item {
+                val savedPlaylist = state.wishSavedPlaylist
+                if (savedPlaylist != null) item {
+                    Text(
+                        stringResource(R.string.list_saved_playlist, savedPlaylist.first, savedPlaylist.second),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                } else if (state.wishTracks.isNotEmpty()) item {
                     val saver = koinInject<de.entenmusic.library.SongListSaver>()
-                    de.entenmusic.library.SaveListButton(stringResource(R.string.ente_wish_playlist_name), true) { name ->
+                    val title = state.wishPlaylistName ?: stringResource(R.string.ente_wish_playlist_name)
+                    de.entenmusic.library.SaveListButton(title, true, withDate = state.wishPlaylistName == null) { name ->
                         saver.save(name, viewModel.wishSongIds())
                     }
                 }
