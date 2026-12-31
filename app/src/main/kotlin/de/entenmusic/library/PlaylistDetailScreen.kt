@@ -17,6 +17,9 @@
  */
 package de.entenmusic.library
 
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import de.entenmusic.ui.BackButton
@@ -102,6 +105,9 @@ fun PlaylistDetailScreen(
     viewModel: PlaylistDetailViewModel = koinViewModel(key = "playlist-$playlistId", parameters = { parametersOf(playlistId) }),
 ) {
     val player = koinInject<PlayerConnection>()
+    // Only the id, so the list is not redrawn for every other change of the player
+    val currentId by remember(player) { player.state.map { it.mediaId }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(player.state.value.mediaId)
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
@@ -528,6 +534,8 @@ fun PlaylistDetailScreen(
                             .clip(RoundedCornerShape(6.dp)),
                     )
                     val skip = entry.song.id in skipped
+                    // The song that is playing stands out in the accent colour, title and artist
+                    val current = entry.song.id == currentId
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -537,13 +545,15 @@ fun PlaylistDetailScreen(
                             (if (entry.song.id in downloadState.downloaded) "⬇ " else "") +
                                 (entry.song.name ?: entry.song.id),
                             maxLines = 1,
+                            color = if (current) MaterialTheme.colorScheme.secondary else Color.Unspecified,
                             textDecoration = if (skip) TextDecoration.LineThrough else null,
                         )
                         Text(
                             entry.artists.joinToString(", "),
                             maxLines = 1,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (current) MaterialTheme.colorScheme.secondary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     formatDuration(entry.song.duration)?.let {

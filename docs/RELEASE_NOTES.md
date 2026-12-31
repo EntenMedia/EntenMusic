@@ -1,6 +1,5 @@
-**Neu in 1.0.1**
-- Neu berechnete Empfehlungen erscheinen auch auf der Hauptseite
-- Überblendung bleibt gleich laut
+**Neu in 1.0.3**
+- In Playlists ist der laufende Song erkennbar: Titel und Künstler in der Akzentfarbe (Gelb)
 
 EntenMusic für Android.
 

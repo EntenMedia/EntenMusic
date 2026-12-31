@@ -1,5 +1,8 @@
 # Changelog
 
+## Version 1.0.3
+- In Playlists und smarten Playlists stehen Titel und Künstler des laufenden Songs in der Akzentfarbe
+
 ## Version 1.0.1
 - Fix: Neu berechnete Empfehlungen erscheinen auch auf der Hauptseite
 - Fix: Überblendung bleibt gleich laut; der alte Song läuft weiter, während der nächste lädt, mit Verstärker und Equalizer

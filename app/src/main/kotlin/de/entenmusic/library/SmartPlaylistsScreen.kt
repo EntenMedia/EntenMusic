@@ -17,6 +17,9 @@
  */
 package de.entenmusic.library
 
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -91,6 +94,9 @@ private fun SmartPreset.hint(): Int = when (this) {
 fun SmartPlaylistsScreen(onBack: () -> Unit, viewModel: SmartPlaylistsViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val player = koinInject<PlayerConnection>()
+    // Only the id, so the list is not redrawn for every other change of the player
+    val currentId by remember(player) { player.state.map { it.mediaId }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(player.state.value.mediaId)
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
     val preset = state.preset
 
@@ -174,6 +180,7 @@ fun SmartPlaylistsScreen(onBack: () -> Unit, viewModel: SmartPlaylistsViewModel 
                     }
                 }
                 itemsIndexed(state.songs, key = { index, song -> "$index:${song.songId}" }) { index, song ->
+                    val current = song.songId == currentId
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -193,12 +200,17 @@ fun SmartPlaylistsScreen(onBack: () -> Unit, viewModel: SmartPlaylistsViewModel 
                             modifier = Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)),
                         )
                         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(song.name ?: song.songId, maxLines = 1)
+                            Text(
+                                song.name ?: song.songId,
+                                maxLines = 1,
+                                color = if (current) MaterialTheme.colorScheme.secondary else Color.Unspecified,
+                            )
                             Text(
                                 song.artists.joinToString(", "),
                                 maxLines = 1,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (current) MaterialTheme.colorScheme.secondary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
