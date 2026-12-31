@@ -1,5 +1,9 @@
-# Signed release APK. Runs for tags like v1.0 and by hand. The keystore and its passwords come
-# from GitHub Secrets and exist only on the runner for the duration of the job.
+# Signed release APK. "Run workflow" on main publishes a release in one click; a pushed tag like
+# v1.1 still works too. The keystore and its passwords come from GitHub Secrets and exist only on
+# the runner for the duration of the job.
+#
+# Version: versionName from gradle/libs.versions.toml. If that version is already released, the
+# last number and versionCode go up by one, and the change is committed to main after the build.
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   SIGNING_KEY_BASE64    the .jks/.keystore file, base64 encoded (base64 -w0 release.keystore)
@@ -26,6 +30,34 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Determine version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Start this workflow on main"
+            exit 1
+          fi
+          FILE=gradle/libs.versions.toml
+          NAME=$(sed -n 's/^versionName = "\(.*\)"/\1/p' "$FILE")
+          CODE=$(sed -n 's/^versionCode = "\(.*\)"/\1/p' "$FILE")
+          BUMPED=false
+          while gh release view "v$NAME" >/dev/null 2>&1 ||
+                git ls-remote --exit-code --tags origin "refs/tags/v$NAME" >/dev/null; do
+            NAME="${NAME%.*}.$((${NAME##*.}+1))"
+            BUMPED=true
+          done
+          if [ "$BUMPED" = true ]; then
+            sed -i "s/^versionName = .*/versionName = \"$NAME\"/; s/^versionCode = .*/versionCode = \"$((CODE+1))\"/" "$FILE"
+          fi
+          echo "TAG=v$NAME" >> "$GITHUB_ENV"
+          echo "BUMPED=$BUMPED" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961  # v5
         with:
@@ -63,7 +95,7 @@ jobs:
           case "$APK" in *unsigned*) echo "::error::The APK is unsigned"; exit 1;; esac
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          NAME="EntenMusic-${GITHUB_REF_NAME//\//-}.apk"
+          NAME="EntenMusic-$TAG.apk"
           mkdir -p dist
           cp "$APK" "dist/$NAME"
           (cd dist && sha256sum "$NAME" > "$NAME.sha256" && cat "$NAME.sha256")
@@ -73,20 +105,33 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks"
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        # The APK goes into the release anyway, a full artifact quota must not stop that
+        continue-on-error: true
         with:
           name: EntenMusic-release
           path: dist/*
 
+      # Fails if main moved during the build, so the tag never points to code the APK lacks
+      - name: Commit new version number
+        if: env.BUMPED == 'true'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: version ${TAG#v}" gradle/libs.versions.toml
+          git push origin HEAD:main
+
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         # A release created by hand on the website brings the tag with it, then only fill it.
         run: |
-          TITLE="EntenMusic ${GITHUB_REF_NAME#v}"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "$TITLE" --notes-file docs/RELEASE_NOTES.md --latest
+          TITLE="EntenMusic ${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE_NOTES.md --latest
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "$TITLE" --notes-file docs/RELEASE_NOTES.md
+            gh release create "$TAG" dist/* --target "$(git rev-parse HEAD)" \
+              --title "$TITLE" --notes-file docs/RELEASE_NOTES.md --latest
           fi
