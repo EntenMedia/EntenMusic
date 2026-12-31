@@ -106,8 +106,9 @@ fun PlaylistDetailScreen(
 ) {
     val player = koinInject<PlayerConnection>()
     // Only the id, so the list is not redrawn for every other change of the player
+    val startId = remember(player) { player.state.value.mediaId }
     val currentId by remember(player) { player.state.map { it.mediaId }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(player.state.value.mediaId)
+        .collectAsStateWithLifecycle(startId)
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()

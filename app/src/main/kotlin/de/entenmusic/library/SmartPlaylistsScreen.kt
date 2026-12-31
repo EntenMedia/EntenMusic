@@ -95,8 +95,9 @@ fun SmartPlaylistsScreen(onBack: () -> Unit, viewModel: SmartPlaylistsViewModel 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val player = koinInject<PlayerConnection>()
     // Only the id, so the list is not redrawn for every other change of the player
+    val startId = remember(player) { player.state.value.mediaId }
     val currentId by remember(player) { player.state.map { it.mediaId }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(player.state.value.mediaId)
+        .collectAsStateWithLifecycle(startId)
     var menuSong by remember { mutableStateOf<MenuSong?>(null) }
     val preset = state.preset
 
