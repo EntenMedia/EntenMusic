@@ -77,6 +77,9 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
     }
     val player = koinInject<PlayerConnection>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.wishAutoPlay) {
+        if (state.wishAutoPlay) viewModel.playWish(player)
+    }
 
     // The slideshow takes the whole screen, back closes it
     state.recap?.let { recap ->
@@ -132,29 +135,32 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
             item(key = "listenbrainz") { ListenBrainzSection() }
             state.notice?.let { notice -> item { NoticeRow(notice, viewModel::noticeShown, viewModel::showRecap) } }
 
-            // The wish works with Gemini only; without a key the section says where to set it up
+            // Everyday commands work without a key, free wishes are better with Gemini
             item { Text(stringResource(R.string.ente_settings_moved), style = MaterialTheme.typography.bodySmall) }
             item { SectionTitle(R.string.ente_ask_title) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.ente_ask_note), style = MaterialTheme.typography.bodySmall)
-                    if (state.model == ModelStatus.AVAILABLE) {
-                        Text(stringResource(R.string.ente_model_online), style = MaterialTheme.typography.bodySmall)
-                        var wish by rememberSaveable { mutableStateOf("") }
-                        OutlinedTextField(
-                            value = wish,
-                            onValueChange = { wish = it.take(EntePrompts.MAX_WISH_CHARS) },
-                            label = { Text(stringResource(R.string.ente_ask_hint)) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Button(
-                            enabled = wish.isNotBlank() && !state.wishWorking,
-                            onClick = { viewModel.wish(wish) },
-                        ) { Text(stringResource(R.string.ente_ask_button)) }
-                        de.entenmusic.ui.VoiceButton { spoken -> wish = spoken; viewModel.wish(spoken) }
-                    } else {
-                        Text(stringResource(R.string.ente_model_setup), style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(stringResource(R.string.ente_commands_note), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(
+                            if (state.model == ModelStatus.AVAILABLE) R.string.ente_model_online
+                            else R.string.ente_model_setup,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    var wish by rememberSaveable { mutableStateOf("") }
+                    OutlinedTextField(
+                        value = wish,
+                        onValueChange = { wish = it.take(EntePrompts.MAX_WISH_CHARS) },
+                        label = { Text(stringResource(R.string.ente_ask_hint)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        enabled = wish.isNotBlank() && !state.wishWorking,
+                        onClick = { viewModel.wish(wish) },
+                    ) { Text(stringResource(R.string.ente_ask_button)) }
+                    de.entenmusic.ui.VoiceButton { spoken -> wish = spoken; viewModel.wish(spoken) }
                     if (state.wishWorking) Text(stringResource(R.string.ente_loading))
                     state.wishReply?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
                     if (state.wishWithoutModel) {

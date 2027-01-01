@@ -1,5 +1,11 @@
 # Changelog
 
+## Unveröffentlicht
+- Gestensteuerung auf dem Cover: rechts nächster Song, links voriger, hoch und runter wie bisher, dazu doppelt tippen und lange drücken. Unter Einstellungen, Wiedergabe, Gestensteuerung frei belegbar und einzeln abschaltbar
+- Fahrmodus mit großen Tasten, eingeschaltetem Bildschirm und Sprachwunsch
+- "Warum dieser Song?" im Player, aus den eigenen Hördaten
+- Ente versteht Alltagsbefehle ohne Schlüssel, zum Beispiel "Spiel was Ruhiges", und spielt das Ergebnis sofort
+
 ## Version 1.0.3
 - In Playlists und smarten Playlists stehen Titel und Künstler des laufenden Songs in der Akzentfarbe
 

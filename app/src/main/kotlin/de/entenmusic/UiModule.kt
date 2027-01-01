@@ -135,6 +135,7 @@ val uiModule = module {
     single { AlarmSettings(androidContext()) }
     single { SmartHomeSettings(androidContext()) }
     single { PlayerSettings(androidContext()) }
+    single { de.entenmusic.playback.GestureSettings(androidContext()) }
     single { de.entenmusic.playback.PlayerStyleSettings(androidContext()) }
     single { SmartHomeWebhook(get(), get()) }
     single { AlarmScheduler(androidContext(), get()) }

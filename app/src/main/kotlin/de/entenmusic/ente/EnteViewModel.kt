@@ -33,6 +33,8 @@ import de.entenmusic.ai.AiTask
 import de.entenmusic.ai.AutoPlaylistBuilder
 import de.entenmusic.ai.AutoVariant
 import de.entenmusic.ai.Discoverer
+import de.entenmusic.ai.EnteCommand
+import de.entenmusic.ai.SongReason
 import de.entenmusic.ai.Listen
 import de.entenmusic.ai.ListeningSource
 import de.entenmusic.ai.ListeningRecap
@@ -45,6 +47,7 @@ import de.entenmusic.library.LikedStore
 import de.entenmusic.library.SongListSaver
 import de.entenmusic.library.SongStore
 import de.entenmusic.playback.PlayableSong
+import de.entenmusic.playback.PlayerConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -91,6 +94,8 @@ data class EnteState(
     val wishPlaylistName: String? = null,
     /** Playlist automatically created when the user explicitly asked for one (name to song count). */
     val wishSavedPlaylist: Pair<String, Int>? = null,
+    /** The wish was an everyday command: its songs are to be played at once. */
+    val wishAutoPlay: Boolean = false,
 )
 
 /** A best-of list of the last [days] days, [tracks] the most played first. */
@@ -148,6 +153,8 @@ class EnteViewModel(
 
     private companion object {
         const val CACHE_MS = 60_000L
+        const val DAY_MILLIS = 86_400_000L
+        const val NEW_MUSIC = "neue Musik"
         const val BEST_OF_MIN = 5
         const val MIN_FRESH = 5
         val BEST_OF_SPANS = listOf(
@@ -236,7 +243,11 @@ class EnteViewModel(
         if (wish.isEmpty() || _state.value.wishWorking) return
         val intent = EntePrompts.parseWishIntent(wish)
         val topic = intent.cleanQuery.ifBlank { wish }
+        // "Spiel was Ruhiges" and the like are understood by rules, without the language model
+        val command = EnteCommand.parse(wish)
         _state.value = _state.value.copy(
+            wishAutoPlay = false,
+            wishWithoutModel = false,
             wishWorking = true,
             wishReply = null,
             wishTracks = emptyList(),
@@ -264,7 +275,15 @@ class EnteViewModel(
 
                 var modelFailed = false
                 var modelError: AiErrorKind? = null
-                val plan = try {
+                // What was heard in the days the command names is left out
+                val since = command?.excludeDays?.let { now() - it * DAY_MILLIS }
+                val heard = if (since == null) emptyList() else history.filter { it.atMillis >= since }
+                val heardKeys = heard.mapTo(HashSet()) { it.track.key }
+                val heardIds = heard.mapTo(HashSet()) { it.track.id }
+
+                val plan = if (command != null) {
+                    EntePrompts.WishPlan(command.mood?.queries ?: profile.topArtists(3).ifEmpty { listOf(NEW_MUSIC) })
+                } else try {
                     EntePrompts.parseWishPlan(
                         withTimeout(MODEL_TIMEOUT_MS) {
                             model.generate(
@@ -289,7 +308,7 @@ class EnteViewModel(
 
                 // Focused search terms run side by side; Recommender merges duplicates with a consensus bonus
                 val found = ArrayList<Candidate>()
-                val asked = terms.take(WISH_TERMS).flatMap { term ->
+                val asked = if (command?.favorites == true) emptyList() else terms.take(WISH_TERMS).flatMap { term ->
                     if (term.endsWith(" songs", ignoreCase = true)) listOf(term)
                     else WISH_ENDINGS.map { term + it }
                 }.distinct()
@@ -310,6 +329,11 @@ class EnteViewModel(
                     tracks.forEachIndexed { i, t -> found += Candidate(t, 1.0 - i.toDouble() / WISH_PER_TERM) }
                 }
 
+                if (command?.favorites == true) {
+                    favorites.shuffled().forEach { found += Candidate(it, 1.0) }
+                }
+                found.removeAll { it.track.key in heardKeys || it.track.id in heardIds }
+
                 val ruleRanked = withContext(Dispatchers.Default) {
                     Recommender().recommend(
                         profile = profile,
@@ -325,7 +349,7 @@ class EnteViewModel(
                     ).tracks
                 }
 
-                val ranked = if (ruleRanked.size > 1 && !modelFailed) {
+                val ranked = if (command == null && ruleRanked.size > 1 && !modelFailed) {
                     try {
                         val top = ruleRanked.take(EntePrompts.MAX_RERANK_CANDIDATES)
                         val answer = withTimeout(MODEL_TIMEOUT_MS) {
@@ -353,7 +377,7 @@ class EnteViewModel(
                     }
                 } else ruleRanked
 
-                val said = if (ranked.isEmpty() || modelFailed) null else try {
+                val said = if (command != null || ranked.isEmpty() || modelFailed) null else try {
                     EntePrompts.reply(
                         withTimeout(MODEL_TIMEOUT_MS) {
                             model.generate(
@@ -398,10 +422,26 @@ class EnteViewModel(
                     wishModelError = modelError,
                     wishPlaylistName = suggestedName,
                     wishSavedPlaylist = savedPlaylist,
+                    wishAutoPlay = command != null && ranked.isNotEmpty(),
                 )
             }
             _state.value = _state.value.copy(wishWorking = false)
         }
+    }
+
+    /** Plays what the last command found, once. */
+    fun playWish(player: PlayerConnection) {
+        if (!_state.value.wishAutoPlay) return
+        _state.value = _state.value.copy(wishAutoPlay = false)
+        playFrom(_state.value.wishTracks, 0, player)
+    }
+
+    /** What the user's own listening says about [track]. */
+    suspend fun reasonFor(track: Track): SongReason {
+        val history = history(forceFresh = true)
+        val favorites = listening.likedTracks()
+        val liked = likedStore.ids.value
+        return withContext(Dispatchers.Default) { SongReason.of(track, history, now(), favorites, liked) }
     }
 
     fun recommendAgain() {

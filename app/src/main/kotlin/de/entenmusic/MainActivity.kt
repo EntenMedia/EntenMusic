@@ -302,7 +302,8 @@ class MainActivity : ComponentActivity() {
                 // Starting a song shows the player with its cover, as the user asked for
                 LaunchedEffect(Unit) {
                     player.playStarted.collect {
-                        if (stack.top.screen != Screen.PLAYER && playerSettings.openOnPlay &&
+                        // Drive mode stays in front, whatever is started there
+                        if (stack.top.screen != Screen.PLAYER && stack.top.screen != Screen.DRIVE && playerSettings.openOnPlay &&
                             android.os.SystemClock.elapsedRealtime() >= de.entenmusic.ente.RecapMusic.quietUntil
                         ) stack.push(Screen.PLAYER)
                     }
@@ -312,7 +313,7 @@ class MainActivity : ComponentActivity() {
 
                 val playerState by player.state.collectAsStateWithLifecycle()
                 val showBar = playerState.hasMedia && screen != Screen.HOME && screen != Screen.PLAYER &&
-                    screen != Screen.SIGN_IN
+                    screen != Screen.SIGN_IN && screen != Screen.DRIVE
                 val classicNav by me.knighthat.kreate3.preferences.Preferences.NAV_CLASSIC.state.collectAsStateWithLifecycle()
                 // Only a television keeps the sections in a column on the home screen
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -352,7 +353,13 @@ class MainActivity : ComponentActivity() {
                         onOpenPlaylist = { stack.push(Route(Screen.PLAYLIST, it.toString())) },
                     )
 
-                    Screen.PLAYER -> PlayerScreen(onBack = back, onOpenQueue = { stack.push(Screen.QUEUE) }, onOpenAlarm = { stack.push(Screen.ALARM) })
+                    Screen.PLAYER -> PlayerScreen(
+                        onBack = back,
+                        onOpenQueue = { stack.push(Screen.QUEUE) },
+                        onOpenAlarm = { stack.push(Screen.ALARM) },
+                        onOpenDrive = { stack.push(Screen.DRIVE) },
+                    )
+                    Screen.DRIVE -> de.entenmusic.playback.DriveScreen(onBack = back)
                     Screen.RECOGNIZE -> de.entenmusic.recognition.RecognitionScreen(onBack = back)
                     Screen.LIBRARY_SEARCH -> de.entenmusic.library.LibraryScreen(onBack = back)
                     Screen.ARTISTS -> de.entenmusic.library.ArtistsScreen(onBack = back)

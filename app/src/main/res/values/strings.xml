@@ -395,7 +395,7 @@
     <string name="ente_ask_note">Schreib in eigenen Worten, was du hören möchtest. Ente sucht dazu passende Songs und antwortet dir.</string>
     <string name="ente_ask_hint">Was möchtest du hören?</string>
     <string name="ente_ask_button">Fragen</string>
-    <string name="ente_model_setup">Zum Fragen schaltest du unter Einstellungen › Konten und Dienste › Ente die Online-Antworten ein und trägst deinen Schlüssel ein.</string>
+    <string name="ente_model_setup">Für freie Wünsche schaltest du unter Einstellungen › Konten und Dienste › Ente die Online-Antworten ein und trägst deinen Schlüssel ein.</string>
     <string name="ente_model_failed">Das Modell hat nicht geantwortet. Dein Wunsch wurde so gesucht, wie du ihn geschrieben hast.</string>
     <string name="aimode_auto">Automatisch (Smart-Mix)</string>
     <string name="aimode_auto_note">Das große Modell für Wunschsuche, Playlist-Erstellung, Hör-Analyse und Empfehlungen, das kleine für Titel, Kurztexte, Stimmungen und Suchbegriffe.</string>
@@ -964,7 +964,7 @@
     <string name="settings_area_look">Aussehen</string>
     <string name="settings_area_data">Daten und Sicherung</string>
     <string name="settings_area_help">Hilfe und Info</string>
-    <string name="settings_sum_playback">Überblenden, Songtexte</string>
+    <string name="settings_sum_playback">Überblenden, Songtexte, Gesten, Fahrmodus</string>
     <string name="settings_sum_look">Design, Player, Startseite</string>
     <string name="settings_sum_storage">Downloads, Cache</string>
     <string name="settings_sum_data">Dein Name, Profile, automatisches Backup</string>
@@ -989,4 +989,44 @@
     <string name="playlist_yt_update">Auf YouTube Music aktualisieren</string>
     <string name="playlist_yt_saving">Speichere auf YouTube Music …</string>
     <string name="playlist_yt_dialog_hint">Sichtbarkeit wählen, falls „%1$s“ neu angelegt wird. Existiert eine Playlist mit demselben Namen auf YouTube Music bereits, wird nur diese aktualisiert.</string>
+    <string name="gesture_title">Gestensteuerung</string>
+    <string name="gesture_help">Die Gesten gelten auf dem Cover im Player und im Fahrmodus über dem Titel. Songtext, Warteschlange, „Warum dieser Song?“ und Fahrmodus öffnen sich nur aus dem Player.</string>
+    <string name="gesture_right">Nach rechts wischen</string>
+    <string name="gesture_left">Nach links wischen</string>
+    <string name="gesture_up">Nach oben wischen</string>
+    <string name="gesture_down">Nach unten wischen</string>
+    <string name="gesture_double_tap">Doppelt tippen</string>
+    <string name="gesture_long_press">Lange drücken</string>
+    <string name="gesture_action_none">Nichts</string>
+    <string name="gesture_action_toggle">Wiedergabe oder Pause</string>
+    <string name="gesture_action_favorite">Favorit an oder aus</string>
+    <string name="gesture_action_repeat">Wiederholen</string>
+    <string name="gesture_action_volume_up">Lauter</string>
+    <string name="gesture_action_volume_down">Leiser</string>
+    <string name="gesture_reset">Gesten zurücksetzen</string>
+    <string name="drive_title">Fahrmodus</string>
+    <string name="drive_help">Große Tasten, großer Titel, Sprachwunsch an die Ente. Der Bildschirm bleibt an. Bitte nur bedienen, wenn es der Verkehr erlaubt.</string>
+    <string name="drive_open">Fahrmodus öffnen</string>
+    <string name="drive_exit">Fahrmodus beenden</string>
+    <string name="why_title">Warum dieser Song?</string>
+    <string name="why_close">Schließen</string>
+    <string name="why_failed">Der Verlauf konnte nicht gelesen werden.</string>
+    <string name="why_favorite">Er gehört zu deinen Favoriten.</string>
+    <string name="why_liked">Du hast ihn mit „Mag ich“ bewertet.</string>
+    <string name="why_new">Neu für dich: In deinem Verlauf steht noch kein früheres Hören.</string>
+    <string name="why_today">Zuletzt gehört: innerhalb der letzten 24 Stunden.</string>
+    <string name="why_note">Das stammt nur aus deinen eigenen Hördaten. Warum YouTube oder ein Mix ihn ausgewählt hat, ist nicht bekannt.</string>
+    <string name="ente_commands_note">Auch ohne Schlüssel: „Spiel was Ruhiges“, „Spiel meine Favoriten“, „Nichts, was ich diese Woche schon gehört habe“.</string>
+    <plurals name="why_plays">
+        <item quantity="one">Du hast ihn schon %d Mal gehört.</item>
+        <item quantity="other">Du hast ihn schon %d Mal gehört.</item>
+    </plurals>
+    <plurals name="why_last">
+        <item quantity="one">Zuletzt gehört vor %d Tag.</item>
+        <item quantity="other">Zuletzt gehört vor %d Tagen.</item>
+    </plurals>
+    <plurals name="why_artist">
+        <item quantity="one">Vom Künstler hast du in 30 Tagen %d Titel gehört.</item>
+        <item quantity="other">Vom Künstler hast du in 30 Tagen %d Titel gehört.</item>
+    </plurals>
 </resources>

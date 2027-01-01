@@ -193,6 +193,19 @@ fun SettingsScreen(
                     BatteryRow()
                     FadeRow()
                 }
+                Group(R.string.gesture_title, PlayerIcons.Tune) {
+                    GestureSettingsBlock()
+                }
+                Group(R.string.drive_title, PlayerIcons.Play) {
+                    Text(
+                        stringResource(R.string.drive_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Entry(R.string.drive_open, PlayerIcons.Play, onClick = {
+                        de.entenmusic.ScreenRequests.flow.tryEmit(de.entenmusic.Screen.DRIVE)
+                    })
+                }
                 Group(R.string.lyrics_settings_title, PlayerIcons.Lyrics) {
                     LyricsSettingsBlock()
                 }
@@ -486,6 +499,45 @@ private fun PlayerLookBlock() {
     SwitchRow(R.string.player_look_blur, look.blurredBackground) { on -> settings.update { it.copy(blurredBackground = on) } }
     OutlinedButton(onClick = { settings.update { PlayerStyle() } }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.player_look_reset))
+    }
+}
+
+/** Per gesture on the cover: a switch and what it does. */
+@Composable
+private fun GestureSettingsBlock() {
+    val settings = koinInject<de.entenmusic.playback.GestureSettings>()
+    val config by settings.config.collectAsStateWithLifecycle()
+    Text(
+        stringResource(R.string.gesture_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    de.entenmusic.playback.PlayerGesture.entries.forEach { gesture ->
+        var choosing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val on = config.isEnabled(gesture)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Switch(checked = on, onCheckedChange = { checked -> settings.update { it.enable(gesture, checked) } })
+            Text(stringResource(gesture.label), modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Box {
+                OutlinedButton(onClick = { choosing = true }, enabled = on) {
+                    Text(stringResource(config.assigned(gesture).label))
+                }
+                androidx.compose.material3.DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                    de.entenmusic.playback.GestureAction.entries.forEach { action ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(action.label)) },
+                            onClick = {
+                                choosing = false
+                                settings.update { it.assign(gesture, action) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    OutlinedButton(onClick = { settings.reset() }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.gesture_reset))
     }
 }
 

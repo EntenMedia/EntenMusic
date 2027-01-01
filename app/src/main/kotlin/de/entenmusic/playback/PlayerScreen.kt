@@ -21,7 +21,6 @@ import de.entenmusic.library.SongMenuSheet
 import de.entenmusic.library.MenuSong
 import androidx.core.net.toUri
 import androidx.compose.ui.unit.Dp
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -34,10 +33,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
@@ -90,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -142,7 +140,12 @@ private sealed interface SimilarState {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: () -> Unit = {}) {
+fun PlayerScreen(
+    onBack: () -> Unit,
+    onOpenQueue: () -> Unit = {},
+    onOpenAlarm: () -> Unit = {},
+    onOpenDrive: () -> Unit = {},
+) {
     val player = koinInject<PlayerConnection>()
     val provider = koinInject<YouTubeProvider>()
     val lyricsRepo = koinInject<LyricsRepository>()
@@ -268,8 +271,29 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
     LaunchedEffect(tv, state.hasMedia) { if (tv && state.hasMedia) runCatching { playFocus.requestFocus() } }
     // A song brings its cover, for the others YouTube's picture of the video is used
     val cover = state.artwork ?: id?.takeIf { !radio }?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
-    // Wiping the cover up plays the next song, down the one before, as in Kreate
-    var swipe by remember { mutableFloatStateOf(0f) }
+    val gestures by koinInject<GestureSettings>().config.collectAsStateWithLifecycle()
+    var whyOpen by remember(id) { mutableStateOf(false) }
+    val runGesture = gestureRunner { action ->
+        when (action) {
+            GestureAction.LYRICS -> showLyrics = !showLyrics
+            GestureAction.QUEUE -> onOpenQueue()
+            GestureAction.WHY -> if (id != null && !radio) whyOpen = true
+            GestureAction.DRIVE -> onOpenDrive()
+            else -> Unit
+        }
+    }
+    var swipe by remember { mutableStateOf(Offset.Zero) }
+    // The cover follows the finger a little and does what the gesture was given
+    // The finger is read before the shift, or the moving cover would change what it measures
+    val gestureArea = Modifier
+        .playerGestures(onDrag = { swipe = it }) { runGesture(gestures.actionFor(it)) }
+        .graphicsLayer {
+            translationX = swipe.x * 0.35f
+            translationY = swipe.y * 0.35f
+        }
+    if (whyOpen && id != null) WhySongDialog(
+        Track(id, state.title.orEmpty(), state.artist.orEmpty().split(", ").filter { it.isNotBlank() }),
+    ) { whyOpen = false }
     val coverImage: @Composable () -> Unit = {
         val vinyl = look.layout == PlayerLayout.VINYL
         val spin by rememberSpin(vinyl && playing)
@@ -280,23 +304,10 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
             modifier = (if (look.layout == PlayerLayout.POSTER) Modifier.fillMaxWidth()
             else Modifier.heightIn(max = if (wide) 420.dp else 380.dp))
                 .aspectRatio(1f)
-                .graphicsLayer {
-                    translationY = swipe * 0.35f
-                    if (vinyl) rotationZ = spin
-                }
+                .then(gestureArea)
+                .graphicsLayer { if (vinyl) rotationZ = spin }
                 .clip(look.layout.coverShape())
-                .then(if (vinyl) Modifier.vinylGrooves() else Modifier)
-                .pointerInput(id) {
-                    val threshold = 72.dp.toPx()
-                    detectVerticalDragGestures(
-                        onDragStart = { swipe = 0f },
-                        onDragEnd = {
-                            if (swipe < -threshold) player.next() else if (swipe > threshold) player.previous()
-                            swipe = 0f
-                        },
-                        onDragCancel = { swipe = 0f },
-                    ) { _, dy -> swipe += dy }
-                },
+                .then(if (vinyl) Modifier.vinylGrooves() else Modifier),
         )
     }
     val artistNotFound = stringResource(R.string.player_artist_not_found)
@@ -375,11 +386,18 @@ fun PlayerScreen(onBack: () -> Unit, onOpenQueue: () -> Unit = {}, onOpenAlarm: 
                         model = cover,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(104.dp).clip(look.layout.coverShape()),
+                        modifier = Modifier.size(104.dp).then(gestureArea).clip(look.layout.coverShape()),
                     )
                     Column(modifier = Modifier.weight(1f), content = titleAndArtist)
                 }
             } else titleAndArtist()
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                if (id != null && !radio) TextButton(onClick = { whyOpen = true }) {
+                    Text(stringResource(R.string.why_title))
+                }
+                TextButton(onClick = onOpenDrive) { Text(stringResource(R.string.drive_title)) }
+            }
 
             val (position, length) = progress
             if (length > 0) {
