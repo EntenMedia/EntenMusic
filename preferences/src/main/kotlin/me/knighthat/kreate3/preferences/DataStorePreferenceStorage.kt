@@ -25,8 +25,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -56,7 +57,8 @@ internal class DataStorePreferenceStorage(
     }
 
     override suspend fun delete(profileId: String) = mutex.withLock {
-        openStores.remove(profileId)?.scope?.cancel()
+        // Waited for, the file counts as open until the scope has ended and can't be opened anew before
+        openStores.remove(profileId)?.scope?.coroutineContext?.job?.cancelAndJoin()
         profileDirectory(profileId).deleteRecursively()
         Unit
     }

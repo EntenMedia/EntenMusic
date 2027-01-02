@@ -22,8 +22,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -76,7 +78,8 @@ class SecretStoreTest {
 
     /** Starts the store over on the same files, like a new launch of the app. */
     private fun restart(cipher: SecretCipher = SecretCipher.None) {
-        if (::storeScope.isInitialized) storeScope.cancel()
+        // Waited for, the old store holds the files until it has ended
+        if (::storeScope.isInitialized) runBlocking { storeScope.coroutineContext.job.cancelAndJoin() }
         storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         store = SecretStore(storeScope, profiles, root, cipher)
     }
