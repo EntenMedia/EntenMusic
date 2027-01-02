@@ -19,6 +19,7 @@
 package de.entenmusic.playback
 
 import android.content.Context
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -145,9 +146,9 @@ internal class CastBridge(
                 // there; a YouTube song then shows the picture YouTube keeps for its video
                 val art = item.mediaMetadata.artworkUri
                     ?.takeIf { it.scheme == "https" || it.scheme == "http" }
-                    ?.let { android.net.Uri.parse(de.entenmusic.artwork.BestQualityCover.bestDirectUrl(it.toString())) }
+                    ?.let { de.entenmusic.artwork.BestQualityCover.bestDirectUrl(it.toString()).toUri() }
                     ?: id.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
-                        ?.let { android.net.Uri.parse("https://i.ytimg.com/vi/$it/hqdefault.jpg") }
+                        ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg".toUri() }
                 art?.let { addImage(WebImage(it)) }
                 item.mediaMetadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
                     ?.let { putString(MediaMetadata.KEY_ALBUM_TITLE, it) }

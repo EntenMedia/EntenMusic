@@ -17,6 +17,7 @@
  */
 package de.entenmusic.backup
 
+import androidx.core.net.toUri
 import de.entenmusic.ui.BackButton
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
@@ -231,7 +232,7 @@ private fun AutoBackupBlock() {
     OutlinedButton(onClick = { pick.launch(null) }) {
         Text(stringResource(if (folder.isBlank()) R.string.auto_backup_folder else R.string.auto_backup_folder_change))
     }
-    if (folder.isNotBlank()) Text(Uri.parse(folder).lastPathSegment.orEmpty(), style = MaterialTheme.typography.bodySmall)
+    if (folder.isNotBlank()) Text(folder.toUri().lastPathSegment.orEmpty(), style = MaterialTheme.typography.bodySmall)
     androidx.compose.material3.OutlinedTextField(
         value = password,
         onValueChange = { password = it; saved = false },
@@ -245,7 +246,7 @@ private fun AutoBackupBlock() {
         listOf(1, 7, 30).forEach { d ->
             TextButton(onClick = { me.knighthat.kreate3.preferences.Preferences.AUTO_BACKUP_DAYS.update(d) }) {
                 Text(
-                    stringResource(R.string.auto_backup_days, d),
+                    pluralStringResource(R.plurals.auto_backup_days, d, d),
                     color = if (d == days) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -93,7 +94,7 @@ fun QueueScreen(onBack: () -> Unit) {
                 entry.id,
                 entry.title,
                 entry.artist.split(", ").filter { it.isNotBlank() },
-                entry.artwork?.let { android.net.Uri.parse(it) },
+                entry.artwork?.let { it.toUri() },
             ),
             onDismiss = { addEntry = null },
             directAction = de.entenmusic.playback.PlayerControl.PLAYLIST_ADD,
@@ -121,7 +122,7 @@ fun QueueScreen(onBack: () -> Unit) {
                         filling = true
                         scope.launch {
                             notice = when (val result = filler.fill()) {
-                                is QueueFill.Result.Added -> resources.getString(R.string.queue_filled, result.count)
+                                is QueueFill.Result.Added -> resources.getQuantityString(R.plurals.queue_filled, result.count, result.count)
                                 QueueFill.Result.Nothing -> resources.getString(R.string.queue_fill_nothing)
                                 QueueFill.Result.NoSeed -> resources.getString(R.string.queue_fill_no_seed)
                                 is QueueFill.Result.Failed -> resources.getString(R.string.queue_fill_failed, result.reason.orEmpty())

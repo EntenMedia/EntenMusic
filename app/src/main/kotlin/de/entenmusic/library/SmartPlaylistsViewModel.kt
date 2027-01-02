@@ -52,7 +52,7 @@ class SmartPlaylistsViewModel(
     private val playlists: PlaylistRepository,
     private val saver: SongListSaver,
     private val downloads: de.entenmusic.download.SongDownloads,
-    private val context: android.content.Context,
+    private val context: android.app.Application,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SmartState())

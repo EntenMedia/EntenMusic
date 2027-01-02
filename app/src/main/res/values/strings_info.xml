@@ -21,7 +21,7 @@
     <string name="info_lb_link3">MusicBrainz-Konto anlegen</string>
 
     <string name="info_dc_title">Discord (noch nicht verfügbar)</string>
-    <string name="info_dc_why">Geplant ist der Status \"Hört gerade ...\" in deinem Discord-Profil. Die Funktion arbeitet noch nicht zuverlässig und ist deshalb vorerst ausgeklammert. Eine Schritt-für-Schritt-Anleitung kommt, sobald sie fertig ist.</string>
+    <string name="info_dc_why">Geplant ist der Status \"Hört gerade …\" in deinem Discord-Profil. Die Funktion arbeitet noch nicht zuverlässig und ist deshalb vorerst ausgeklammert. Eine Schritt-für-Schritt-Anleitung kommt, sobald sie fertig ist.</string>
     <string name="info_dc_how">Bitte noch nichts eintragen. Wichtig zu wissen: Die Funktion bräuchte einen Zugangs-Token deines Discord-Kontos. Der gibt vollen Zugriff auf das Konto, und Discord erlaubt solche automatischen Zugriffe in seinen Bedingungen nicht ausdrücklich; im schlimmsten Fall kann das Konto gesperrt werden. Deshalb prüfen wir erst, wie es sicher geht.</string>
     <string name="info_dc_cost">Discord selbst ist kostenlos; die Funktion verursacht keine Kosten.</string>
     <string name="info_dc_link">Discord öffnen</string>

@@ -266,7 +266,7 @@ fun RecapScreen(recap: ListeningRecap, onClose: () -> Unit, onMusic: (Boolean) -
             }
             android.widget.Toast.makeText(
                 context,
-                if (saved == slides.size) resources.getString(R.string.recap_saved, saved)
+                if (saved == slides.size) resources.getQuantityString(R.plurals.recap_saved, saved, saved)
                 else resources.getString(R.string.recap_save_failed, saved, slides.size),
                 android.widget.Toast.LENGTH_LONG,
             ).show()

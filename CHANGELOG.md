@@ -5,6 +5,9 @@
 - Fahrmodus mit großen Tasten, eingeschaltetem Bildschirm und Sprachwunsch
 - "Warum dieser Song?" im Player, aus den eigenen Hördaten
 - Ente versteht Alltagsbefehle ohne Schlüssel, zum Beispiel "Spiel was Ruhiges", und spielt das Ergebnis sofort
+- Die Gesteneinstellungen sind jetzt Teil der Sicherung (je Profil).
+- Anzahlangaben stimmen auch bei 1 („1 Song“ statt „1 Songs“).
+- Alte Lint-Warnungen in Code und Ressourcen behoben.
 
 ## Version 1.0.3
 - In Playlists und smarten Playlists stehen Titel und Künstler des laufenden Songs in der Akzentfarbe

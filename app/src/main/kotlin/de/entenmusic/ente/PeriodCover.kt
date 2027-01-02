@@ -27,6 +27,7 @@ import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
+import androidx.core.graphics.createBitmap
 import de.entenmusic.ai.AutoPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -96,7 +97,7 @@ object PeriodCover {
         val seed = text.lines.joinToString("|").hashCode() xor text.tag.hashCode()
         val random = Random(seed)
         val (from, to) = PALETTES[Math.floorMod(seed, PALETTES.size)]
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
         val s = size.toFloat()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

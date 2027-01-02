@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">EntenMusic</string>
     <string name="search_label">YouTube Music durchsuchen</string>
     <string name="search_button">Suchen</string>
@@ -98,7 +98,6 @@
         <item quantity="other">An %1$d Tagen Musik gehört</item>
     </plurals>
     <string name="settings_title">Profil und Einstellungen</string>
-    <string name="settings_section_profile">Profile</string>
     <string name="genres_custom_help">Füge eigene Genres und Stimmungen hinzu, zum Beispiel „Rap“. Sie erscheinen auf der Startseite hinter den vorhandenen und suchen Playlists zu „Name Playlist“.</string>
     <string name="genres_custom_name">Name (z. B. Rap)</string>
     <string name="genres_custom_query">Suchtext (optional)</string>
@@ -114,7 +113,6 @@
     <string name="settings_section_playback">Wiedergabe</string>
     <string name="settings_section_ente">Ente (Assistent)</string>
     <string name="settings_section_data">Daten</string>
-    <string name="settings_section_connected">Ente und Smart Home</string>
     <string name="cloudai_title">Ente online</string>
     <string name="cloudai_explain">Ente ist der KI-Assistent von EntenMedia und arbeitet online mit dem EntenMedia-KI-Dienst (technisch Google Gemini). Dabei gehen dein Wunsch und die Titel der gefundenen Songs an Google, mit deinem eigenen Schlüssel aus Google AI Studio. Ob und wie viel gratis möglich ist, bestimmt Google. Es verbraucht Datenvolumen. Standardmäßig ist Ente online aus. Der Schlüssel bleibt auf diesem Gerät, ist nicht im Backup und steht nicht in der App.</string>
     <string name="cloudai_enabled">Ente online verwenden</string>
@@ -490,12 +488,15 @@
     <string name="about_title">Über EntenMusic</string>
     <string name="about_text">EntenMusic ist eine freie Musik-App für Android mit YouTube Music als Quelle, eigener Bibliothek, Downloads, Songtexten, Chromecast und der Ente, die Playlists und Empfehlungen aus deinem Hörverhalten macht. Die App ist ein privates Projekt und nicht mit YouTube oder Google verbunden.</string>
     <string name="about_kreate">EntenMusic baut auf Kreate auf und benutzt Teile des Kreate-Codes (Lizenz GPL-3.0 oder neuer). Ohne diese Arbeit gäbe es EntenMusic nicht.</string>
-    <string name="about_thanks">Vielen Dank an die Macher von Kreate für ihre Arbeit und dafür, dass sie sie offen teilen. Wenn du jemanden unterstützen möchtest, unterstütze bitte die Macher von Kreate.</string>
+    <string name="about_thanks">Vielen Dank an die Macher von Kreate für ihre Arbeit und dafür, dass sie diese offen teilen. Wenn du jemanden unterstützen möchtest, unterstütze bitte die Macher von Kreate.</string>
     <string name="about_kreate_link">Kreate auf GitHub</string>
     <string name="about_donate_liberapay">Kreate unterstützen: Liberapay</string>
     <string name="about_donate_patreon">Kreate unterstützen: Patreon</string>
     <string name="hub_artists_empty">Noch keine Künstler in der Bibliothek.</string>
-    <string name="hub_artist_songs">%1$d Songs</string>
+    <plurals name="hub_artist_songs">
+        <item quantity="one">%1$d Song</item>
+        <item quantity="other">%1$d Songs</item>
+    </plurals>
     <string name="lyrics_full">Vollbild</string>
     <string name="lyrics_full_close">Tippen zum Schließen</string>
     <string name="pl_tool_duplicates">Doppelte entfernen</string>
@@ -511,7 +512,10 @@
     <string name="auto_backup_enable">Automatisch sichern</string>
     <string name="auto_backup_folder">Ordner wählen</string>
     <string name="auto_backup_folder_change">Ordner ändern</string>
-    <string name="auto_backup_days">alle %1$d Tag(e)</string>
+    <plurals name="auto_backup_days">
+        <item quantity="one">jeden Tag</item>
+        <item quantity="other">alle %1$d Tage</item>
+    </plurals>
     <string name="auto_backup_save_password">Passwort speichern</string>
     <string name="auto_backup_now">Jetzt sichern</string>
     <string name="auto_backup_saved">Passwort gespeichert.</string>
@@ -525,7 +529,10 @@
     <string name="nav_classic">Alte Knopfreihe auf der Startseite statt der Leiste unten (falls dir etwas fehlt)</string>
     <string name="library_search_title">Bibliothek</string>
     <string name="library_empty">Deine Bibliothek ist noch leer. Songs kommen hinein, wenn du sie hörst, in eine Playlist legst oder als Favorit markierst.</string>
-    <string name="library_count">%1$d Songs</string>
+    <plurals name="library_count">
+        <item quantity="one">%1$d Song</item>
+        <item quantity="other">%1$d Songs</item>
+    </plurals>
     <string name="library_sort_title">Titel</string>
     <string name="library_sort_artist">Künstler</string>
     <string name="library_sort_album">Album</string>
@@ -552,7 +559,10 @@
     <string name="smart_device_mix_hint">50 Musikdateien von diesem Gerät, bei jedem Öffnen neu gemischt. Sie kommen dabei in deine Bibliothek.</string>
     <string name="smart_device_permission">Dafür braucht die App die Erlaubnis, Audiodateien zu lesen. Gib sie unter „Songs auf dem Gerät“.</string>
     <string name="list_save_playlist">Als Playlist speichern</string>
-    <string name="list_saved_playlist">Playlist „%1$s“ mit %2$d Songs angelegt.</string>
+    <plurals name="list_saved_playlist">
+        <item quantity="one">Playlist „%1$s“ mit %2$d Song angelegt.</item>
+        <item quantity="other">Playlist „%1$s“ mit %2$d Songs angelegt.</item>
+    </plurals>
     <string name="list_save_failed">Die Playlist konnte nicht angelegt werden: %1$s</string>
     <string name="dislike_skips_soon">Mag ich nicht. Der Song wird in 5 Sekunden übersprungen, tippe noch einmal, um es zurückzunehmen.</string>
     <string name="dislike_taken_back">Mag ich nicht zurückgenommen.</string>
@@ -567,7 +577,10 @@
     <string name="device_permission_hint">Damit die App die Musikdateien auf diesem Gerät auflisten kann, braucht sie die Erlaubnis, Audiodateien zu lesen. Sie liest nur Titel, Künstler, Album und Länge und schickt nichts weg.</string>
     <string name="device_permission_ask">Erlaubnis erteilen</string>
     <string name="device_empty">Keine Musikdateien gefunden.</string>
-    <string name="device_count">%1$d Songs</string>
+    <plurals name="device_count">
+        <item quantity="one">%1$d Song</item>
+        <item quantity="other">%1$d Songs</item>
+    </plurals>
     <string name="favorites_title">Favoriten</string>
     <string name="favorites_empty">Noch keine Favoriten. Das Herz im Player markiert den laufenden Song.</string>
     <string name="favorites_sort_newest">Zuletzt markiert</string>
@@ -583,9 +596,12 @@
     <string name="playlists_merge">Playlists zusammenführen</string>
     <string name="playlists_merge_cancel">Zusammenführen abbrechen</string>
     <string name="playlists_merge_help">Hake zwei oder mehr Playlists an. Aus ihnen wird eine neue Playlist, die Originale bleiben erhalten.</string>
-    <string name="playlists_merge_do">%1$d Playlists zusammenführen</string>
+    <plurals name="playlists_merge_do">
+        <item quantity="one">%1$d Playlist zusammenführen</item>
+        <item quantity="other">%1$d Playlists zusammenführen</item>
+    </plurals>
     <string name="playlists_merge_title">Neue Playlist</string>
-    <string name="playlists_merge_preview">%1$d Titel insgesamt, %2$d verschiedene. %3$d doppelte Titel werden ausgelassen, denn eine Playlist enthält jeden Song nur einmal.</string>
+    <string name="playlists_merge_preview" tools:ignore="PluralsCandidate">%1$d Titel insgesamt, %2$d verschiedene. %3$d doppelte Titel werden ausgelassen, denn eine Playlist enthält jeden Song nur einmal.</string>
     <string name="playlists_merge_confirm">Zusammenführen</string>
     <string name="ytplaylists_title">YouTube-Playlists</string>
     <string name="ytplaylists_refresh">Neu laden</string>
@@ -627,7 +643,7 @@
     <string name="playlists_category_no">Keine Kategorie</string>
     <string name="playlists_category_none_yet">Noch keine Kategorie: lege unten eine neue an.</string>
     <string name="playlists_category_delete_info">Löschen entfernt nur die Kategorie, die Playlists bleiben erhalten.</string>
-    <string name="playlist_stats">%1$d Titel · %2$s</string>
+    <string name="playlist_stats" tools:ignore="PluralsCandidate">%1$d Titel · %2$s</string>
     <string name="playlist_pin">Anpinnen</string>
     <string name="playlist_favorite">Als Favorit markieren</string>
     <string name="playlist_export_csv">Als CSV-Datei speichern</string>
@@ -640,7 +656,10 @@
     <string name="home_best_of">Dein Best-of</string>
     <string name="home_best_of_note">Nach deinem Hörverhalten der letzten Wochen und Monate</string>
     <string name="home_best_of_play_all">Alle abspielen</string>
-    <string name="home_best_of_count">%1$d Songs</string>
+    <plurals name="home_best_of_count">
+        <item quantity="one">%1$d Song</item>
+        <item quantity="other">%1$d Songs</item>
+    </plurals>
     <string name="history_title">Hörverlauf</string>
     <string name="recognize_title">Song erkennen</string>
     <string name="recognize_privacy">Zum Erkennen hört die App zehn Sekunden über das Mikrofon zu und schickt daraus einen akustischen Fingerabdruck (keine Aufnahme) an den Dienst Shazam. Die Aufnahme bleibt auf dem Gerät und wird nicht gespeichert. Der Dienst wird inoffiziell genutzt und kann ausfallen.</string>
@@ -661,8 +680,11 @@
     <string name="history_play">Abspielen</string>
     <string name="history_add">Zu Playlist hinzufügen</string>
     <string name="recap_save">Folien speichern</string>
-    <string name="recap_saved">%1$d Bilder gespeichert (Galerie, Ordner EntenMusic)</string>
-    <string name="recap_save_failed">Nur %1$d von %2$d Bildern gespeichert (erst ab Android 10 möglich)</string>
+    <plurals name="recap_saved">
+        <item quantity="one">%1$d Bild gespeichert (Galerie, Ordner EntenMusic)</item>
+        <item quantity="other">%1$d Bilder gespeichert (Galerie, Ordner EntenMusic)</item>
+    </plurals>
+    <string name="recap_save_failed" tools:ignore="PluralsCandidate">Nur %1$d von %2$d Bildern gespeichert (erst ab Android 10 möglich)</string>
     <string name="home_genres">Genres und Stimmungen</string>
     <string name="home_genre_charts">Top-Songs: %1$s</string>
     <string name="home_genre_charts_feed_note">Die Hitliste dieses Genres aus Apples Chart-Feed (Deutschland), die Songs sind bei YouTube Music gesucht; was dort nicht eindeutig gefunden wird, fehlt.</string>
@@ -760,7 +782,10 @@
     <string name="queue_clear_next">Folgende entfernen</string>
     <string name="queue_cleared">Alles nach dem aktuellen Song entfernt.</string>
     <string name="queue_empty">Die Warteschlange ist leer.</string>
-    <string name="queue_filled">%1$d ähnliche Songs ergänzt.</string>
+    <plurals name="queue_filled">
+        <item quantity="one">%1$d ähnlichen Song ergänzt.</item>
+        <item quantity="other">%1$d ähnliche Songs ergänzt.</item>
+    </plurals>
     <string name="queue_fill_nothing">YouTube Music hat nichts Neues vorgeschlagen.</string>
     <string name="queue_fill_no_seed">Auffüllen geht nur mit einem YouTube-Song in der Warteschlange.</string>
     <string name="queue_fill_failed">Auffüllen hat nicht geklappt: %1$s</string>
@@ -821,13 +846,8 @@
     <string name="liked_empty">Noch nichts mit dem Daumen nach oben markiert. Im Song-Menü gibt es "Mag ich".</string>
     <string name="menu_like">Mag ich</string>
     <string name="menu_unlike">Mag ich entfernen</string>
-    <string name="cat_profile">Daten und Profile</string>
     <string name="cat_playback">Wiedergabe</string>
-    <string name="cat_design">Design und Anzeige</string>
-    <string name="cat_ai">Ente</string>
-    <string name="cat_sources">Quellen und Verbindungen</string>
     <string name="cat_storage">Speicher und Offline</string>
-    <string name="cat_app">App</string>
     <string name="settings_section_home">Startseite</string>
     <string name="scrobble_last">Letzter Versuch: %1$s</string>
     <string name="history_export">Verlauf als CSV speichern</string>
@@ -855,7 +875,10 @@
     <string name="eq_remember">Klang für diese Ausgabe merken</string>
     <string name="eq_forget">Vergessen</string>
     <string name="alarm_ramp">Langsam lauter werden</string>
-    <string name="storage_downloads">Downloads (%1$d Songs)</string>
+    <plurals name="storage_downloads">
+        <item quantity="one">Downloads (%1$d Song)</item>
+        <item quantity="other">Downloads (%1$d Songs)</item>
+    </plurals>
     <string name="storage_song_cache">Song-Zwischenspeicher</string>
     <string name="storage_images">Bilder</string>
     <string name="storage_all">Von der App belegt</string>
@@ -885,7 +908,7 @@
     <string name="lb_playlist_year">Top-Songs des Jahres</string>
     <string name="lb_playlist_all">Top-Songs aller Zeiten</string>
     <string name="lb_empty">Noch keine Daten. ListenBrainz berechnet die Statistik erst nach einiger Zeit.</string>
-    <string name="lb_times">%1$d Mal</string>
+    <string name="lb_times" tools:ignore="PluralsCandidate">%1$d Mal</string>
     <string name="hub_search_artists">Künstler suchen</string>
     <string name="hub_search_albums">Alben suchen</string>
     <string name="hub_sort_by">Sortieren nach:</string>
@@ -895,19 +918,13 @@
     <string name="hub_sort_artist">Künstler</string>
     <string name="hub_albums_empty">Noch keine Alben in der Bibliothek.</string>
     <string name="hub_none_found">Nichts gefunden.</string>
-    <string name="hub_album_line">%1$s · %2$d Songs</string>
-    <string name="cat_accounts">Konten und Schlüssel</string>
-    <string name="keys_logins">Anmeldungen</string>
-    <string name="keys_gemini">Schlüssel für Ente</string>
+    <plurals name="hub_album_line">
+        <item quantity="one">%1$s · %2$d Song</item>
+        <item quantity="other">%1$s · %2$d Songs</item>
+    </plurals>
     <string name="keys_gemini_open">Ente: Schlüssel und online</string>
-    <string name="keys_listenbrainz">ListenBrainz-Token</string>
-    <string name="keys_discord">Discord-Token</string>
     <string name="keys_backup">Backup-Passwort</string>
     <string name="keys_backup_open">Passwort für automatische Backups</string>
-    <string name="keys_status_set">eingetragen</string>
-    <string name="keys_status_empty">nicht eingetragen</string>
-    <string name="keys_status_signed_in">angemeldet</string>
-    <string name="keys_status_signed_out">nicht angemeldet</string>
     <string name="keys_missing_hint">Das Token fehlt, trag es unter Konten und Dienste ein.</string>
     <string name="hub_sort_most">Meist gehört</string>
     <string name="hub_sort_recent">Zuletzt gehört</string>
@@ -949,7 +966,7 @@
     <string name="recap_share">Diese Folie teilen</string>
     <string name="recap_share_failed">Die Folie konnte nicht geteilt werden.</string>
     <string name="recap_discoveries_title">Deine Entdeckungen</string>
-    <string name="recap_discoveries_again">%1$d davon hast du mehrmals gehört</string>
+    <string name="recap_discoveries_again" tools:ignore="PluralsCandidate">%1$d davon hast du mehrmals gehört</string>
     <plurals name="recap_new_songs">
         <item quantity="one">%d neuer Song</item>
         <item quantity="other">%d neue Songs</item>

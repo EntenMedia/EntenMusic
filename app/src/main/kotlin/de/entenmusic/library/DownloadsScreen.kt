@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -122,7 +123,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
             val total = stat.totalBytes
             androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-                    StorageLine(stringResource(R.string.storage_downloads, rows.size), Formatter.formatShortFileSize(context, state.usedBytes))
+                    StorageLine(pluralStringResource(R.plurals.storage_downloads, rows.size, rows.size), Formatter.formatShortFileSize(context, state.usedBytes))
                     cacheBytes?.let { (songs, images) ->
                         StorageLine(stringResource(R.string.storage_song_cache), Formatter.formatShortFileSize(context, songs))
                         StorageLine(stringResource(R.string.storage_images), Formatter.formatShortFileSize(context, images))

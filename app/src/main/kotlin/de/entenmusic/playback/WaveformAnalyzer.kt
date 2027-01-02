@@ -20,8 +20,8 @@ package de.entenmusic.playback
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
@@ -195,7 +195,7 @@ class WaveformAnalyzer(private val cache: Cache, private val tempDir: File) {
     private fun copyFromCache(key: String, target: File): Boolean {
         val source = CacheDataSource.Factory().setCache(cache).createDataSource()
         try {
-            source.open(DataSpec.Builder().setUri(Uri.parse(key)).setKey(key).build())
+            source.open(DataSpec.Builder().setUri(key.toUri()).setKey(key).build())
             target.outputStream().use { out ->
                 val chunk = ByteArray(CHUNK)
                 while (true) {

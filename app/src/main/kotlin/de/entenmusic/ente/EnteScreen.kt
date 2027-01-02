@@ -175,7 +175,7 @@ fun EnteScreen(onBack: () -> Unit, viewModel: EnteViewModel = koinViewModel()) {
                 val savedPlaylist = state.wishSavedPlaylist
                 if (savedPlaylist != null) item {
                     Text(
-                        stringResource(R.string.list_saved_playlist, savedPlaylist.first, savedPlaylist.second),
+                        pluralStringResource(R.plurals.list_saved_playlist, savedPlaylist.second, savedPlaylist.first, savedPlaylist.second),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary,
                     )

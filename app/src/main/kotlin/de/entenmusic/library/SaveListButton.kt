@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import de.entenmusic.R
 import kotlinx.coroutines.CancellationException
@@ -69,7 +70,7 @@ fun SaveListButton(title: String, enabled: Boolean, withDate: Boolean = true, ma
         ) { Text(stringResource(R.string.list_save_playlist)) }
         savedCount?.let {
             Text(
-                stringResource(R.string.list_saved_playlist, name, it),
+                pluralStringResource(R.plurals.list_saved_playlist, it, name, it),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.tertiary,
             )

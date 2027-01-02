@@ -126,7 +126,7 @@ class EnteViewModel(
     private val model: EnteLanguageModel,
     private val likedStore: LikedStore,
     private val songSaver: SongListSaver,
-    private val context: android.content.Context,
+    private val context: android.app.Application,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EnteState())

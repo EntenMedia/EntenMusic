@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,7 +117,7 @@ internal fun AlbumsScreen(onBack: () -> Unit) {
                             val artists = album.artists.joinToString(", ").ifBlank { "-" }
                             val year = album.year?.let { "$it · " }.orEmpty()
                             Text(
-                                year + stringResource(R.string.hub_album_line, artists, album.songCount),
+                                year + pluralStringResource(R.plurals.hub_album_line, album.songCount, artists, album.songCount),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

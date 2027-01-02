@@ -17,6 +17,7 @@
  */
 package de.entenmusic.settings
 
+import androidx.core.net.toUri
 import de.entenmusic.playback.PlayerIcons
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.width
@@ -1207,6 +1208,8 @@ private fun KeepQueueRow() {
  * allowed to ignore the battery saving keeps playing. The system asks the person to allow it; it
  * can only be taken back in the system's own list, so switching off opens that list.
  */
+// Asking directly is meant: playback in the background needs it and the app is not in the Play Store
+@android.annotation.SuppressLint("BatteryLife")
 @Composable
 private fun BatteryRow() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1220,7 +1223,7 @@ private fun BatteryRow() {
         val intent = if (wanted) {
             android.content.Intent(
                 android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                android.net.Uri.parse("package:${context.packageName}"),
+                "package:${context.packageName}".toUri(),
             )
         } else {
             android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
@@ -1275,7 +1278,7 @@ private fun openXiaomi(context: android.content.Context, autostart: Boolean) {
             context.startActivity(
                 android.content.Intent(
                     android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.parse("package:${context.packageName}"),
+                    "package:${context.packageName}".toUri(),
                 ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }

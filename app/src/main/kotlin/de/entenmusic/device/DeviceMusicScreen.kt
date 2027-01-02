@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -146,7 +147,7 @@ fun DeviceMusicScreen(onBack: () -> Unit) {
                     OutlinedButton(onClick = { player.play(shown.shuffled().map { it.playable() }, 0) }) {
                         Text(stringResource(R.string.player_shuffle))
                     }
-                    Text(stringResource(R.string.device_count, shown.size), style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.device_count, shown.size, shown.size), style = MaterialTheme.typography.bodySmall)
                 }
                 if (shown.isNotEmpty()) {
                     val saver = koinInject<de.entenmusic.library.SongListSaver>()

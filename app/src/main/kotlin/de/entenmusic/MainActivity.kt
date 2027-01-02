@@ -149,6 +149,8 @@ class MainActivity : ComponentActivity() {
         PictureInPictureParams.Builder()
             .setAspectRatio(Rational(16, 9))
             .setActions(pipActions())
+            // Where the window starts from, for a smooth change into picture in picture
+            .setSourceRectHint(android.graphics.Rect().also { window.decorView.getGlobalVisibleRect(it) })
             .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(autoEnter) }
             .build()
 

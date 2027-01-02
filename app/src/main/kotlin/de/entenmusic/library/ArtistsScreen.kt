@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import android.text.format.DateUtils
@@ -210,7 +211,7 @@ internal fun ArtistsScreen(onBack: () -> Unit) {
                                     " · " + stringResource(R.string.hub_artist_heard, heard.plays) + " · " +
                                         DateUtils.getRelativeTimeSpanString(heard.lastMillis, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS)
                                 Text(
-                                    stringResource(R.string.hub_artist_songs, artist.songCount) + extra,
+                                    pluralStringResource(R.plurals.hub_artist_songs, artist.songCount, artist.songCount) + extra,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

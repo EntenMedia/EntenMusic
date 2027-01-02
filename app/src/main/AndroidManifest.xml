@@ -5,6 +5,8 @@
     <!-- A TV has no touch screen, so the app must not require one -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- Voice wishes are an extra, devices without a microphone get the app too -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -66,14 +68,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <!-- Links to YouTube Music; MusicLinks accepts only songs, playlists and albums of this host -->
-            <intent-filter>
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="music.youtube.com" />
             </intent-filter>
             <!-- Ordinary YouTube links too; MusicLinks.parseShared turns only songs, playlists and albums into something to open -->
-            <intent-filter>
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -85,7 +87,7 @@
                 <data android:pathPrefix="/watch" />
                 <data android:pathPrefix="/playlist" />
             </intent-filter>
-            <intent-filter>
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

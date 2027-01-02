@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -166,7 +167,7 @@ fun HomeFeed(
                             }
                             Card(
                                 list.title,
-                                stringResource(R.string.home_best_of_count, list.tracks.size),
+                                pluralStringResource(R.plurals.home_best_of_count, list.tracks.size, list.tracks.size),
                                 null,
                                 art,
                             ) {

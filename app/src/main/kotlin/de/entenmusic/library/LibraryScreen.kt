@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.res.pluralStringResource
 import me.knighthat.kreate3.database.paging.SortOrder
 import me.knighthat.kreate3.database.paging.UserSongSort
 import androidx.compose.material3.MaterialTheme
@@ -172,7 +173,7 @@ fun LibraryScreen(onBack: () -> Unit) {
                 )
             }
             if (loaded) Text(
-                stringResource(R.string.library_count, hits.size),
+                pluralStringResource(R.plurals.library_count, hits.size, hits.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

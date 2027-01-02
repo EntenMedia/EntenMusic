@@ -31,8 +31,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import de.entenmusic.R
 import kotlin.math.abs
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import me.knighthat.kreate3.preferences.Preferences
 
 /** What the finger can do on the cover of the player. */
 enum class PlayerGesture(@StringRes val label: Int, val default: GestureAction) {
@@ -115,19 +121,32 @@ fun swipeOf(dx: Float, dy: Float, threshold: Float): PlayerGesture? = when {
     else -> if (dy > 0) PlayerGesture.DOWN else PlayerGesture.UP
 }
 
-/** The gestures the user chose, kept in a small file of their own and offered as a flow. */
+/**
+ * The gestures the user chose, kept with the settings of the profile (and so part of the backup)
+ * and offered as a flow.
+ */
 class GestureSettings(context: Context) {
-    private val store = context.applicationContext.getSharedPreferences("gestures", Context.MODE_PRIVATE)
-    private val _config = MutableStateFlow(GestureConfig.decode(store.getString("config", null)))
-    val config: StateFlow<GestureConfig> = _config
+    val config: StateFlow<GestureConfig> = Preferences.GESTURES.state
+        .map { GestureConfig.decode(it) }
+        .stateIn(
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            SharingStarted.Eagerly,
+            GestureConfig.decode(Preferences.GESTURES.value),
+        )
 
-    fun update(change: (GestureConfig) -> GestureConfig) {
-        val next = change(_config.value)
-        _config.value = next
-        store.edit { putString("config", next.encode()) }
+    init {
+        // Earlier builds kept them in a file of their own
+        val old = context.applicationContext.getSharedPreferences("gestures", Context.MODE_PRIVATE)
+        old.getString("config", null)?.let { stored ->
+            if (Preferences.GESTURES.value.isEmpty()) Preferences.GESTURES.update(stored)
+            old.edit { remove("config") }
+        }
     }
 
-    fun reset() = update { GestureConfig() }
+    fun update(change: (GestureConfig) -> GestureConfig) =
+        Preferences.GESTURES.update { change(GestureConfig.decode(it)).encode() }
+
+    fun reset() = Preferences.GESTURES.reset()
 }
 
 /**

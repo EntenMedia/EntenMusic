@@ -19,6 +19,7 @@ package de.entenmusic.library
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.res.pluralStringResource
 import de.entenmusic.ui.BackButton
 import org.koin.compose.koinInject
 import me.knighthat.kreate3.database.model.UserPlaylist
@@ -143,7 +144,7 @@ fun PlaylistsScreen(
             if (selecting) {
                 Text(stringResource(R.string.playlists_merge_help), style = MaterialTheme.typography.bodySmall)
                 Button(enabled = selected.size >= 2, onClick = { merging = true }) {
-                    Text(stringResource(R.string.playlists_merge_do, selected.size))
+                    Text(pluralStringResource(R.plurals.playlists_merge_do, selected.size, selected.size))
                 }
             }
             notice?.let {

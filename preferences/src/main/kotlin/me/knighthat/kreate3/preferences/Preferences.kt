@@ -291,6 +291,9 @@ object Preferences : KoinComponent {
     /** When the last automatic backup was made, in milliseconds, 0 for never. */
     val AUTO_BACKUP_LAST by lazy { long("auto_backup_last", 0L) }
 
+    /** The gestures of the player as `GestureConfig` writes them, empty for the defaults. */
+    val GESTURES by lazy { string("gestures", "") }
+
     val NAV_CLASSIC by lazy { boolean("nav_classic", false) }
     val ENTE_WEEKLY by lazy { boolean("ente_weekly", false) }
 

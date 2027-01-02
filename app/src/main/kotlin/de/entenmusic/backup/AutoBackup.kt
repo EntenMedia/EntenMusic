@@ -20,6 +20,7 @@ package de.entenmusic.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,7 +62,7 @@ object AutoBackup {
             password.length < BackupCrypto.MIN_PASSWORD_LENGTH ->
                 _status.value = "Passwort fehlt (mindestens ${BackupCrypto.MIN_PASSWORD_LENGTH} Zeichen)"
             else -> try {
-                val tree = Uri.parse(folder)
+                val tree = folder.toUri()
                 val resolver = context.contentResolver
                 val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
                 val name = PREFIX + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date()) + ".entbk"

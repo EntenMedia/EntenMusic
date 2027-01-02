@@ -22,6 +22,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -349,7 +350,7 @@ internal fun PlayableSong.toMediaItem(): MediaItem =
                 .setTitle(title)
                 .setArtist(artists.joinToString(", "))
                 .setArtworkUri(
-                    artwork?.let { Uri.parse(de.entenmusic.artwork.BestQualityCover.bestDirectUrl(it.toString())) },
+                    artwork?.let { de.entenmusic.artwork.BestQualityCover.bestDirectUrl(it.toString()).toUri() },
                 )
                 .build()
         )
